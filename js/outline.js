@@ -803,6 +803,16 @@ function updateNodeCount() {
 // ========== 通用侧边栏打开函数 ==========
 
 function openToolSidebar(tool) {
+    // 该工具若已经以标签页方式打开，直接切回那个标签页
+    if (tool) {
+        var tabPage = document.querySelector('.page[data-page="tool_' + tool + '"]');
+        if (tabPage) {
+            var pinPanel = document.getElementById('floatingToolPanel');
+            if (pinPanel) pinPanel.remove();
+            if (typeof switchToTab === 'function') switchToTab('tool_' + tool);
+            return;
+        }
+    }
     var sidebar = document.querySelector('.sidebar-menu');
     if (sidebar) { sidebar.style.display = 'none'; }
     var existingPanel = document.getElementById('floatingToolPanel');
@@ -915,9 +925,19 @@ function openToolSidebar(tool) {
     getDialogueData();
     bindDialogueEvents();
     break;
+        case 'dual':
+            // 双开：小窗形式，由 books.js 渲染
+            if (typeof window.renderDualCompactPanel === 'function') {
+                window.renderDualCompactPanel(panel);
+            } else {
+                panel.innerHTML = '<div style="padding:20px;text-align:center;color:#888;">双开加载失败，请刷新后重试</div>';
+            }
+            break;
         default:
             panel.innerHTML = '<div style="padding:20px;text-align:center;color:#888;">工具加载中...</div>';
     }
+    // 头部加「标签页」按钮（双开自身已有整页入口，跳过）
+    if (tool !== 'dual') bindFloatingPanelTabButton(panel, tool);
     setTimeout(function() {
         var toolItems = document.querySelectorAll('.sidebar-tool-item');
         toolItems.forEach(function(item) {
@@ -943,6 +963,121 @@ function closeFloatingPanel() {
         rightSidebar.style.minWidth = '60px';
     }
 }
+
+// ========== 工具面板 -> 标签页 ==========
+// 标签页模式下：标题与图标（key 与 openToolSidebar 的 tool 一致）
+var TOOL_TAB_META = {
+    outline: { title: '大纲', icon: 'list-tree' },
+    timeline: { title: '时间线', icon: 'clock' },
+    characters: { title: '角色', icon: 'users' },
+    setting: { title: '设定', icon: 'wrench' },
+    relation: { title: '关系图', icon: 'network' },
+    whiteboard: { title: '无边记', icon: 'grid-2x2' },
+    namegen: { title: '起名', icon: 'pen-line' },
+    notes: { title: '笔记', icon: 'notebook' },
+    dictionary: { title: '词典', icon: 'library' },
+    dialogue: { title: '对话高亮', icon: 'message-circle' }
+};
+
+// 在面板头部的展开按钮左侧插入「标签页」按钮
+function bindFloatingPanelTabButton(panel, tool) {
+    if (!panel) return;
+    var expandBtn = panel.querySelector('[id$="ExpandBtn"]');
+    if (!expandBtn || !expandBtn.parentElement) return;
+    if (panel.querySelector('#floatingPanelToTabBtn')) return;
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.id = 'floatingPanelToTabBtn';
+    btn.title = '在标签页中打开';
+    btn.style.cssText = 'background:none;border:none;cursor:pointer;font-size:13px;padding:2px 8px;border-radius:4px;display:inline-flex;align-items:center;';
+    btn.innerHTML = (typeof WPS !== 'undefined' && WPS.icon) ? WPS.icon('layout-panel-left') : '▤';
+    btn.onclick = function(e) {
+        e.stopPropagation();
+        moveFloatingPanelToTab(tool, panel);
+    };
+    expandBtn.parentElement.insertBefore(btn, expandBtn);
+}
+
+// 把浮动面板整体挪进一个标签页（单屏用户可以在标签间切换）
+function moveFloatingPanelToTab(tool, panel) {
+    if (!tool || !panel) return;
+    var meta = TOOL_TAB_META[tool] || { title: tool, icon: 'layout-panel-left' };
+    var tabId = 'tool_' + tool;
+
+    var existPage = document.querySelector('.page[data-page="' + tabId + '"]');
+    if (existPage) {
+        if (typeof switchToTab === 'function') switchToTab(tabId);
+        return;
+    }
+
+    // 面板不再是浮动面板，改为整页内容
+    panel.removeAttribute('id');
+    panel.setAttribute('data-tool-tab', tool);
+    panel.style.cssText = 'width:100%;height:100%;display:flex;flex-direction:column;overflow:hidden;background:var(--panel-bg, rgba(255,255,255,0.95));border:none;box-shadow:none;';
+
+    var pageDiv = document.createElement('div');
+    pageDiv.className = 'page tool-panel-page';
+    pageDiv.setAttribute('data-page', tabId);
+    pageDiv.appendChild(panel);
+    document.getElementById('pagesContainer').appendChild(pageDiv);
+
+    openTabs.push({ id: tabId, title: meta.title, type: tool, icon: meta.icon });
+    renderTabs();
+
+    // 标签页模式下，面板上的关闭按钮改为关闭该标签页
+    var closeBtn = panel.querySelector('[id$="CloseBtn"]');
+    if (closeBtn) {
+        closeBtn.onclick = function() {
+            if (typeof closeTab === 'function') closeTab(tabId);
+        };
+    }
+
+    // 复位右侧工具栏（面板已不在浮动状态）
+    if (typeof closeFloatingPanel === 'function') closeFloatingPanel();
+    if (typeof switchToTab === 'function') switchToTab(tabId);
+}
+
+window.moveFloatingPanelToTab = moveFloatingPanelToTab;
+
+// 面板头部的展开按钮 -> 工具名（用于自动补「标签页」按钮）
+var EXPAND_BTN_TOOL = {
+    compactOutlineExpandBtn: 'outline',
+    compactTimelineExpandBtn: 'timeline',
+    compactCharacterExpandBtn: 'characters',
+    compactSettingExpandBtn: 'setting',
+    compactRelationExpandBtn: 'relation',
+    compactWbExpandBtn: 'whiteboard',
+    compactNameGenExpandBtn: 'namegen',
+    compactNoteExpandBtn: 'notes',
+    compactDictExpandBtn: 'dictionary'
+};
+
+function autoAttachTabButton(panel) {
+    if (!panel || panel.getAttribute('data-tool-tab')) return;
+    var expandBtn = panel.querySelector('[id$="ExpandBtn"]');
+    if (!expandBtn) return;
+    var tool = EXPAND_BTN_TOOL[expandBtn.id];
+    if (tool) bindFloatingPanelTabButton(panel, tool);
+}
+
+// 各工具的浮动面板由各自模块插入 DOM，这里统一监听并补上「标签页」按钮
+(function watchFloatingPanels() {
+    if (typeof MutationObserver !== 'function' || !document.body) return;
+    var observer = new MutationObserver(function(list) {
+        for (var i = 0; i < list.length; i++) {
+            var nodes = list[i].addedNodes;
+            for (var j = 0; j < nodes.length; j++) {
+                var node = nodes[j];
+                if (!node || node.nodeType !== 1) continue;
+                if (node.id === 'floatingToolPanel') autoAttachTabButton(node);
+                else if (node.querySelector && node.querySelector('#floatingToolPanel')) {
+                    autoAttachTabButton(node.querySelector('#floatingToolPanel'));
+                }
+            }
+        }
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+})();
 
 function renderCompactOutlinePanel() {
     return `
@@ -1053,6 +1188,11 @@ function createCompactOutlineNode(node, depth) {
             updateOutlineEditor();
         }
     };
+    enableCompactNodeDrag(header, {
+        id: node.id,
+        canDropInside: function() { return node.type === 'folder'; },
+        onDrop: function(sourceId, targetId) { moveOutlineNode(sourceId, targetId); }
+    });
     div.appendChild(header);
     var children = getOutlineChildren(node.id);
     if (children.length > 0) {

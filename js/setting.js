@@ -886,6 +886,11 @@ function createCompactSettingNode(node, depth) {
             updateSettingEditor();
         }
     };
+    enableCompactNodeDrag(header, {
+        id: node.id,
+        canDropInside: function() { return node.type === 'folder'; },
+        onDrop: function(sourceId, targetId) { moveSettingNode(sourceId, targetId); }
+    });
     div.appendChild(header);
     var children = getSettingChildren(node.id);
     if (children.length > 0) {
@@ -899,6 +904,22 @@ function createCompactSettingNode(node, depth) {
         div.appendChild(childrenDiv);
     }
     return div;
+}
+
+// 拖拽移动节点（紧凑面板）
+function moveSettingNode(sourceId, targetId) {
+    moveCompactTreeNode({
+        getNode: getSettingNode,
+        getChildren: getSettingChildren,
+        expandKey: 'setting_expanded_',
+        save: saveSettingData,
+        render: function() {
+            renderSettingTree();
+            updateSettingEditor();
+            renderCompactSettingTree();
+            updateCompactSettingEditor();
+        }
+    }, sourceId, targetId);
 }
 
 function updateCompactSettingEditor() {

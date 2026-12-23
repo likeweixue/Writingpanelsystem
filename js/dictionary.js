@@ -840,6 +840,10 @@ function renderCompactDictionaryTree() {
             div.onclick = function() {
                 selectDictionaryEntry(entry.id);
             };
+            enableCompactNodeDrag(div, {
+                id: entry.id,
+                onDrop: function(sourceId, targetId) { moveDictionaryEntry(sourceId, targetId); }
+            });
             catDiv.appendChild(div);
         });
         container.appendChild(catDiv);
@@ -852,6 +856,22 @@ function renderCompactDictionaryTree() {
     var countEl = document.getElementById('compactDictNodeCount');
     if (countEl) countEl.textContent = dictionaryData.entries.length;
     console.log('✅ 词典树渲染完成，共', dictionaryData.entries.length, '个词条');
+}
+
+// 拖拽排序词条（同一分类内）
+function moveDictionaryEntry(sourceId, targetId) {
+    if (sourceId === targetId) return;
+    var source = getDictionaryEntry(sourceId);
+    var target = getDictionaryEntry(targetId);
+    if (!source || !target || source.category !== target.category) return;
+    var list = dictionaryData.entries;
+    var fromIndex = list.indexOf(source);
+    if (fromIndex === -1 || list.indexOf(target) === -1) return;
+    list.splice(fromIndex, 1);
+    list.splice(list.indexOf(target), 0, source);
+    saveDictionaryData();
+    renderDictionaryTree();
+    renderCompactDictionaryTree();
 }
 
 function updateCompactDictionaryEditor() {

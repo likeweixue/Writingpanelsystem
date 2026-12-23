@@ -6,7 +6,7 @@ var TOOL_TYPE_ICONS = {
     timeline: 'clock', whiteboard: 'grid-2x2', dialogue: 'message-circle', trash: 'trash-2'
 };
 
-var WORKSPACE_TYPES = ['book', 'character', 'dictionary', 'namegen', 'note', 'outline',
+var WORKSPACE_TYPES = ['book', 'dual', 'character', 'characters', 'dictionary', 'namegen', 'note', 'notes', 'outline',
     'relation', 'setting', 'timeline', 'whiteboard', 'dialogue'];
 
 var PAGE_META = {
@@ -473,7 +473,8 @@ function renderAboutPage() {
         '<p style="color:#888; margin-bottom:4px;">官网地址 <a href="https://wpsoffice.org" target="_blank" rel="noopener" style="color:#007aff; text-decoration:none;">wpsoffice.org</a></p>' +
         '<p style="color:#888; margin-bottom:4px;">版本 v ' + version + ' 正式版</p>' +
         '<p style="color:#888; margin-bottom:4px;">GitHub: <a href="https://github.com/likeweixue/Writingpanelsystem" target="_blank" rel="noopener" style="color:#007aff; text-decoration:none;">https://github.com/likeweixue/Writingpanelsystem</a></p>' +
-        '<p style="color:#888; margin-bottom:20px;">开发者 麻昌生 · DeepSeek · WorkBuddy</p>' +
+        '<p style="color:#888; margin-bottom:4px;">开发者 麻昌生 · DeepSeek · WorkBuddy · Trae</p>' +
+        '<p style="color:#888; margin-bottom:20px;">社区 QQ 群 1095036654</p>' +
         '<div style="margin-top:30px; padding-top:20px; border-top:1px solid rgba(0,0,0,0.1);">' +
         '<h3 style="font-size:16px; margin-bottom:8px;">感谢以下作者</h3>' +
         '<p style="font-size:14px; line-height:1.8; color:#555;">风吹屁屁凉，泽墨川，【女频写手】长兮常相忆，读者读者读者读者读者读者读者作者男生，岚音</p>' +
@@ -482,4 +483,88 @@ function renderAboutPage() {
         '<h3 style="font-size:16px; margin-bottom:8px;">写作面板系统寄语</h3>' +
         '<p style="font-size:14px; line-height:1.8; text-align:left; color:#555;">这里借用马克·扎克伯格（Facebook 创始人）的话，想法一开始并不是完美的，没有人一开始就会，都是在做的过程中不断遇到与解决问题，我们要做的是迈出第一步，所以，开始书写故事吧！</p>' +
         '</div></div>';
+}
+
+// ========== 紧凑面板拖拽（大纲 / 时间线 / 角色 / 设定 / 笔记 / 词典 / 关系图共用） ==========
+
+// 为节点行绑定拖拽：拖到文件夹上高亮（放入内部），拖到普通节点上显示插入线
+function enableCompactNodeDrag(handle, options) {
+    var nodeId = options.id;
+    var baseBg = handle.style.background || '';
+    function resetStyle() {
+        handle.style.opacity = '1';
+        handle.style.borderTop = '';
+        handle.style.background = baseBg;
+    }
+    handle.setAttribute('draggable', 'true');
+    handle.addEventListener('dragstart', function(e) {
+        e.stopPropagation();
+        e.dataTransfer.setData('text/plain', nodeId);
+        e.dataTransfer.effectAllowed = 'move';
+        handle.style.opacity = '0.4';
+    });
+    handle.addEventListener('dragend', resetStyle);
+    handle.addEventListener('dragover', function(e) {
+        e.preventDefault();
+        e.stopPropagation();
+        e.dataTransfer.dropEffect = 'move';
+        if (options.canDropInside && options.canDropInside()) {
+            handle.style.background = 'rgba(0,122,255,0.25)';
+        } else {
+            handle.style.borderTop = '2px solid #007aff';
+        }
+    });
+    handle.addEventListener('dragleave', function() {
+        handle.style.borderTop = '';
+        handle.style.background = baseBg;
+    });
+    handle.addEventListener('drop', function(e) {
+        e.preventDefault();
+        e.stopPropagation();
+        resetStyle();
+        var sourceId = e.dataTransfer.getData('text/plain');
+        if (!sourceId || sourceId === nodeId) return;
+        options.onDrop(sourceId, nodeId);
+    });
+}
+
+// 树形节点移动：拖到文件夹上成为其子节点，拖到普通节点上插入到该节点之前
+function moveCompactTreeNode(config, sourceId, targetId) {
+    var source = config.getNode(sourceId);
+    var target = config.getNode(targetId);
+    if (!source || !target || sourceId === targetId) return;
+
+    // 不允许移动到自身或自身的子孙节点下
+    var ancestorId = target.parentId;
+    while (ancestorId !== null && ancestorId !== undefined) {
+        if (ancestorId === sourceId) {
+            alert('不能移动到自己的子节点中');
+            return;
+        }
+        var ancestor = config.getNode(ancestorId);
+        if (!ancestor) break;
+        ancestorId = ancestor.parentId;
+    }
+
+    var newParentId = target.type === 'folder' ? target.id : target.parentId;
+
+    var oldSiblings = config.getChildren(source.parentId).filter(function(n) { return n.id !== sourceId; });
+    oldSiblings.forEach(function(n, idx) { n.order = idx; });
+
+    source.parentId = newParentId;
+    var newSiblings = config.getChildren(newParentId).filter(function(n) { return n.id !== sourceId; });
+    var insertIndex = newSiblings.length;
+    if (target.type !== 'folder') {
+        insertIndex = newSiblings.findIndex(function(n) { return n.id === targetId; });
+        if (insertIndex === -1) insertIndex = newSiblings.length;
+    }
+    newSiblings.splice(insertIndex, 0, source);
+    newSiblings.forEach(function(n, idx) { n.order = idx; });
+
+    if (newParentId !== null && newParentId !== undefined && config.expandKey) {
+        localStorage.setItem(config.expandKey + newParentId, 'true');
+    }
+
+    config.save();
+    config.render();
 }

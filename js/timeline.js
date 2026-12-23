@@ -911,6 +911,11 @@ function createCompactTimelineNode(node, depth) {
             updateTimelineEditor();
         }
     };
+    enableCompactNodeDrag(header, {
+        id: node.id,
+        canDropInside: function() { return node.type === 'folder'; },
+        onDrop: function(sourceId, targetId) { moveTimelineNode(sourceId, targetId); }
+    });
     div.appendChild(header);
     var children = getTimelineChildren(node.id);
     if (children.length > 0) {
@@ -924,6 +929,22 @@ function createCompactTimelineNode(node, depth) {
         div.appendChild(childrenDiv);
     }
     return div;
+}
+
+// 拖拽移动节点（紧凑面板）
+function moveTimelineNode(sourceId, targetId) {
+    moveCompactTreeNode({
+        getNode: getTimelineNode,
+        getChildren: getTimelineChildren,
+        expandKey: 'timeline_expanded_',
+        save: saveTimelineData,
+        render: function() {
+            renderTimelineTree();
+            updateTimelineEditor();
+            renderCompactTimelineTree();
+            updateCompactTimelineEditor();
+        }
+    }, sourceId, targetId);
 }
 
 function updateCompactTimelineEditor() {

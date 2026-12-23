@@ -41,6 +41,37 @@ function numberToChinese(num) {
     return num.toString();
 }
 
+// 中文数字（一~九百九十九）转阿拉伯数字
+function chineseNumToArabic(str) {
+    var digits = { '零': 0, '一': 1, '二': 2, '两': 2, '三': 3, '四': 4, '五': 5, '六': 6, '七': 7, '八': 8, '九': 9 };
+    var total = 0, number = 0;
+    for (var i = 0; i < str.length; i++) {
+        var ch = str.charAt(i);
+        if (digits[ch] !== undefined) {
+            number = digits[ch];
+        } else if (ch === '十') {
+            total += (number === 0 ? 1 : number) * 10;
+            number = 0;
+        } else if (ch === '百') {
+            total += (number === 0 ? 1 : number) * 100;
+            number = 0;
+        } else {
+            return '';
+        }
+    }
+    total += number;
+    return total > 0 ? String(total) : '';
+}
+
+// 章节标题统一用阿拉伯数字：第一章 -> 第1章
+function formatChapterTitle(title) {
+    if (!title) return title || '';
+    return String(title).replace(/第([零一二两三四五六七八九十百]+)章/g, function(match, num) {
+        var arabic = chineseNumToArabic(num);
+        return arabic ? '第' + arabic + '章' : match;
+    });
+}
+
 function formatBookDate(iso, withTime) {
     if (!iso) return withTime ? '' : '—';
     var d = new Date(iso);
@@ -497,6 +528,446 @@ function ensureBookPage(tab) {
     return pageDiv;
 }
 
+// ========== 双开小窗（浮动面板，样式与大纲一致） ==========
+// 小窗当前浏览到的分卷/章节
+var dualPanelTarget = null;
+
+function openDualSidebar(volId, chId) {
+    dualPanelTarget = { volId: volId, chId: chId };
+    if (typeof openToolSidebar === 'function') {
+        openToolSidebar('dual');
+    }
+}
+
+// 供 openToolSidebar('dual') 调用
+function renderDualCompactPanel(panel) {
+    if (!panel) return;
+    var book = getCurrentBook();
+    if (!book || !book.volumes || !book.volumes.length) {
+        panel.innerHTML = '<div style="padding:20px;text-align:center;color:#888;">请先打开一本书籍</div>';
+        return;
+    }
+    var target = dualPanelTarget || { volId: currentVolumeId, chId: currentChapterId };
+    panel.innerHTML =
+        '<div style="display:flex;flex-direction:column;height:100%;width:100%;">' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 14px;border-bottom:1px solid var(--border-color, rgba(0,0,0,0.08));flex-shrink:0;">' +
+        '<span style="font-weight:600;font-size:14px;">双开</span>' +
+        '<div style="display:flex;gap:4px;">' +
+        '<button id="dualCompactTabBtn" title="在标签页中打开" style="background:none;border:none;cursor:pointer;font-size:13px;padding:2px 8px;border-radius:4px;display:inline-flex;align-items:center;">▤</button>' +
+        '<button id="dualCompactExpandBtn" title="独立面板（新窗口打开）" style="background:none;border:none;cursor:pointer;font-size:14px;padding:2px 8px;border-radius:4px;">⤢</button>' +
+        '<button id="dualCompactCloseBtn" title="关闭面板" style="background:none;border:none;cursor:pointer;font-size:14px;padding:2px 8px;border-radius:4px;">✕</button>' +
+        '</div>' +
+        '</div>' +
+        '<div style="display:flex;flex:1;overflow:hidden;">' +
+        '<div id="dualCompactTree" style="width:38%;min-width:100px;max-width:170px;border-right:1px solid var(--border-color, rgba(0,0,0,0.08));overflow-y:auto;padding:4px 2px;"></div>' +
+        '<div style="flex:1;display:flex;flex-direction:column;overflow:hidden;min-width:0;">' +
+        '<div style="padding:6px 12px;border-bottom:1px solid var(--border-color, rgba(0,0,0,0.08));display:flex;justify-content:space-between;gap:6px;align-items:center;flex-shrink:0;">' +
+        '<span id="dualCompactTitle" style="font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></span>' +
+        '<span id="dualCompactWords" style="font-size:10px;color:#888;flex-shrink:0;"></span>' +
+        '</div>' +
+        '<div id="dualCompactBody" style="flex:1;overflow-y:auto;padding:10px 12px;font-size:13px;line-height:1.8;color:var(--text-color, #333);"></div>' +
+        '</div>' +
+        '</div>' +
+        '</div>';
+
+    // 标签页：切换成整页双开标签页，并保持当前浏览的章节
+    var tabBtn = panel.querySelector('#dualCompactTabBtn');
+    if (tabBtn) {
+        // 与其他工具面板的「标签页」按钮保持一致：使用同一枚内联 SVG 图标
+        if (typeof WPS !== 'undefined' && WPS.icon) tabBtn.innerHTML = WPS.icon('layout-panel-left');
+        tabBtn.onclick = function() {
+            var activeCh = panel.querySelector('.dual-compact-ch.active');
+            openDualReaderTab(book.id,
+                activeCh ? activeCh.getAttribute('data-vol-id') : target.volId,
+                activeCh ? activeCh.getAttribute('data-chapter-id') : target.chId);
+        };
+    }
+    // 独立面板：在新窗口打开双开阅读器
+    var expandBtn = panel.querySelector('#dualCompactExpandBtn');
+    if (expandBtn) expandBtn.addEventListener('click', function() {
+        var activeCh = panel.querySelector('.dual-compact-ch.active');
+        console.log('[双开] 点击独立面板按钮');
+        openDualInNewWindow(
+            activeCh ? activeCh.getAttribute('data-vol-id') : target.volId,
+            activeCh ? activeCh.getAttribute('data-chapter-id') : target.chId);
+    });
+    var closeBtn = panel.querySelector('#dualCompactCloseBtn');
+    if (closeBtn) closeBtn.onclick = function() {
+        if (typeof closeFloatingPanel === 'function') closeFloatingPanel();
+    };
+
+    renderDualCompactContent(panel, book, target.volId, target.chId);
+}
+
+// 小窗内容：左侧目录 + 右侧只读正文
+function renderDualCompactContent(panel, book, volId, chId) {
+    if (!panel || !book || !book.volumes || !book.volumes.length) return;
+    var vol = null;
+    for (var i = 0; i < book.volumes.length; i++) {
+        if (book.volumes[i].id == volId) { vol = book.volumes[i]; break; }
+    }
+    if (!vol) vol = book.volumes[0];
+
+    var chapters = vol.chapters || [];
+    var ch = null;
+    for (var j = 0; j < chapters.length; j++) {
+        if (chapters[j].id == chId) { ch = chapters[j]; break; }
+    }
+    if (!ch && chapters.length) ch = chapters[0];
+
+    var tree = panel.querySelector('#dualCompactTree');
+    if (tree) {
+        var html = '';
+        for (var v = 0; v < book.volumes.length; v++) {
+            var volItem = book.volumes[v];
+            var list = volItem.chapters || [];
+            html += '<div class="dual-compact-vol">' +
+                '<div class="dual-compact-vol-head">' + escapeHtml(volItem.name) + '</div>';
+            for (var c = 0; c < list.length; c++) {
+                var item = list[c];
+                html += '<div class="dual-compact-ch' + (ch && item.id == ch.id ? ' active' : '') + '" data-vol-id="' + volItem.id + '" data-chapter-id="' + item.id + '">' +
+                    '<span class="dual-compact-ch-name">' + escapeHtml(formatChapterTitle(item.title)) + '</span>' +
+                    '</div>';
+            }
+            html += '</div>';
+        }
+        tree.innerHTML = html;
+        var chEls = tree.querySelectorAll('.dual-compact-ch');
+        for (var k = 0; k < chEls.length; k++) {
+            chEls[k].onclick = function() {
+                renderDualCompactContent(panel, book, this.getAttribute('data-vol-id'), this.getAttribute('data-chapter-id'));
+            };
+        }
+    }
+
+    var titleEl = panel.querySelector('#dualCompactTitle');
+    var wordsEl = panel.querySelector('#dualCompactWords');
+    var bodyEl = panel.querySelector('#dualCompactBody');
+    if (titleEl) titleEl.textContent = ch ? formatChapterTitle(ch.title || '未命名章节') : '未选择章节';
+    if (wordsEl) wordsEl.textContent = ch ? formatChapterWordCount(ch.content) : '';
+    if (bodyEl) {
+        bodyEl.innerHTML = (ch && ch.content) ? ch.content : '<p style="color:#999;">本章暂无内容</p>';
+        bodyEl.scrollTop = 0;
+    }
+}
+
+// ========== 双开阅读：左侧目录 + 右侧内容 ==========
+function openDualReaderTab(bookId, volId, chId) {
+    if (!bookId) bookId = currentBookId;
+    var book = getBookById(bookId);
+    if (!book) { alert('请先打开一本书籍'); return; }
+    var tabId = 'dual_' + bookId;
+    if (!getTabById(tabId)) {
+        openTabs.push({ id: tabId, title: '双开 · ' + book.title, type: 'dual', bookId: bookId, icon: 'columns-2' });
+        renderTabs();
+    }
+    var page = document.querySelector('.page[data-page="' + tabId + '"]');
+    if (!page) {
+        page = document.createElement('div');
+        page.className = 'page dual-reader-page';
+        page.setAttribute('data-page', tabId);
+        page.innerHTML =
+            '<div class="dual-reader">' +
+            '<div class="dual-reader-catalog">' +
+            '<div class="dual-reader-catalog-head">目录</div>' +
+            '<div class="dual-reader-tree"></div>' +
+            '</div>' +
+            '<div class="dual-reader-main">' +
+            '<div class="dual-reader-toolbar"><span class="dual-reader-title"></span><span class="dual-reader-words"></span></div>' +
+            '<div class="dual-reader-body"></div>' +
+            '</div>' +
+            '</div>';
+        document.getElementById('pagesContainer').appendChild(page);
+    }
+    switchToTab(tabId);
+    renderDualReader(page, bookId, volId, chId);
+}
+
+// 渲染双开页面（目录树 + 只读正文）
+function renderDualReader(page, bookId, volId, chId) {
+    var book = getBookById(bookId);
+    if (!page || !book || !book.volumes || !book.volumes.length) return;
+
+    var vol = null;
+    for (var i = 0; i < book.volumes.length; i++) {
+        if (book.volumes[i].id == volId) { vol = book.volumes[i]; break; }
+    }
+    if (!vol) vol = book.volumes[0];
+
+    var ch = null;
+    var chapters = vol.chapters || [];
+    for (var j = 0; j < chapters.length; j++) {
+        if (chapters[j].id == chId) { ch = chapters[j]; break; }
+    }
+    if (!ch && chapters.length) ch = chapters[0];
+
+    // 目录树
+    var tree = page.querySelector('.dual-reader-tree');
+    var html = '';
+    for (var v = 0; v < book.volumes.length; v++) {
+        var volItem = book.volumes[v];
+        var volChapters = volItem.chapters || [];
+        html += '<div class="dual-reader-vol" data-vol-id="' + volItem.id + '">' +
+            '<div class="dual-reader-vol-head"><span class="dual-reader-vol-name">' + escapeHtml(volItem.name) + '</span></div>' +
+            '<div class="dual-reader-vol-chapters">';
+        for (var c = 0; c < volChapters.length; c++) {
+            var item = volChapters[c];
+            html += '<div class="dual-reader-ch' + (ch && item.id == ch.id ? ' active' : '') + '" data-vol-id="' + volItem.id + '" data-chapter-id="' + item.id + '">' +
+                '<span class="dual-reader-ch-title">' + escapeHtml(formatChapterTitle(item.title)) + '</span>' +
+                '<span class="dual-reader-ch-words">' + formatChapterWordCount(item.content) + '</span>' +
+                '</div>';
+        }
+        html += '</div></div>';
+    }
+    tree.innerHTML = html;
+
+    // 章节点击切换
+    var chapterEls = tree.querySelectorAll('.dual-reader-ch');
+    for (var k = 0; k < chapterEls.length; k++) {
+        chapterEls[k].onclick = function() {
+            renderDualReader(page, bookId, this.getAttribute('data-vol-id'), this.getAttribute('data-chapter-id'));
+        };
+    }
+    // 分卷标题折叠/展开
+    var volHeads = tree.querySelectorAll('.dual-reader-vol-head');
+    for (var h = 0; h < volHeads.length; h++) {
+        volHeads[h].onclick = function() {
+            var list = this.parentElement.querySelector('.dual-reader-vol-chapters');
+            if (list) list.style.display = list.style.display === 'none' ? 'block' : 'none';
+        };
+    }
+
+    // 右侧正文（只读）
+    var titleEl = page.querySelector('.dual-reader-title');
+    var wordsEl = page.querySelector('.dual-reader-words');
+    var bodyEl = page.querySelector('.dual-reader-body');
+    if (titleEl) titleEl.textContent = ch ? formatChapterTitle(ch.title || '未命名章节') : '未选择章节';
+    if (wordsEl) wordsEl.textContent = ch ? formatChapterWordCount(ch.content) : '';
+    if (bodyEl) {
+        bodyEl.innerHTML = (ch && ch.content)
+            ? ch.content
+            : '<p style="color:#999;">本章暂无内容</p>';
+        bodyEl.scrollTop = 0;
+    }
+
+    // 记录当前浏览位置，切回标签页时保持
+    page.setAttribute('data-vol-id', vol.id);
+    page.setAttribute('data-chapter-id', ch ? ch.id : '');
+}
+
+// 独立面板：在新窗口打开双开阅读器
+function openDualInNewWindow(volId, chId) {
+    var book = getCurrentBook();
+    if (!book || !book.volumes || !book.volumes.length) { alert('请先打开一本书籍'); return; }
+    var target = dualPanelTarget || { volId: currentVolumeId, chId: currentChapterId };
+    if (volId == null) volId = target.volId;
+    if (chId == null) chId = target.chId;
+    console.log('[双开] 打开独立面板', volId, chId);
+    var data = { title: book.title || '', volumes: [], volId: volId, chId: chId };
+    for (var i = 0; i < book.volumes.length; i++) {
+        var v = book.volumes[i];
+        var chapters = [];
+        var list = v.chapters || [];
+        for (var j = 0; j < list.length; j++) {
+            chapters.push({
+                id: list[j].id,
+                title: formatChapterTitle(list[j].title),
+                content: list[j].content || ''
+            });
+        }
+        data.volumes.push({ id: v.id, name: v.name, chapters: chapters });
+    }
+    // 防止内容里的 </script> 提前闭合
+    var json = JSON.stringify(data).replace(/<\//g, '<\\/');
+
+    var html = `<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>双开 - ${escapeHtml(book.title || '')}</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; height: 100vh; overflow: hidden; background: #fff; color: #333; }
+.dual { display: flex; height: 100vh; }
+.catalog { flex: 0 0 220px; width: 220px; border-right: 1px solid rgba(0,0,0,0.08); overflow-y: auto; padding: 8px 4px; background: rgba(0,0,0,0.02); }
+.vol { padding: 4px 8px; font-size: 12px; font-weight: 600; color: #888; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ch { display: flex; gap: 6px; padding: 4px 8px 4px 16px; font-size: 12px; cursor: pointer; border-radius: 4px; }
+.ch:hover { background: rgba(0,0,0,0.05); }
+.ch.active { background: rgba(0,122,255,0.12); color: #007aff; font-weight: 500; }
+.ch-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ch-words { flex: 0 0 auto; font-size: 10px; color: #999; }
+.main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.bar { display: flex; justify-content: space-between; gap: 12px; padding: 10px 20px; border-bottom: 1px solid rgba(0,0,0,0.06); align-items: center; }
+.title { font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.words { font-size: 11px; color: #999; flex-shrink: 0; }
+.body { flex: 1; overflow-y: auto; padding: 20px 28px; line-height: 1.8; font-size: 14px; }
+.body p { margin: 0 0 0.8em; }
+</style>
+</head>
+<body>
+<div class="dual">
+<div class="catalog" id="catalog"></div>
+<div class="main">
+<div class="bar"><span class="title" id="title"></span><span class="words" id="words"></span></div>
+<div class="body" id="body"></div>
+</div>
+</div>
+<script>
+var DATA = ${json};
+function esc(s) {
+    return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+function wc(html) {
+    var t = String(html || '').replace(/<[^>]*>/g, '').replace(/\s/g, '');
+    return t.length >= 10000 ? (t.length / 10000).toFixed(1) + '万字' : t.length + '字';
+}
+function render(volId, chId) {
+    var vol = null, ch = null, i, j, vs = DATA.volumes;
+    for (i = 0; i < vs.length; i++) { if (String(vs[i].id) === String(volId)) { vol = vs[i]; break; } }
+    if (!vol) vol = vs[0];
+    var cs = vol.chapters || [];
+    for (j = 0; j < cs.length; j++) { if (String(cs[j].id) === String(chId)) { ch = cs[j]; break; } }
+    if (!ch && cs.length) ch = cs[0];
+    var html = '';
+    for (i = 0; i < vs.length; i++) {
+        var v = vs[i], list = v.chapters || [];
+        html += '<div class="vol">' + esc(v.name) + '</div>';
+        for (j = 0; j < list.length; j++) {
+            var c = list[j];
+            html += '<div class="ch' + (ch && String(c.id) === String(ch.id) ? ' active' : '') + '" data-vol="' + v.id + '" data-ch="' + c.id + '"><span class="ch-name">' + esc(c.title) + '</span><span class="ch-words">' + wc(c.content) + '</span></div>';
+        }
+    }
+    var cat = document.getElementById('catalog');
+    cat.innerHTML = html;
+    var rows = cat.querySelectorAll('.ch');
+    for (i = 0; i < rows.length; i++) {
+        rows[i].onclick = function () { render(this.getAttribute('data-vol'), this.getAttribute('data-ch')); };
+    }
+    document.getElementById('title').textContent = ch ? ch.title : '未选择章节';
+    document.getElementById('words').textContent = ch ? wc(ch.content) : '';
+    document.getElementById('body').innerHTML = ch && ch.content ? ch.content : '<p style="color:#999;">本章暂无内容</p>';
+    document.getElementById('body').scrollTop = 0;
+}
+render(DATA.volId, DATA.chId);
+</script>
+</body>
+</html>`;
+
+    // 开窗策略：Electron 先写文件再用 file:// 打开（真独立窗口）；
+// 浏览器里弹窗常被拦截（表现为点了没反应），改为在当前窗口内弹出一个独立浮窗。
+    var features = 'width=1100,height=800,resizable=yes,scrollbars=yes';
+
+    function fallbackOverlay() {
+        console.warn('[双开] 独立窗口打开失败，改为窗口内独立浮窗');
+        openDualFloatingWindow(book.id, volId, chId);
+    }
+
+    if (window.electron && typeof window.electron.writePanelFile === 'function') {
+        window.electron.writePanelFile('dual_' + Date.now(), html).then(function(res) {
+            if (!res || !res.success || !res.url) { fallbackOverlay(); return; }
+            var win = window.open(res.url, '_blank', features);
+            if (win) {
+                try { win.focus(); } catch (e) {}
+            } else {
+                fallbackOverlay();
+            }
+        }).catch(function(err) {
+            console.error('[双开] 写入独立面板文件失败：', err);
+            fallbackOverlay();
+        });
+        return;
+    }
+
+    openDualFloatingWindow(book.id, volId, chId);
+}
+
+// 窗口内的「独立面板」浮窗：左侧目录 + 右侧内容，可自由关闭
+function openDualFloatingWindow(bookId, volId, chId) {
+    var book = getBookById(bookId);
+    if (!book) return;
+    var old = document.getElementById('dualFloatingWin');
+    if (old) old.remove();
+
+    var win = document.createElement('div');
+    win.id = 'dualFloatingWin';
+    win.className = 'dual-float-window';
+    win.innerHTML =
+        '<div class="dual-float-header">' +
+        '<span class="dual-float-title">双开 · ' + escapeHtml(book.title || '') + '</span>' +
+        '<button type="button" class="dual-float-close" title="关闭">✕</button>' +
+        '</div>' +
+        '<div class="dual-float-content">' +
+        '<div class="dual-reader">' +
+        '<div class="dual-reader-catalog">' +
+        '<div class="dual-reader-catalog-head">目录</div>' +
+        '<div class="dual-reader-tree"></div>' +
+        '</div>' +
+        '<div class="dual-reader-main">' +
+        '<div class="dual-reader-toolbar"><span class="dual-reader-title"></span><span class="dual-reader-words"></span></div>' +
+        '<div class="dual-reader-body"></div>' +
+        '</div>' +
+        '</div>' +
+        '</div>';
+    document.body.appendChild(win);
+
+    var closeBtn = win.querySelector('.dual-float-close');
+    if (closeBtn) closeBtn.onclick = function() { win.remove(); };
+
+    renderDualReader(win, bookId, volId, chId);
+    makeDualFloatDraggable(win);
+}
+
+// 让独立浮窗可以按住标题栏拖动（限制在窗口内，至少留一部分可见）
+function makeDualFloatDraggable(win) {
+    var header = win.querySelector('.dual-float-header');
+    if (!header) return;
+    header.style.cursor = 'move';
+
+    var dragging = false, startX = 0, startY = 0, startLeft = 0, startTop = 0;
+
+    header.addEventListener('mousedown', function(e) {
+        if (e.target.closest && e.target.closest('.dual-float-close')) return;
+        var rect = win.getBoundingClientRect();
+        // 首次拖动前把居中定位换算成 left/top，避免跳一下
+        win.style.transform = 'none';
+        win.style.left = rect.left + 'px';
+        win.style.top = rect.top + 'px';
+        dragging = true;
+        startX = e.clientX;
+        startY = e.clientY;
+        startLeft = rect.left;
+        startTop = rect.top;
+        document.body.style.userSelect = 'none';
+        e.preventDefault();
+    });
+
+    function onMove(e) {
+        if (!dragging) return;
+        var left = startLeft + (e.clientX - startX);
+        var top = startTop + (e.clientY - startY);
+        // 至少保留 60px 在窗口内，避免拖丢
+        var minLeft = -win.offsetWidth + 60;
+        var maxLeft = window.innerWidth - 60;
+        var minTop = 0;
+        var maxTop = window.innerHeight - 36;
+        if (left < minLeft) left = minLeft;
+        if (left > maxLeft) left = maxLeft;
+        if (top < minTop) top = minTop;
+        if (top > maxTop) top = maxTop;
+        win.style.left = left + 'px';
+        win.style.top = top + 'px';
+    }
+
+    function onUp() {
+        if (!dragging) return;
+        dragging = false;
+        document.body.style.userSelect = '';
+    }
+
+    document.addEventListener('mousemove', onMove);
+    document.addEventListener('mouseup', onUp);
+}
+
 function renderBookEditor(bookId) {
     return '<div class="book-detail-page" data-book-id="' + bookId + '">' +
         '<div class="detail-main">' +
@@ -517,19 +988,17 @@ function renderBookEditor(bookId) {
         '</div>' +
         '<div class="left-sidebar" id="leftSidebar" style="width:280px;">' +
         '<div class="left-sidebar-header" style="display:flex; align-items:center; justify-content:space-between; padding:8px 12px; background:var(--editor-bg, rgba(255, 255, 255, 0.85)); border-bottom:1px solid var(--border-color, rgba(0,0,0,0.06)); flex-shrink:0; gap:8px;">' +
-    '<span style="font-weight:600; font-size:13px; flex-shrink:0;">📖 章节</span>' +
     '<div style="flex:1; position:relative; min-width:60px;">' +
-        '<input type="text" id="chapterSearchInput" placeholder="搜索章节..." style="width:100%; padding:4px 8px 4px 28px; border:1px solid var(--border-color, rgba(0,0,0,0.08)); border-radius:6px; font-size:12px; background:var(--input-bg, rgba(255,255,255,0.6)) url(\'icons/search.svg\') no-repeat 6px center; background-size:14px 14px; outline:none; color:var(--text-color, #333); transition:border-color 0.2s;">' +
+        '<input type="text" id="chapterSearchInput" placeholder="搜索章节..." style="width:100%; padding:7px 8px 7px 28px; border:1px solid var(--border-color, rgba(0,0,0,0.08)); border-radius:6px; font-size:12px; background:var(--input-bg, rgba(255,255,255,0.6)) url(\'icons/search.svg\') no-repeat 6px center; background-size:14px 14px; outline:none; color:var(--text-color, #333); transition:border-color 0.2s;">' +
     '</div>' +
-    '<button class="toggle-left-sidebar-btn" id="toggleLeftSidebarBtn" title="收起/展开章节栏" style="background:none; border:none; cursor:pointer; font-size:12px; padding:4px 6px; border-radius:4px; color:var(--text-color, #666); flex-shrink:0;">◀</button>' +
+    '<button class="header-trash-btn" id="trashBtnHeader" title="回收站" style="background:none; border:none; cursor:pointer; font-size:16px; padding:4px 6px; border-radius:4px; color:var(--text-color, #666); flex-shrink:0;">🗑</button>' +
         '</div>' +
         '<div class="left-sidebar-content" id="leftSidebarContent">' +
         '<div class="chapters-header">' +
-        // 第一行：三个按钮
+        // 第一行：分卷 / 章节（回收站已移到头部搜索框右侧）
         '<div class="top-actions">' +
-        '<button id="addVolumeBtn">+ 分卷</button>' +
-        '<button id="addChapterBtn">+ 章节</button>' +
-        '<button id="trashBtnHeader" class="trash-btn">回收站</button>' +
+        '<button id="addVolumeBtn">新建卷</button>' +
+        '<button id="addChapterBtn">新建章</button>' +
         '</div>' +
         // 第二行：批量操作（用容器占位，由 addBatchActionButtons 填充）
         '<div id="batchActionsContainer" style="margin-top:6px;"></div>' +
@@ -543,7 +1012,7 @@ function renderBookEditor(bookId) {
         '<span>📚 书库</span>' +
         '<button id="closeLibraryBtn" style="background:none; border:none; font-size:16px; cursor:pointer;">✕</button>' +
         '</div>' +
-        '<div id="libraryContent" class="library-sidebar-content" style="flex:1; overflow-y:auto; padding:12px;">' +
+        '<div id="libraryContent" class="library-sidebar-content" style="flex:1; overflow-y:auto; padding:12px 0;">' +
         '<div style="text-align:center; padding:20px; color:#888;">加载中...</div>' +
         '</div>' +
         '</div>' +
@@ -552,7 +1021,7 @@ function renderBookEditor(bookId) {
         '<input type="text" id="chapterTitle" placeholder="章节标题" class="title-input">' +
         '<div id="editor" contenteditable="true" class="editor-content"><p>开始写作...</p></div>' +
         '<div class="status-bar">' +
-        '<div style="display: flex; gap: 16px; align-items: center; flex-wrap: wrap;">' +
+        '<div style="display:flex; gap:14px; align-items:center; flex-wrap:nowrap; height:100%;">' +
 '<span>' +
 '<img src="icons/font.svg" width="14" height="14" alt="字数" style="vertical-align:middle; margin-right:2px;">' +
 '<span id="wordCount">0</span> 字' +
@@ -582,6 +1051,11 @@ function renderBookEditor(bookId) {
 '<div class="sidebar-tool-icon"><img src="icons/outline.svg" width="24" height="24" alt="大纲"></div>' +
 '<div class="sidebar-tool-label">大纲</div>' +
 '<button class="tool-expand-btn" data-tool="outline" title="在新标签页打开" style="background:none; border:none; cursor:pointer; font-size:12px; opacity:0.4; margin-left:auto;">⤢</button>' +
+'</div>' +
+// 双开：左侧目录 + 右侧内容，便于写当前章时翻阅其他章节
+'<div class="sidebar-tool-item" data-tool="dual" title="双开：左侧目录 + 右侧内容">' +
+'<div class="sidebar-tool-icon"><img src="icons/doublecolumn.svg" width="24" height="24" alt="双开"></div>' +
+'<div class="sidebar-tool-label">双开</div>' +
 '</div>' +
 // 时间线
 '<div class="sidebar-tool-item" data-tool="timeline">' +
@@ -927,14 +1401,21 @@ function addResizeHandle() {
             }
             
             var isActive = (currentBookId === book.id);
-            html += '<div class="library-book-item" data-book-id="' + book.id + '" style="' + (isActive ? 'background: rgba(0,122,255,0.1); border-left: 3px solid #007aff;' : 'background: rgba(0,0,0,0.02); margin:4px 0; padding:10px; border-radius:8px; cursor:pointer; transition:all 0.2s;') + '">' +
-                '<div style="display:flex; align-items:center; gap:12px;">' +
-                '<div style="font-size:24px;">📖</div>' +
-                '<div style="flex:1;">' +
-                '<div style="font-weight:500;">' + escapeHtml(book.title) + '</div>' +
+            // 有封面显示封面，没有封面显示默认书籍占位
+            var defaultCoverIcon = (typeof WPS !== 'undefined' && WPS.icon) ? WPS.icon('book-open') : '📖';
+            var coverHtml = book.cover
+                ? '<div class="library-book-cover" style="width:38px;height:50px;flex-shrink:0;border-radius:2px;background-image:url(' + escapeHtml(book.cover) + ');background-size:cover;background-position:center;border:1px solid rgba(0,0,0,0.1);"></div>'
+                : '<div class="library-book-cover" style="width:38px;height:50px;flex-shrink:0;border-radius:2px;background:rgba(0,0,0,0.05);border:1px solid rgba(0,0,0,0.1);box-shadow:inset 3px 0 0 rgba(0,0,0,0.08);display:flex;align-items:center;justify-content:center;font-size:16px;color:#999;">' + defaultCoverIcon + '</div>';
+            html += '<div class="library-book-item' + (isActive ? ' active' : '') + '" data-book-id="' + book.id + '" style="' +
+                (isActive ? 'background:rgba(0,122,255,0.1);border-left:3px solid #007aff;' : 'background:transparent;border-left:3px solid transparent;') +
+                'margin:2px 0;padding:8px 12px 8px 9px;cursor:pointer;transition:background 0.2s;">' +
+                '<div style="display:flex; align-items:center; gap:10px;">' +
+                coverHtml +
+                '<div style="flex:1; min-width:0;">' +
+                '<div style="font-weight:500; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">' + escapeHtml(book.title) + '</div>' +
                 '<div style="font-size:11px; color:#888;">' + (book.volumes ? book.volumes.length : 0) + '卷 · ' + totalChapters + '章</div>' +
                 '</div>' +
-                (isActive ? '<div style="background:#007aff; color:white; border-radius:12px; padding:2px 8px; font-size:10px;">当前</div>' : '') +
+                (isActive ? '<div style="background:#007aff; color:white; border-radius:12px; padding:2px 8px; font-size:10px; flex-shrink:0;">当前</div>' : '') +
                 '</div>' +
                 '</div>';
         }
@@ -955,6 +1436,12 @@ function addResizeHandle() {
                 var librarySidebar = document.getElementById('librarySidebar');
                 if (leftSidebar) leftSidebar.style.display = 'flex';
                 if (librarySidebar) librarySidebar.style.display = 'none';
+            };
+            bookItems[i].onmouseenter = function() {
+                if (!this.classList.contains('active')) this.style.background = 'rgba(0,0,0,0.04)';
+            };
+            bookItems[i].onmouseleave = function() {
+                if (!this.classList.contains('active')) this.style.background = 'transparent';
             };
         }
     }
@@ -1000,7 +1487,19 @@ function addResizeHandle() {
             libraryIcon.onclick = function() {
                 var leftSidebar = document.getElementById('leftSidebar');
                 var librarySidebar = document.getElementById('librarySidebar');
+                var historyPanel = document.getElementById('historySidebar');
                 var toggleBtn = document.getElementById('toggleLeftSidebarBtn');
+                
+                // 已经展开则再次点击收起
+                if (librarySidebar && librarySidebar.style.display === 'flex') {
+                    librarySidebar.style.display = 'none';
+                    return;
+                }
+                
+                // 隐藏历史面板（同一位置只显示一个面板）
+                if (historyPanel && historyPanel.style.display === 'flex' && typeof closeHistoryPanel === 'function') {
+                    closeHistoryPanel();
+                }
                 
                 // 关闭章节面板
                 if (leftSidebar) {
@@ -1035,6 +1534,8 @@ function addResizeHandle() {
         // 左面板切换功能（收起/展开）- 使用内联样式
     var leftSidebar = document.getElementById('leftSidebar');
     var toggleLeftBtn = document.getElementById('toggleLeftSidebarBtn');
+    // 头部收起按钮已移除，章节栏默认保持展开
+    if (!toggleLeftBtn) localStorage.setItem('leftSidebar_collapsed', 'false');
     if (leftSidebar && toggleLeftBtn) {
         // 恢复保存的状态
         var leftCollapsed = localStorage.getItem('leftSidebar_collapsed') === 'true';
@@ -1160,7 +1661,9 @@ var toolSidebarMap = {
     whiteboard: window.openWhiteboardSidebar || function() { console.warn('白板侧边栏未加载'); },
     namegen: window.openNameGenSidebar || function() { console.warn('起名侧边栏未加载'); },
     notes: window.openNoteSidebar || function() { console.warn('笔记侧边栏未加载'); },
-    dictionary: window.openDictionarySidebar || function() { console.warn('词典侧边栏未加载'); }
+    dictionary: window.openDictionarySidebar || function() { console.warn('词典侧边栏未加载'); },
+    // 双开默认先开小窗（与大纲一致的浮动面板），需要整页时再点面板上的展开
+    dual: function() { openDualSidebar(currentVolumeId, currentChapterId); }
 };
 
 // 工具 -> 新窗口打开函数映射（各模块的 openXxxInNewWindow 均已定义，直接引用）
@@ -1356,10 +1859,13 @@ function renderVolumeList() {
                 chDiv.setAttribute('data-chapter-order', c);
                 chDiv.setAttribute('draggable', 'true');
                 
-                // 添加复选框和章节标题
+                // 添加复选框、状态灯、章节标题、字数（默认）/操作按钮（悬停）
+                var chDirty = !!chapterDirtyMap[ch.id];
                 chDiv.innerHTML = 
                     '<input type="checkbox" class="chapter-checkbox" data-chapter-id="' + ch.id + '" data-vol-id="' + vol.id + '" style="margin-right: 8px; cursor: pointer;">' +
-                    '<span class="chapter-title" style="flex:1; cursor:pointer;">' + escapeHtml(ch.title) + '</span>' +
+                    '<span class="chapter-status-dot' + (chDirty ? ' is-dirty' : '') + '" title="' + (chDirty ? '未保存' : '已保存') + '"></span>' +
+                    '<span class="chapter-title" style="flex:1; cursor:pointer;">' + escapeHtml(formatChapterTitle(ch.title)) + '</span>' +
+                    '<span class="chapter-wordcount">' + formatChapterWordCount(ch.content) + '</span>' +
                     // 章节操作按钮
 '<div class="chapter-actions" style="display:flex; gap:4px;">' +
 '<button class="chapter-move-up" title="上移" style="background:none; border:none; cursor:pointer; font-size:14px;">' +
@@ -1386,6 +1892,15 @@ function renderVolumeList() {
                     };
                 })(vol.id, ch.id);
                 
+                // 章节右键菜单：重命名 / 移动 / 双开 / 删除
+                chDiv.oncontextmenu = (function(volId, chId) {
+                    return function(e) {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        showChapterContextMenu(e, volId, chId);
+                    };
+                })(vol.id, ch.id);
+                
                 // 章节上移
                 chDiv.querySelector('.chapter-move-up').onclick = (function(volId, chId, idx) {
                     return function(e) {
@@ -1406,9 +1921,9 @@ function renderVolumeList() {
                 chDiv.querySelector('.chapter-rename').onclick = (function(ch) {
                     return function(e) {
                         e.stopPropagation();
-                        var newName = prompt('请输入新的章节名称', ch.title);
+                        var newName = prompt('请输入新的章节名称', formatChapterTitle(ch.title));
                         if (newName && newName.trim()) {
-                            ch.title = newName.trim();
+                            ch.title = formatChapterTitle(newName.trim());
                             saveAllData();
                             renderVolumeList();
                             renderCurrentChapter();
@@ -1528,6 +2043,132 @@ function renderVolumeList() {
     // 注意：批量操作按钮已经在 initBookEditor 中通过 addBatchActionButtons() 添加
     // 这里不需要重复添加，否则会重复
     // addBatchActionButtons();  // 注释掉这行
+}
+
+// ========== 章节辅助：字数 / 状态灯 / 右键菜单 ==========
+// 章节未保存标记（key: 章节 id，value: true 表示有未保存改动）
+var chapterDirtyMap = {};
+
+function formatChapterWordCount(content) {
+    var text = (content || '').replace(/<[^>]*>/g, '').replace(/\s/g, '');
+    if (text.length >= 10000) return (text.length / 10000).toFixed(1) + '万字';
+    return text.length + '字';
+}
+
+// 只更新某个章节的状态灯，避免整列表重绘
+function updateChapterStatusDot(chId) {
+    if (chId == null) return;
+    var dot = document.querySelector('.chapter-item[data-chapter-id="' + chId + '"] .chapter-status-dot');
+    if (!dot) return;
+    var dirty = !!chapterDirtyMap[chId];
+    dot.classList.toggle('is-dirty', dirty);
+    dot.title = dirty ? '未保存' : '已保存';
+}
+
+// 章节右键菜单：重命名 / 移动 / 双开 / 删除
+function showChapterContextMenu(e, volId, chId) {
+    var old = document.getElementById('chapterCtxMenu');
+    if (old) old.remove();
+    var menu = document.createElement('div');
+    menu.id = 'chapterCtxMenu';
+    menu.className = 'chapter-ctx-menu';
+    var icon = function(name) { return (typeof WPS !== 'undefined' && WPS.icon) ? WPS.icon(name) : ''; };
+    menu.innerHTML =
+        '<button type="button" data-act="rename">' + icon('square-pen') + '重命名</button>' +
+        '<button type="button" data-act="move">' + icon('folder') + '移动</button>' +
+        '<button type="button" data-act="dual">' + icon('columns-2') + '双开</button>' +
+        '<button type="button" data-act="delete">' + icon('trash-2') + '删除</button>';
+    document.body.appendChild(menu);
+
+    // 定位并保证不超出窗口
+    var x = e.clientX, y = e.clientY;
+    var rect = menu.getBoundingClientRect();
+    if (x + rect.width > window.innerWidth - 8) x = window.innerWidth - rect.width - 8;
+    if (y + rect.height > window.innerHeight - 8) y = window.innerHeight - rect.height - 8;
+    menu.style.left = Math.max(8, x) + 'px';
+    menu.style.top = Math.max(8, y) + 'px';
+
+    menu.onclick = function(ev) {
+        var btn = ev.target.closest ? ev.target.closest('button[data-act]') : null;
+        if (!btn) return;
+        var act = btn.getAttribute('data-act');
+        if (act === 'move') { renderMoveVolumeMenu(menu, volId, chId); return; }
+        menu.remove();
+        runChapterMenuAction(act, volId, chId);
+    };
+    setTimeout(function() {
+        document.addEventListener('click', function closeMenu(ev) {
+            if (!menu.contains(ev.target)) { menu.remove(); document.removeEventListener('click', closeMenu); }
+        });
+    }, 10);
+}
+
+// 右键菜单「移动」二级菜单：选择目标分卷
+function renderMoveVolumeMenu(menu, volId, chId) {
+    var book = getCurrentBook();
+    if (!book || !book.volumes) { menu.remove(); return; }
+    var html = '<div class="chapter-ctx-title">移动到分卷</div>';
+    var count = 0;
+    for (var i = 0; i < book.volumes.length; i++) {
+        var v = book.volumes[i];
+        if (v.id == volId) continue;
+        count++;
+        html += '<button type="button" data-move-to="' + v.id + '">' + escapeHtml(v.name) + '</button>';
+    }
+    if (!count) html += '<div class="chapter-ctx-empty">没有其他分卷</div>';
+    menu.innerHTML = html;
+    menu.onclick = function(ev) {
+        var btn = ev.target.closest ? ev.target.closest('button[data-move-to]') : null;
+        if (!btn) return;
+        var targetVolId = btn.getAttribute('data-move-to');
+        menu.remove();
+        moveChapterToVolume(volId, chId, targetVolId);
+    };
+}
+
+// 复用列表里已有的重命名/删除逻辑
+function runChapterMenuAction(act, volId, chId) {
+    if (act === 'dual') {
+        // 与工具栏一致：先打开双开小窗，需要整页时在面板上点展开
+        openDualSidebar(volId, chId);
+        return;
+    }
+    var row = document.querySelector('.chapter-item[data-chapter-id="' + chId + '"]');
+    if (!row) return;
+    if (act === 'rename') {
+        var renameBtn = row.querySelector('.chapter-rename');
+        if (renameBtn) renameBtn.click();
+    } else if (act === 'delete') {
+        var delBtn = row.querySelector('.delete-chapter');
+        if (delBtn) delBtn.click();
+    }
+}
+
+// 把章节移动到另一个分卷
+function moveChapterToVolume(volId, chId, targetVolId) {
+    var book = getCurrentBook();
+    if (!book || !book.volumes) return;
+    var from = null, to = null;
+    for (var i = 0; i < book.volumes.length; i++) {
+        if (book.volumes[i].id == volId) from = book.volumes[i];
+        if (book.volumes[i].id == targetVolId) to = book.volumes[i];
+    }
+    if (!from || !to || from === to || !from.chapters) return;
+    var idx = -1;
+    for (var j = 0; j < from.chapters.length; j++) {
+        if (from.chapters[j].id == chId) { idx = j; break; }
+    }
+    if (idx < 0) return;
+    var ch = from.chapters.splice(idx, 1)[0];
+    if (!to.chapters) to.chapters = [];
+    to.chapters.push(ch);
+    // 移走的是当前章节时，同步当前上下文
+    if (currentChapterId == chId) currentVolumeId = to.id;
+    saveAllData();
+    renderVolumeList();
+    renderCurrentChapter();
+    renderBooks();
+    if (typeof showContextToast === 'function') showContextToast('已移动到「' + to.name + '」');
 }
 
 // 移动分卷
@@ -1769,7 +2410,7 @@ function renderCurrentChapter() {
         updateWordCount();
         return;
     }
-    if (titleInput) titleInput.value = ch.title || '';
+    if (titleInput) titleInput.value = formatChapterTitle(ch.title || '');
     if (editor) editor.innerHTML = ch.content || '<p></p>';
     updateWordCount();
 }
@@ -1786,9 +2427,11 @@ function saveCurrentChapter() {
     if (!ch) return;
     var titleInput = document.getElementById('chapterTitle');
     var editor = document.getElementById('editor');
-    if (titleInput) ch.title = titleInput.value;
+    if (titleInput) ch.title = formatChapterTitle(titleInput.value);
     if (editor) ch.content = editor.innerHTML;
     ch.updatedTime = new Date().toISOString();
+    // 内容已落盘，清除该章节的未保存状态
+    chapterDirtyMap[ch.id] = false;
     saveAllData();
     renderVolumeList();
     updateWordCount();
@@ -1806,7 +2449,7 @@ function bindEditorEvents() {
         addVolumeBtn.onclick = function() {
             var book = getCurrentBook();
             var newNumber = (book.volumes ? book.volumes.length : 0) + 1;
-            var newVol = new Volume(Date.now(), '第' + numberToChinese(newNumber) + '卷', [new Chapter(Date.now(), '第一章', '<p></p>')]);
+            var newVol = new Volume(Date.now(), '第' + numberToChinese(newNumber) + '卷', [new Chapter(Date.now(), '第1章', '<p></p>')]);
             if (!book.volumes) book.volumes = [];
             book.volumes.push(newVol);
             currentVolumeId = newVol.id;
@@ -1822,7 +2465,7 @@ function bindEditorEvents() {
             var vol = getCurrentVolume();
             if (!vol) { alert('请先创建分卷'); return; }
             var newNumber = (vol.chapters ? vol.chapters.length : 0) + 1;
-            var newCh = new Chapter(Date.now(), '第' + numberToChinese(newNumber) + '章', '<p></p>');
+            var newCh = new Chapter(Date.now(), '第' + newNumber + '章', '<p></p>');
             if (!vol.chapters) vol.chapters = [];
             vol.chapters.push(newCh);
             currentChapterId = newCh.id;
@@ -1997,13 +2640,34 @@ function openTrashPanel() {
     var panel = document.getElementById('chapterTrashPanel');
     if (panel) {
         panel.classList.toggle('open');
-        if (panel.classList.contains('open')) renderTrashPanel();
+        if (panel.classList.contains('open')) {
+            positionChapterTrashPanel(panel);
+            renderTrashPanel();
+        }
         return;
     }
     var html = '<div id="chapterTrashPanel" class="right-slide-panel"><div class="right-slide-panel-header"><h3>章节回收站</h3><button class="right-slide-panel-close" onclick="document.getElementById(\'chapterTrashPanel\').classList.remove(\'open\')">✕</button></div><div class="right-slide-panel-content" id="trashContentList"><div style="text-align:center; color:#888; padding:20px;">暂无删除的章节</div></div></div>';
     document.body.insertAdjacentHTML('beforeend', html);
+    panel = document.getElementById('chapterTrashPanel');
+    positionChapterTrashPanel(panel);
     renderTrashPanel();
-    document.getElementById('chapterTrashPanel').classList.add('open');
+    panel.classList.add('open');
+}
+
+// 章节回收站：上沿贴住工具栏下沿，下沿贴住窗口底部
+function positionChapterTrashPanel(panel) {
+    if (!panel) return;
+    var bottom = 0;
+    var tabs = document.querySelector('.tabs-container');
+    if (tabs) bottom = Math.max(bottom, tabs.getBoundingClientRect().bottom);
+    var toolbar = document.getElementById('mainToolbar');
+    // offsetParent 为 null 表示工具栏当前是隐藏的
+    if (toolbar && toolbar.offsetParent !== null) {
+        bottom = Math.max(bottom, toolbar.getBoundingClientRect().bottom);
+    }
+    var topPos = bottom > 0 ? Math.round(bottom) : 80;
+    panel.style.top = topPos + 'px';
+    panel.style.height = 'calc(100vh - ' + topPos + 'px)';
 }
 
 function renderTrashPanel() {
@@ -2136,6 +2800,12 @@ function checkAutoBackup() {
 var hasUnsavedChanges = false;
 function markUnsaved() {
     hasUnsavedChanges = true;
+    // 记录当前章节未保存，状态灯转红闪烁
+    var ch = (typeof getCurrentChapter === 'function') ? getCurrentChapter() : null;
+    if (ch) {
+        chapterDirtyMap[ch.id] = true;
+        updateChapterStatusDot(ch.id);
+    }
     var saveSpan = document.getElementById('saveStatus');
     if (saveSpan) {
         saveSpan.textContent = '✏️ 未保存';
@@ -2145,6 +2815,11 @@ function markUnsaved() {
 
 function clearUnsavedMark() {
     hasUnsavedChanges = false;
+    var ch = (typeof getCurrentChapter === 'function') ? getCurrentChapter() : null;
+    if (ch) {
+        chapterDirtyMap[ch.id] = false;
+        updateChapterStatusDot(ch.id);
+    }
     var saveSpan = document.getElementById('saveStatus');
     if (saveSpan) {
         saveSpan.textContent = '已保存';
@@ -2587,6 +3262,11 @@ function initHistoryPanel() {
     if (!historyIcon) return;
     
     historyIcon.onclick = function() {
+        // 隐藏书库面板（同一位置只显示一个面板）
+        var librarySidebar = document.getElementById('librarySidebar');
+        if (librarySidebar && librarySidebar.style.display === 'flex') {
+            librarySidebar.style.display = 'none';
+        }
         toggleHistoryPanel();
     };
     
@@ -2792,8 +3472,8 @@ function addBatchActionButtons() {
     if (container.querySelector('.batch-actions')) return;
     
     var batchDiv = document.createElement('div');
-    batchDiv.className = 'batch-actions';
-    batchDiv.style.cssText = 'display: flex; gap: 4px; flex-wrap: wrap; align-items: center;';
+    batchDiv.className = 'batch-actions is-hidden';
+    batchDiv.style.cssText = 'gap:4px; flex-wrap:wrap; align-items:center;';
     
     batchDiv.innerHTML = `
         <button id="selectAllChaptersBtn" style="padding: 2px 8px; font-size: 11px; background: #6c757d; color: white; border: none; border-radius: 3px; cursor: pointer; white-space: nowrap;">☑ 全选</button>
@@ -2847,6 +3527,16 @@ function updateBatchButtonState() {
     var selected = getSelectedChapters();
     var batchDeleteBtn = document.getElementById('batchDeleteChaptersBtn');
     var batchMoveBtn = document.getElementById('batchMoveChaptersBtn');
+    
+    // 勾选章节后才显示批量操作按钮
+    var batchDivs = document.querySelectorAll('.batch-actions');
+    for (var i = 0; i < batchDivs.length; i++) {
+        if (selected.length > 0) {
+            batchDivs[i].classList.remove('is-hidden');
+        } else {
+            batchDivs[i].classList.add('is-hidden');
+        }
+    }
     
     if (batchDeleteBtn) {
         if (selected.length > 0) {

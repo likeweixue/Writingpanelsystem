@@ -718,6 +718,10 @@ function renderCompactRelationEntities() {
             div.onclick = function() {
                 selectCompactRelationEntity(entity.id);
             };
+            enableCompactNodeDrag(div, {
+                id: entity.id,
+                onDrop: function(sourceId, targetId) { moveCompactRelationEntity(sourceId, targetId); }
+            });
             container.appendChild(div);
         });
     }
@@ -727,6 +731,23 @@ function renderCompactRelationEntities() {
         container.innerHTML = '<div style="text-align:center;color:#888;padding:12px;font-size:11px;">暂无实体</div>';
     }
     updateCompactRelationCounts();
+}
+
+// 拖拽排序实体（同类型内）
+function moveCompactRelationEntity(sourceId, targetId) {
+    if (sourceId === targetId) return;
+    var source = getRelationEntity(sourceId);
+    var target = getRelationEntity(targetId);
+    if (!source || !target || source.type !== target.type) return;
+    var list = relationData.entities;
+    var fromIndex = list.indexOf(source);
+    if (fromIndex === -1 || list.indexOf(target) === -1) return;
+    list.splice(fromIndex, 1);
+    list.splice(list.indexOf(target), 0, source);
+    saveRelationData();
+    renderRelationEntities();
+    renderCompactRelationEntities();
+    renderCompactRelationList();
 }
 
 function renderCompactRelationList() {

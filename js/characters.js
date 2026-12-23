@@ -851,6 +851,11 @@ function createCompactCharacterNode(node, depth) {
             updateCharacterEditor();
         }
     };
+    enableCompactNodeDrag(header, {
+        id: node.id,
+        canDropInside: function() { return node.type === 'folder'; },
+        onDrop: function(sourceId, targetId) { moveCharacterNode(sourceId, targetId); }
+    });
     div.appendChild(header);
     var children = getCharacterChildren(node.id);
     if (children.length > 0) {
@@ -864,6 +869,22 @@ function createCompactCharacterNode(node, depth) {
         div.appendChild(childrenDiv);
     }
     return div;
+}
+
+// 拖拽移动节点（紧凑面板）
+function moveCharacterNode(sourceId, targetId) {
+    moveCompactTreeNode({
+        getNode: getCharacterNode,
+        getChildren: getCharacterChildren,
+        expandKey: 'character_expanded_',
+        save: saveCharacterData,
+        render: function() {
+            renderCharacterTree();
+            updateCharacterEditor();
+            renderCompactCharacterTree();
+            updateCompactCharacterEditor();
+        }
+    }, sourceId, targetId);
 }
 
 function updateCompactCharacterEditor() {

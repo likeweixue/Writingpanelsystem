@@ -117,24 +117,33 @@ function renderTrashList() {
         return;
     }
     
-    var html = '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:16px;">';
+    var html = '<div class="books-grid">';
     var defaultCoverIcon = (typeof WPS !== 'undefined' && WPS.icon) ? WPS.icon('book-open') : '📖';
     for (var i = 0; i < trashBooks.length; i++) {
         var book = trashBooks[i];
         var deleteDate = book.deletedTime ? new Date(book.deletedTime).toLocaleDateString() : '未知时间';
-        var coverStyle = book.cover ? 'background-image:url(' + escapeHtml(book.cover) + ');' : '';
-        var coverInner = book.cover ? '' : '<span class="trash-cover-placeholder">' + defaultCoverIcon + '</span>';
-        html += '<div style="background:#fff;border-radius:8px;padding:16px;text-align:center;">' +
-            '<div class="trash-book-cover" style="width:100%;height:120px;background:#f5f5f5;' + coverStyle + 'background-size:cover;background-position:center;border-radius:8px;border:1px solid #ddd;margin-bottom:10px;display:flex;align-items:center;justify-content:center;overflow:hidden;">' +
-            coverInner +
+        // 与书籍列表一致：左侧书脊（封面延展）+ 正面封面 + 投影
+        var spineClass = 'book-spine';
+        var spineStyle = '';
+        var coverHtml = '';
+        if (book.cover) {
+            var safeCover = escapeHtml(book.cover);
+            coverHtml = '<img src="' + safeCover + '" style="width:100%;height:100%;object-fit:cover;position:absolute;top:0;left:0;z-index:2;">';
+            spineClass += ' has-cover';
+            spineStyle = ' style="background-image:url(' + safeCover + ');"';
+        }
+        html += '<div class="book-card trash-book-card" data-id="' + book.id + '">' +
+            '<span class="' + spineClass + '" aria-hidden="true"' + spineStyle + '><span class="book-spine-text">' + escapeHtml(book.title) + '</span></span>' +
+            '<div class="book-cover" style="background:#e0e0e0;height:100%;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:20px;position:relative;">' +
+            coverHtml +
+            '<div class="book-cover-watermark">' + defaultCoverIcon + '</div>' +
+            '<h4 style="position:relative;z-index:1;">' + escapeHtml(book.title) + '</h4>' +
+            '<p style="position:relative;z-index:1;">删除于 ' + deleteDate + '</p>' +
+            '<div class="trash-card-actions">' +
+            '<button class="restore-book" data-id="' + book.id + '">恢复</button>' +
+            '<button class="permanent-delete" data-id="' + book.id + '">永久删除</button>' +
             '</div>' +
-            '<div style="font-weight:bold;">' + escapeHtml(book.title) + '</div>' +
-            '<div style="font-size:12px;color:#888;">删除于: ' + deleteDate + '</div>' +
-            '<div style="margin-top:12px;">' +
-            '<button class="restore-book" data-id="' + book.id + '" style="padding:4px 12px;background:#28a745;color:white;border:none;border-radius:4px;margin-right:8px;cursor:pointer;">恢复</button>' +
-            '<button class="permanent-delete" data-id="' + book.id + '" style="padding:4px 12px;background:#dc3545;color:white;border:none;border-radius:4px;cursor:pointer;">永久删除</button>' +
-            '</div>' +
-            '</div>';
+            '</div></div>';
     }
     html += '</div>';
     container.innerHTML = html;
