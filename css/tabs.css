@@ -1322,6 +1322,38 @@ body #saveFormatSettingsSlideBtn:hover {
     background: var(--wps-btn-primary-hover, #b08a4f) !important;
 }
 
+/* 闭关修炼面板：输入框、按钮与进度条跟随主题色 */
+body #seclusionSlidePanel input[type="number"] {
+    background: var(--wps-surface, var(--panel-bg, #ffffff)) !important;
+    color: var(--wps-tab-active-text, var(--text-color, #333333)) !important;
+    border: 1px solid var(--border-color, rgba(0, 0, 0, 0.12)) !important;
+    border-radius: 4px !important;
+}
+
+body #startSeclusionBtn {
+    background: var(--wps-btn-primary-bg, #9b784e) !important;
+    color: var(--wps-btn-primary-text, #ffffff) !important;
+    border-radius: 4px !important;
+}
+
+body #startSeclusionBtn:hover {
+    background: var(--wps-btn-primary-hover, #b08a4f) !important;
+}
+
+body #stopSeclusionBtn {
+    background: var(--wps-btn-danger-bg, #dc3545) !important;
+    color: var(--wps-btn-danger-text, #ffffff) !important;
+    border-radius: 4px !important;
+}
+
+body #seclusionProgress > div:nth-of-type(2) {
+    background: var(--book-spine-bg, #dddddd) !important;
+}
+
+body #seclusionProgressFill {
+    background: var(--wps-accent, #007aff) !important;
+}
+
 /* 主题预设按钮：胶囊样式 */
 body .theme-preset-btn {
     border-radius: 999px !important;
