@@ -262,7 +262,7 @@ function openInsertLinkDialog() {
     
     var dialog = document.createElement('div');
     dialog.id = 'insertLinkDialog';
-    dialog.style.cssText = 'position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);width:420px;max-height:80vh;background:var(--panel-bg, rgba(255,255,255,0.98));backdrop-filter:blur(20px);border-radius:16px;box-shadow:0 20px 60px rgba(0,0,0,0.3);z-index:100000;overflow:hidden;';
+    dialog.style.cssText = 'position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);width:420px;max-height:80vh;background:var(--panel-bg, rgba(255,255,255,0.98));backdrop-filter:blur(20px);border-radius:4px;box-shadow:0 20px 60px rgba(0,0,0,0.3);z-index:100000;overflow:hidden;';
     
     var hasTargets = chapters.length > 0 || dictEntries.length > 0;
     var defaultOptions = hasTargets ? getChapterOptions() + getDictOptions() : '<option value="">暂无可用目标</option>';
@@ -275,7 +275,7 @@ function openInsertLinkDialog() {
         <div style="padding:20px;">
             <div style="margin-bottom:12px;">
                 <label style="display:block;font-size:13px;font-weight:500;margin-bottom:4px;color:var(--text-color, #666);">链接文本</label>
-                <input type="text" id="linkTextInput" value="' + (selectedText || '') + '" placeholder="输入链接显示文字..." style="width:100%;padding:8px 12px;border:1px solid var(--border-color, #ddd);border-radius:6px;font-size:13px;background:var(--input-bg, #f8f8f8);color:var(--text-color, #333);">
+                <input type="text" id="linkTextInput" value="${escapeHtml(selectedText || '')}" placeholder="输入链接显示文字..." style="width:100%;padding:8px 12px;border:1px solid var(--border-color, #ddd);border-radius:6px;font-size:13px;background:var(--input-bg, #f8f8f8);color:var(--text-color, #333);">
             </div>
             <div style="margin-bottom:12px;">
                 <label style="display:block;font-size:13px;font-weight:500;margin-bottom:4px;color:var(--text-color, #666);">链接类型</label>
@@ -288,11 +288,11 @@ function openInsertLinkDialog() {
             <div style="margin-bottom:16px;" id="linkTargetContainer">
                 <label style="display:block;font-size:13px;font-weight:500;margin-bottom:4px;color:var(--text-color, #666);">目标</label>
                 <select id="linkTargetSelect" style="width:100%;padding:8px 12px;border:1px solid var(--border-color, #ddd);border-radius:6px;font-size:13px;background:var(--input-bg, #f8f8f8);color:var(--text-color, #333);">
-                    ' + defaultOptions + '
+                    ${defaultOptions}
                 </select>
             </div>
             <div style="display:flex;gap:8px;justify-content:flex-end;">
-                <button onclick="this.closest('#insertLinkDialog').remove()" style="padding:8px 20px;background:#6c757d;color:white;border:none;border-radius:6px;cursor:pointer;">取消</button>
+                <button id="insertLinkCancelBtn" onclick="this.closest('#insertLinkDialog').remove()" style="padding:8px 20px;background:#6c757d;color:white;border:none;border-radius:6px;cursor:pointer;">取消</button>
                 <button id="insertLinkConfirmBtn" style="padding:8px 20px;background:#9b784e;color:white;border:none;border-radius:6px;cursor:pointer;">插入</button>
             </div>
             <div style="margin-top:12px;padding:8px 12px;background:rgba(155,120,78,0.06);border-radius:6px;font-size:12px;color:#888;">

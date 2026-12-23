@@ -1385,6 +1385,30 @@ body #seclusionProgressFill {
     background: var(--wps-accent, #007aff) !important;
 }
 
+/* 插入超链接对话框：面板与内部控件圆角统一 4px，按钮跟随主题色 */
+body #insertLinkDialog,
+body #insertLinkDialog input,
+body #insertLinkDialog select,
+body #insertLinkDialog button,
+body #insertLinkDialog code,
+body #insertLinkDialog > div > div:last-child {
+    border-radius: 4px !important;
+}
+
+body #insertLinkCancelBtn {
+    background: var(--wps-btn-danger-bg, #6c757d) !important;
+    color: var(--wps-btn-danger-text, #ffffff) !important;
+}
+
+body #insertLinkConfirmBtn {
+    background: var(--wps-btn-primary-bg, #9b784e) !important;
+    color: var(--wps-btn-primary-text, #ffffff) !important;
+}
+
+body #insertLinkConfirmBtn:hover {
+    background: var(--wps-btn-primary-hover, #b08a4f) !important;
+}
+
 /* 主题预设按钮：胶囊样式 */
 body .theme-preset-btn {
     border-radius: 999px !important;
