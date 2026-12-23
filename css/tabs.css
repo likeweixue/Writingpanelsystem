@@ -1165,3 +1165,93 @@ body.theme-warm .about-content {
 .wps-lock-form::-webkit-scrollbar {
     display: none !important;
 }
+
+/* ============================================================
+   书籍列表视图：行背景、缩略图、状态徽标全部跟随主题色
+   ============================================================ */
+:root {
+    --book-status-done-bg: rgba(34, 197, 94, 0.14);
+    --book-status-done-text: #16a34a;
+    --book-status-paused-bg: rgba(245, 158, 11, 0.14);
+    --book-status-paused-text: #d97706;
+    --book-row-muted: #888888;
+}
+
+body.theme-eye {
+    --book-status-done-bg: rgba(61, 138, 79, 0.16);
+    --book-status-done-text: #3d8a4f;
+    --book-status-paused-bg: rgba(160, 106, 43, 0.16);
+    --book-status-paused-text: #8c5a20;
+    --book-row-muted: #5a725d;
+}
+
+body.theme-warm {
+    --book-status-done-bg: rgba(92, 125, 74, 0.16);
+    --book-status-done-text: #4c6b3a;
+    --book-status-paused-bg: rgba(176, 116, 44, 0.16);
+    --book-status-paused-text: #96601f;
+    --book-row-muted: #7c6a52;
+}
+
+body.theme-dark {
+    --book-status-done-bg: rgba(74, 222, 128, 0.16);
+    --book-status-done-text: #86efac;
+    --book-status-paused-bg: rgba(251, 191, 36, 0.16);
+    --book-status-paused-text: #fbbf24;
+    --book-row-muted: #a9b0c6;
+}
+
+body.theme-open {
+    --book-status-done-bg: rgba(22, 163, 74, 0.14);
+    --book-status-done-text: #15803d;
+    --book-status-paused-bg: rgba(217, 119, 6, 0.14);
+    --book-status-paused-text: #b45309;
+    --book-row-muted: #64748b;
+}
+
+body.has-custom-bg {
+    --book-status-done-bg: rgba(255, 255, 255, 0.18);
+    --book-status-done-text: #ffffff;
+    --book-status-paused-bg: rgba(255, 255, 255, 0.14);
+    --book-status-paused-text: #ffffff;
+    --book-row-muted: rgba(255, 255, 255, 0.72);
+}
+
+body .book-list-header {
+    color: var(--book-row-muted, #888888) !important;
+    border-bottom-color: var(--stats-card-border, rgba(0, 0, 0, 0.08)) !important;
+}
+
+body .books-grid.is-list .book-row {
+    background: var(--stats-card-bg, #ffffff) !important;
+    border-color: var(--stats-card-border, rgba(0, 0, 0, 0.07)) !important;
+}
+
+body .books-grid.is-list .book-row:hover {
+    background: var(--wps-accent-soft, rgba(0, 122, 255, 0.08)) !important;
+    border-color: var(--wps-accent, #007aff) !important;
+}
+
+body .book-row-thumb {
+    background: var(--book-cover-bg, #e0e0e0) !important;
+    color: var(--wps-accent, #9b784e) !important;
+}
+
+body .book-row-muted {
+    color: var(--book-row-muted, #888888) !important;
+}
+
+body .book-status-badge.status-ongoing {
+    background: var(--wps-accent-soft, rgba(0, 122, 255, 0.12)) !important;
+    color: var(--wps-accent, #007aff) !important;
+}
+
+body .book-status-badge.status-completed {
+    background: var(--book-status-done-bg, rgba(34, 197, 94, 0.14)) !important;
+    color: var(--book-status-done-text, #16a34a) !important;
+}
+
+body .book-status-badge.status-paused {
+    background: var(--book-status-paused-bg, rgba(245, 158, 11, 0.14)) !important;
+    color: var(--book-status-paused-text, #d97706) !important;
+}
