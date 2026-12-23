@@ -1344,8 +1344,19 @@ body .theme-preset-btn:focus-visible {
     outline-offset: 2px;
 }
 
-/* 章节列表复选框：用同色系稍深底色替代原生白框 */
-body .chapter-checkbox {
+/* 查找替换面板：内容单列铺满，避免右侧留白 */
+body #findReplaceFloatWin {
+    display: block !important;
+}
+
+body #findReplaceFloatWin > div {
+    width: 100% !important;
+    box-sizing: border-box !important;
+}
+
+/* 章节列表与查找面板的复选框：用同色系稍深底色替代原生白框 */
+body .chapter-checkbox,
+body #findReplaceFloatWin input[type="checkbox"] {
     -webkit-appearance: none;
     appearance: none;
     width: 14px;
@@ -1361,17 +1372,24 @@ body .chapter-checkbox {
     cursor: pointer;
 }
 
-body.has-custom-bg .chapter-checkbox {
+body #findReplaceFloatWin input[type="checkbox"] {
+    margin: 0 !important;
+}
+
+body.has-custom-bg .chapter-checkbox,
+body.has-custom-bg #findReplaceFloatWin input[type="checkbox"] {
     background: rgba(255, 255, 255, 0.2) !important;
     border-color: rgba(255, 255, 255, 0.35) !important;
 }
 
-body .chapter-checkbox:checked {
+body .chapter-checkbox:checked,
+body #findReplaceFloatWin input[type="checkbox"]:checked {
     background: var(--wps-accent, #007aff) !important;
     border-color: var(--wps-accent, #007aff) !important;
 }
 
-body .chapter-checkbox:checked::after {
+body .chapter-checkbox:checked::after,
+body #findReplaceFloatWin input[type="checkbox"]:checked::after {
     content: '';
     width: 7px;
     height: 4px;
