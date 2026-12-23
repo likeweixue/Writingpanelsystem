@@ -904,7 +904,8 @@ function openThemePanel() {
         '</div>' +
         '<div style="height:1px; background:var(--border-color, #eee); margin:16px 0;"></div>' +
         '<h5 style="margin-bottom:12px;">🖼️ 自定义背景图片</h5>' +
-        '<input type="file" id="customBgUpload" accept="image/*" style="width:100%; margin-bottom:12px; padding:6px;">' +
+        '<input type="file" id="customBgUpload" accept="image/*" class="cover-file-input">' +
+        '<label for="customBgUpload" class="cover-upload-box"><span class="cover-upload-plus">+</span><span class="cover-upload-text" id="customBgUploadLabel">上传背景图片</span></label>' +
         '<div id="customBgPreview" style="width:100%; height:100px; background:#f0f0f0; border-radius:8px; background-size:cover; background-position:center; margin-bottom:12px; border:1px solid var(--border-color, #ddd);"></div>' +
         '<div style="margin-bottom:16px;"><label style="display:flex; justify-content:space-between; margin-bottom:8px;"><span>🔆 背景透明度</span><span id="opacityValueDisplay" style="color:var(--text-color, #666);">' + currentBgOpacity + '%</span></label><input type="range" id="customBgOpacity" min="0" max="100" value="' + currentBgOpacity + '" style="width:100%; cursor:pointer;"></div>' +
         '<button id="clearCustomBgBtn" style="width:100%; padding:8px; background:#dc3545; color:white; border:none; border-radius:6px; cursor:pointer; margin-bottom:16px;">🗑️ 清除背景图片</button>' +
@@ -951,6 +952,8 @@ function openThemePanel() {
     
     panelEl.querySelector('#customBgUpload').onchange = function(e) {
         var file = e.target.files[0];
+        var bgLabel = panelEl.querySelector('#customBgUploadLabel');
+        if (bgLabel) bgLabel.textContent = file ? file.name : '上传背景图片';
         if (file) {
             compressImageForBg(file, 1200, 800, 0.7, function(compressedDataUrl) {
                 bgPreview.style.backgroundImage = 'url(' + compressedDataUrl + ')';
@@ -1192,7 +1195,7 @@ function openFontPanel() {
         '<option value="PingFang SC, Microsoft YaHei">苹方/雅黑</option><option value="KaiTi, serif">楷体</option>' +
         '<option value="Courier New, monospace">等宽字体</option></select>' +
         '<div style="margin-bottom:20px;"><label style="display:block; margin-bottom:8px;">💻 系统字体：</label><div id="systemFontList" style="border:1px solid var(--border-color, #ddd); border-radius:6px; max-height:150px; overflow-y:auto;"><div style="padding:8px; text-align:center; color:#888;">加载中...</div></div></div>' +
-        '<div style="margin-bottom:20px; border:1px dashed var(--border-color, #ddd); border-radius:8px; padding:12px;"><label style="display:block; margin-bottom:8px; cursor:pointer;">📁 点击上传自定义字体</label><input type="file" id="customFontUpload" accept=".ttf,.otf,.woff,.woff2" style="width:100%; padding:6px; margin-bottom:8px;"><div id="customFontList" style="margin-top:8px; font-size:12px; max-height:100px; overflow-y:auto;"></div></div>' +
+        '<div style="margin-bottom:20px;"><label style="display:block; margin-bottom:8px;">📁 自定义字体</label><input type="file" id="customFontUpload" accept=".ttf,.otf,.woff,.woff2" class="cover-file-input"><label for="customFontUpload" class="cover-upload-box"><span class="cover-upload-plus">+</span><span class="cover-upload-text" id="customFontUploadLabel">上传自定义字体</span></label><div id="customFontList" style="margin-top:8px; font-size:12px; max-height:100px; overflow-y:auto;"></div></div>' +
         '<label style="display:block; margin-bottom:8px;">📏 字号：</label><select id="fontSizeSlide" style="width:100%; margin-bottom:16px; padding:8px; border-radius:6px; border:1px solid #ddd;">' +
         '<option value="12">12px</option><option value="14" selected>14px</option><option value="16">16px</option><option value="18">18px</option><option value="20">20px</option><option value="24">24px</option><option value="28">28px</option>' +
         '<option value="32">32px</option><option value="36">36px</option><option value="42">42px</option><option value="48">48px</option><option value="56">56px</option><option value="64">64px</option><option value="72">72px</option><option value="84">84px</option><option value="100">100px</option></select>' +
@@ -1242,6 +1245,8 @@ function openFontPanel() {
     var fontUpload = document.getElementById('customFontUpload');
     if (fontUpload) fontUpload.onchange = function(e) {
         var file = e.target.files[0];
+        var fontLabel = document.getElementById('customFontUploadLabel');
+        if (fontLabel) fontLabel.textContent = file ? file.name : '上传自定义字体';
         if (file) installCustomFont(file);
         else alert('请选择有效的字体文件');
     };

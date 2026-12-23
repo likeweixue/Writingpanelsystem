@@ -28,6 +28,15 @@ var openTabs = [{ id: 'home', title: '首页', type: 'home' }];
 var activeTabId = 'home';
 var currentBookId = null, currentVolumeId = null, currentChapterId = null;
 var autoSaveTimer = null;
+var bookViewMode = 'grid';   // 书籍显示方式：grid（大图）/ list（列表）
+
+function loadBookViewMode() {
+    try { bookViewMode = localStorage.getItem('wps_book_view') === 'list' ? 'list' : 'grid'; }
+    catch (e) { bookViewMode = 'grid'; }
+}
+function saveBookViewMode() {
+    try { localStorage.setItem('wps_book_view', bookViewMode); } catch (e) {}
+}
 
 // 分组操作
 function loadGroups() {

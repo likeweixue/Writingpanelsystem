@@ -121,17 +121,127 @@ function applyBackupSettings() {
 
 // ========== 密码验证 ==========
 
-function checkPassword() {
-    if (!appSettings.security.enabled) return true;
-    var password = prompt('请输入密码：');
-    if (password === appSettings.security.password) return true;
-    alert('密码错误');
-    return false;
+// 验证密码是否正确（空密码不算通过）
+function verifyPassword(input) {
+    var saved = appSettings.security.password;
+    return typeof input === 'string' && !!saved && input.trim() === saved;
 }
 
-// 验证密码是否正确
-function verifyPassword(input) {
-    return input === appSettings.security.password;
+// 启动锁屏：遮罩不可取消，密码错误或取消/关闭都停留在锁屏，验证通过才移除
+var wpsLockOverlay = null;
+
+function showLockScreen() {
+    if (!appSettings.security.enabled || !appSettings.security.password) return;
+    if (wpsLockOverlay && wpsLockOverlay.parentNode) return;
+
+    var questions = (appSettings.security.questions || []).filter(function(q) {
+        return q && q.question && q.answer;
+    });
+
+    var overlay = document.createElement('div');
+    overlay.id = 'wpsLockScreen';
+    overlay.setAttribute('role', 'dialog');
+    overlay.setAttribute('aria-modal', 'true');
+    overlay.style.cssText = 'position:fixed;inset:0;z-index:2147483647;display:flex;align-items:center;justify-content:center;color:#333;font-family:system-ui,-apple-system,"PingFang SC",sans-serif;';
+    overlay.innerHTML =
+        // 2:1 白色浮起卡片，左介绍 / 右登录；高度由 aspect-ratio 保证，密保内容在右栏内滚动
+        '<div class="wps-lock-card" style="width:min(760px,92vw,150vh);aspect-ratio:2/1;display:flex;box-sizing:border-box;border-radius:0;background:#fff;box-shadow:0 18px 48px rgba(0,0,0,0.18),0 4px 12px rgba(0,0,0,0.08);overflow:hidden;">' +
+        '<div class="wps-lock-intro" style="flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;padding:40px;">' +
+        '<div style="display:flex;align-items:center;gap:12px;">' +
+        '<img src="icon.svg" alt="写作面板系统" style="width:44px;height:44px;object-fit:contain;flex:0 0 44px;">' +
+        '<div style="font-size:30px;font-weight:700;letter-spacing:1px;color:#222;line-height:1.3;">写作面板系统</div>' +
+        '</div>' +
+        '<div style="font-size:16px;color:#888;margin-top:10px;letter-spacing:0.5px;">WritingPanelSystem</div>' +
+        '<div style="font-size:12px;color:#aaa;margin-top:26px;">免费 · 开源 · 自由的写作软件</div>' +
+        '</div>' +
+        '<div class="wps-lock-form" style="flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;padding:40px;overflow-y:auto;scrollbar-width:none;">' +
+        '<div style="font-size:26px;margin-bottom:10px;">🔒</div>' +
+        '<h2 style="font-size:18px;margin:0 0 6px;">欢迎回来</h2>' +
+        '<p style="font-size:12px;color:#888;margin:0 0 20px;">请输入启动密码后继续使用</p>' +
+        '<input type="password" id="wpsLockPassword" autocomplete="off" placeholder="请输入密码" style="width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid #ddd;border-radius:6px;font-size:14px;outline:none;">' +
+        '<div id="wpsLockError" style="min-height:18px;margin-top:8px;font-size:12px;color:#dc3545;text-align:left;"></div>' +
+        '<button id="wpsLockSubmit" style="width:100%;padding:10px;border:none;border-radius:6px;background:#007aff;color:#fff;font-size:14px;cursor:pointer;">确定</button>' +
+        (questions.length ? '<button id="wpsLockForgot" type="button" style="margin-top:12px;border:none;background:none;color:#007aff;font-size:12px;cursor:pointer;">忘记密码？使用密保问题</button>' : '') +
+        '<div id="wpsLockQuestions" style="display:none;margin-top:16px;text-align:left;"></div>' +
+        '</div>' +
+        '</div>';
+    document.body.appendChild(overlay);
+    wpsLockOverlay = overlay;
+    document.body.style.overflow = 'hidden';
+
+    var input = overlay.querySelector('#wpsLockPassword');
+    var errorEl = overlay.querySelector('#wpsLockError');
+    var submit = overlay.querySelector('#wpsLockSubmit');
+
+    function unlock() {
+        if (wpsLockOverlay && wpsLockOverlay.parentNode) {
+            wpsLockOverlay.parentNode.removeChild(wpsLockOverlay);
+        }
+        wpsLockOverlay = null;
+        document.body.style.overflow = '';
+    }
+    function fail(msg) {
+        errorEl.textContent = msg;
+        input.value = '';
+        input.focus();
+    }
+    function answersMatch(answers) {
+        for (var i = 0; i < questions.length; i++) {
+            if (answers[i] !== questions[i].answer) return false;
+        }
+        return true;
+    }
+
+    submit.onclick = function() {
+        if (verifyPassword(input.value)) unlock();
+        else fail('密码错误，请重新输入');
+    };
+    input.onkeydown = function(e) {
+        if (e.key === 'Enter') { e.preventDefault(); submit.click(); }
+    };
+    // 点击遮罩空白处不关闭，只重新聚焦输入框；Esc 也不能关闭
+    overlay.onclick = function(e) { if (e.target === overlay) input.focus(); };
+    overlay.addEventListener('keydown', function(e) {
+        if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); }
+    });
+
+    // 锁屏期间拦截落在遮罩外的键盘事件，避免触发背景界面的快捷键
+    function blockOutsideKeys(e) {
+        if (!wpsLockOverlay) {
+            window.removeEventListener('keydown', blockOutsideKeys, true);
+            return;
+        }
+        if (wpsLockOverlay.contains(e.target)) return;
+        e.preventDefault();
+        e.stopPropagation();
+    }
+    window.addEventListener('keydown', blockOutsideKeys, true);
+
+    var forgot = overlay.querySelector('#wpsLockForgot');
+    var qBox = overlay.querySelector('#wpsLockQuestions');
+    if (forgot && qBox) {
+        forgot.onclick = function() {
+            if (qBox.style.display === 'none') {
+                qBox.innerHTML = questions.map(function(q, i) {
+                    return '<div style="margin-bottom:10px;"><div style="font-size:12px;margin-bottom:4px;">' + escapeHtml(q.question) + '</div>' +
+                        '<input type="text" data-qi="' + i + '" placeholder="请输入答案" style="width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid #ddd;border-radius:6px;font-size:13px;"></div>';
+                }).join('') +
+                '<button id="wpsLockVerify" style="width:100%;padding:8px;border:none;border-radius:6px;background:#28a745;color:#fff;font-size:13px;cursor:pointer;">验证并进入</button>';
+                qBox.style.display = 'block';
+                qBox.querySelector('#wpsLockVerify').onclick = function() {
+                    var answers = Array.prototype.map.call(qBox.querySelectorAll('input[data-qi]'), function(el) {
+                        return el.value.trim();
+                    });
+                    if (answersMatch(answers)) unlock();
+                    else errorEl.textContent = '密保答案不正确';
+                };
+            } else {
+                qBox.style.display = 'none';
+            }
+        };
+    }
+
+    setTimeout(function() { try { input.focus(); } catch (e) {} }, 0);
 }
 
 // 验证密保答案
@@ -729,14 +839,13 @@ window.appSettings = appSettings;
 // ===== 移除自动初始化，让 switchPage 来控制 =====
 // 不再自动渲染设置面板
 
-// 密码检查（每次打开页面时执行）
-setTimeout(function() {
-    if (appSettings.security.enabled) {
-        if (!checkPassword()) {
-            console.log('密码验证失败');
-        }
-    }
-}, 100);
+// 启动密码锁屏（每次打开页面时执行）：验证通过前界面始终被遮罩覆盖，
+// 取消、关闭或密码错误都不会放行
+try {
+    showLockScreen();
+} catch (e) {
+    console.error('启动密码锁屏失败:', e);
+}
 
 console.log('⚙️ 设置面板已加载完成');
 console.log('⚙️ settingsInitialized:', settingsInitialized);

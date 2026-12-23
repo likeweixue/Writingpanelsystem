@@ -41,18 +41,111 @@ function numberToChinese(num) {
     return num.toString();
 }
 
+function formatBookDate(iso, withTime) {
+    if (!iso) return withTime ? '' : '—';
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return withTime ? '' : '—';
+    var pad = function(n) { return n < 10 ? '0' + n : '' + n; };
+    var date = d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+    return withTime ? date + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()) : date;
+}
+
+// 列表视图所需的衍生信息：创建/修改时间、字数、章节、状态（完结/更新/断更）
+function getBookDisplayMeta(book, updatedAt) {
+    var last = updatedAt || '';
+    if (!last && book.updatedAt) last = book.updatedAt;
+    if (!last) last = book.createdAt || '';
+    var status = book.status;
+    var statusCls = 'status-ongoing';
+    if (status === '完结' || status === 'completed') {
+        status = '完结'; statusCls = 'status-completed';
+    } else if (status === '断更' || status === 'paused') {
+        status = '断更'; statusCls = 'status-paused';
+    } else if (status === '更新' || status === 'ongoing') {
+        status = '更新'; statusCls = 'status-ongoing';
+    } else {
+        var days = last ? (Date.now() - new Date(last).getTime()) / 86400000 : 0;
+        status = days > 7 ? '断更' : '更新';
+        statusCls = days > 7 ? 'status-paused' : 'status-ongoing';
+    }
+    return {
+        createdText: formatBookDate(book.createdAt, false),
+        createdFull: formatBookDate(book.createdAt, true),
+        updatedText: formatBookDate(last, false),
+        updatedFull: formatBookDate(last, true),
+        statusText: status,
+        statusCls: statusCls
+    };
+}
+
+function setBookViewMode(mode) {
+    bookViewMode = mode === 'list' ? 'list' : 'grid';
+    saveBookViewMode();
+    updateViewModeBtn();
+    renderBooks();
+}
+
+function updateViewModeBtn() {
+    var btn = document.getElementById('viewModeBtn');
+    if (!btn) return;
+    var nextIcon = bookViewMode === 'list' ? 'grid-2x2' : 'list';
+    btn.innerHTML = (typeof WPS !== 'undefined' && WPS.icon)
+        ? WPS.icon(nextIcon)
+        : (bookViewMode === 'list' ? '▦' : '☰');
+    btn.title = bookViewMode === 'list' ? '当前：列表视图，点击切换为大图视图' : '当前：大图视图，点击切换为列表视图';
+    btn.setAttribute('aria-label', btn.title);
+}
+
+function showBookStatusMenu(bookId, btn) {
+    var book = getBookById(bookId);
+    if (!book) return;
+    var menu = document.createElement('div');
+    menu.className = 'book-popup-menu';
+    menu.style.cssText = 'position:fixed;background:#fff;border-radius:4px;padding:4px 0;box-shadow:0 2px 8px rgba(0,0,0,0.15);z-index:1000;min-width:0;width:max-content;';
+    var opts = [
+        { value: '更新', label: '✏️ 更新' },
+        { value: '完结', label: '✅ 完结' },
+        { value: '断更', label: '⏸ 断更' },
+        { value: '', label: '↺ 自动判断' }
+    ];
+    menu.innerHTML = opts.map(function(o) {
+        return '<button type="button" data-status="' + o.value + '" style="display:block;width:100%;padding:6px 12px;border:none;background:none;cursor:pointer;text-align:left;white-space:nowrap;">' + o.label + '</button>';
+    }).join('');
+    document.body.appendChild(menu);
+    positionPopupMenu(menu, btn);
+    menu.onclick = function(e) {
+        var target = e.target.closest ? e.target.closest('button[data-status]') : null;
+        if (!target) return;
+        book.status = target.getAttribute('data-status') || '';
+        saveAllData();
+        renderBooks();
+        menu.remove();
+    };
+    setTimeout(function() {
+        document.addEventListener('click', function closeMenu(e) {
+            if (!menu.contains(e.target)) { menu.remove(); document.removeEventListener('click', closeMenu); }
+        });
+    }, 100);
+}
+
 function renderBooks() {
     var container = document.getElementById('booksContainer');
     if (!container) return;
-    
+    updateViewModeBtn();
+
     // 确保加载最新的 groups
     loadGroups();
     
     if (!books || books.length === 0) {
+        container.style.overflowX = '';
         container.innerHTML = '<div style="padding:40px;text-align:center;color:#888;">暂无书籍，点击"新建书籍"开始创作</div>';
         return;
     }
     container.innerHTML = '';
+    container.style.overflowX = bookViewMode === 'list' ? 'auto' : '';
+    if (bookViewMode === 'list') {
+        container.innerHTML = '<div class="book-list-header"><span>书名</span><span>创建时间</span><span>修改时间</span><span>字数</span><span>章节</span><span>状态</span><span></span></div>';
+    }
     
     // 确保至少有一个默认分组
     if (!groups || groups.length === 0) {
@@ -71,24 +164,60 @@ function renderBooks() {
         groupDiv.className = 'group-section';
         groupDiv.setAttribute('data-group-id', group.id);
         var groupIcon = (typeof WPS !== 'undefined' && WPS.icon) ? WPS.icon('folder') : '';
-        groupDiv.innerHTML = '<div class="group-header"><h3><span class="group-icon">' + groupIcon + '</span>' + escapeHtml(group.name) + ' <span style="font-size:12px;opacity:0.6;">(' + groupBooks.length + '本)</span></h3><button class="group-menu-btn" data-id="' + group.id + '" style="background:none;border:none;font-size:18px;cursor:pointer;">⋯</button></div><div class="books-grid" data-group="' + group.id + '"></div>';
+        groupDiv.innerHTML = '<div class="group-header"><h3><span class="group-icon">' + groupIcon + '</span>' + escapeHtml(group.name) + ' <span style="font-size:12px;opacity:0.6;">(' + groupBooks.length + '本)</span></h3><button class="group-menu-btn" data-id="' + group.id + '" style="background:none;border:none;font-size:18px;cursor:pointer;">⋯</button></div><div class="books-grid' + (bookViewMode === 'list' ? ' is-list' : '') + '" data-group="' + group.id + '"></div>';
         var grid = groupDiv.querySelector('.books-grid');
         
         for (var i = 0; i < groupBooks.length; i++) {
             var book = groupBooks[i];
-            var totalWords = 0, totalChapters = 0;
+            var totalWords = 0, totalChapters = 0, lastUpdatedAt = '';
             if (book.volumes) {
                 for (var v = 0; v < book.volumes.length; v++) {
                     var vol = book.volumes[v];
                     if (vol && vol.chapters) {
                         totalChapters += vol.chapters.length;
                         for (var c = 0; c < vol.chapters.length; c++) {
-                            if (vol.chapters[c] && vol.chapters[c].content) {
-                                totalWords += vol.chapters[c].content.replace(/<[^>]*>/g, '').length;
+                            var chapter = vol.chapters[c];
+                            if (chapter && chapter.content) {
+                                totalWords += chapter.content.replace(/<[^>]*>/g, '').length;
                             }
+                            var chapterTime = chapter && (chapter.updatedTime || chapter.createdTime);
+                            if (chapterTime && chapterTime > lastUpdatedAt) lastUpdatedAt = chapterTime;
                         }
                     }
                 }
+            }
+
+            if (bookViewMode === 'list') {
+                var meta = getBookDisplayMeta(book, lastUpdatedAt);
+                var row = document.createElement('div');
+                row.className = 'book-row';
+                row.setAttribute('data-id', book.id);
+                row.setAttribute('draggable', 'true');
+                var thumbHtml = book.cover
+                    ? '<span class="book-row-thumb has-cover" style="background-image:url(' + escapeHtml(book.cover) + ')"></span>'
+                    : '<span class="book-row-thumb">' + ((typeof WPS !== 'undefined' && WPS.icon) ? WPS.icon('book-open') : '📖') + '</span>';
+                row.innerHTML = '<div class="book-row-name">' + thumbHtml +
+                    '<span class="book-row-title" title="' + escapeHtml(book.title) + '">' + escapeHtml(book.title) + '</span></div>' +
+                    '<div class="book-row-cell book-row-muted" title="' + escapeHtml(meta.createdFull) + '">' + meta.createdText + '</div>' +
+                    '<div class="book-row-cell book-row-muted" title="' + escapeHtml(meta.updatedFull) + '">' + meta.updatedText + '</div>' +
+                    '<div class="book-row-cell">' + totalWords.toLocaleString() + ' 字</div>' +
+                    '<div class="book-row-cell">' + totalChapters + ' 章</div>' +
+                    '<div class="book-row-cell"><span class="book-status-badge ' + meta.statusCls + '" data-id="' + book.id + '" title="点击设置状态">' + meta.statusText + '</span></div>' +
+                    '<div class="book-menu" data-id="' + book.id + '" title="更多" style="position:static;background:rgba(0,0,0,0.5);border-radius:50%;width:24px;height:24px;display:flex;align-items:center;justify-content:center;cursor:pointer;color:white;">⋯</div>';
+                row.onclick = (function(id) {
+                    return function(e) {
+                        if (e.target.closest && (e.target.closest('.book-menu') || e.target.closest('.book-status-badge'))) return;
+                        openBookTab(id);
+                    };
+                })(book.id);
+                row.ondragstart = function(e) {
+                    e.dataTransfer.setData('text/plain', this.getAttribute('data-id'));
+                    e.dataTransfer.effectAllowed = 'move';
+                    this.style.opacity = '0.5';
+                };
+                row.ondragend = function(e) { this.style.opacity = '1'; };
+                grid.appendChild(row);
+                continue;
             }
             
             var card = document.createElement('div');
@@ -98,11 +227,18 @@ function renderBooks() {
             
             // 如果有封面图片就显示封面，否则显示默认图标
             var coverHtml = '';
+            var spineClass = 'book-spine';
+            var spineStyle = '';
             if (book.cover) {
-                coverHtml = '<img src="' + book.cover + '" style="width:100%; height:100%; object-fit:cover; position:absolute; top:0; left:0; border-radius:8px;">';
+                var safeCover = escapeHtml(book.cover);
+                coverHtml = '<img src="' + safeCover + '" style="width:100%; height:100%; object-fit:cover; position:absolute; top:0; left:0; z-index:2; border-radius:0;">';
+                // 封面延展到书脊侧面，再叠一层浅灰遮罩形成厚度感
+                spineClass += ' has-cover';
+                spineStyle = ' style="background-image:url(' + safeCover + ');"';
             }
             
             card.innerHTML = '<div class="book-menu" data-id="' + book.id + '" style="position:absolute; top:8px; right:8px; background:rgba(0,0,0,0.5); border-radius:50%; width:28px; height:28px; display:flex; align-items:center; justify-content:center; cursor:pointer; color:white; z-index:10;">⋯</div>' +
+                '<span class="' + spineClass + '" aria-hidden="true"' + spineStyle + '><span class="book-spine-text">' + escapeHtml(book.title) + '</span></span>' +
                 '<div class="book-cover" style="background: #e0e0e0; height:100%; display:flex; flex-direction:column; justify-content:center; align-items:center; text-align:center; padding:20px; position:relative;">' +
                 coverHtml +
                 '<div class="book-cover-watermark">' + ((typeof WPS !== 'undefined' && WPS.icon) ? WPS.icon('book-open') : '') + '</div>' +
@@ -130,6 +266,15 @@ function renderBooks() {
     bindBookMenus();
     bindGroupMenus();
     enableGroupDrop();
+    var statusBadges = container.querySelectorAll('.book-status-badge');
+    for (var s = 0; s < statusBadges.length; s++) {
+        statusBadges[s].onclick = (function(el) {
+            return function(e) {
+                e.stopPropagation();
+                showBookStatusMenu(parseInt(el.getAttribute('data-id')), el);
+            };
+        })(statusBadges[s]);
+    }
 }
 
 function enableGroupDrop() {
@@ -181,16 +326,48 @@ function bindGroupMenus() {
     }
 }
 
+// 弹出菜单定位：
+// align='right'（默认）菜单右边缘与按钮右边缘对齐，适合靠右的分组 ⋯；
+// align='beside' 菜单放在按钮右侧、顶部与按钮齐平，右侧空间不足时翻到按钮左侧；
+// 两种模式都钳制在视口内
+function positionPopupMenu(menu, btn, align) {
+    var target = btn || (typeof event !== 'undefined' && event && event.target);
+    var rect = (target && target.getBoundingClientRect)
+        ? target.getBoundingClientRect()
+        : { left: window.innerWidth - 140, right: window.innerWidth, top: 80, bottom: 80 };
+    var mw = menu.offsetWidth;
+    var mh = menu.offsetHeight;
+    var margin = 8;
+    var gap = 4;
+    var left, top;
+    if (align === 'beside') {
+        left = rect.right + gap;
+        if (left + mw > window.innerWidth - margin) {
+            left = rect.left - mw - gap;
+        }
+        top = rect.top;
+    } else {
+        left = Math.min(rect.left, rect.right - mw);
+        top = rect.bottom + 4;
+        if (top + mh > window.innerHeight - margin) {
+            top = rect.top - mh - 4;
+        }
+    }
+    left = Math.max(margin, Math.min(left, window.innerWidth - mw - margin));
+    top = Math.max(margin, Math.min(top, window.innerHeight - mh - margin));
+    menu.style.left = left + 'px';
+    menu.style.top = top + 'px';
+}
+
 function showBookMenu(bookId, btn) {
     var book = getBookById(bookId);
     if (!book) return;
     var menu = document.createElement('div');
-    menu.style.cssText = 'position:fixed;background:#fff;border-radius:8px;padding:4px 0;box-shadow:0 2px 8px rgba(0,0,0,0.15);z-index:1000;min-width:120px;';
-    menu.innerHTML = '<button class="edit-book" style="display:block;width:100%;padding:8px 16px;border:none;background:none;cursor:pointer;">✏️ 编辑</button><button class="rename-book" style="display:block;width:100%;padding:8px 16px;border:none;background:none;cursor:pointer;">📝 重命名</button><button class="delete-book" style="display:block;width:100%;padding:8px 16px;border:none;background:none;cursor:pointer;">🗑 删除</button>';
-    var rect = btn.getBoundingClientRect();
-    menu.style.top = rect.bottom + 'px';
-    menu.style.left = rect.left + 'px';
+    menu.className = 'book-popup-menu';
+    menu.style.cssText = 'position:fixed;background:#fff;border-radius:4px;padding:4px 0;box-shadow:0 2px 8px rgba(0,0,0,0.15);z-index:1000;min-width:0;width:max-content;';
+    menu.innerHTML = '<button class="edit-book" style="display:block;width:100%;padding:6px 12px;border:none;background:none;cursor:pointer;text-align:left;white-space:nowrap;">✏️ 编辑</button><button class="rename-book" style="display:block;width:100%;padding:6px 12px;border:none;background:none;cursor:pointer;text-align:left;white-space:nowrap;">📝 重命名</button><button class="delete-book" style="display:block;width:100%;padding:6px 12px;border:none;background:none;cursor:pointer;text-align:left;white-space:nowrap;">🗑 删除</button>';
     document.body.appendChild(menu);
+    positionPopupMenu(menu, btn, 'beside');
     
     // 编辑按钮
     menu.querySelector('.edit-book').onclick = function() {
@@ -248,10 +425,8 @@ function showGroupMenu(groupId, btn) {
     var menu = document.createElement('div');
     menu.style.cssText = 'position:fixed;background:#fff;border-radius:8px;padding:4px 0;box-shadow:0 2px 8px rgba(0,0,0,0.15);z-index:1000;min-width:120px;';
     menu.innerHTML = '<button class="rename-group" style="display:block;width:100%;padding:8px 16px;border:none;background:none;cursor:pointer;">重命名</button><button class="delete-group" style="display:block;width:100%;padding:8px 16px;border:none;background:none;cursor:pointer;">删除分组</button>';
-    var rect = btn.getBoundingClientRect();
-    menu.style.top = rect.bottom + 'px';
-    menu.style.left = rect.left + 'px';
     document.body.appendChild(menu);
+    positionPopupMenu(menu, btn);
     menu.querySelector('.rename-group').onclick = function() {
         var newName = prompt('请输入新名称', group.name);
         if (newName && newName.trim()) {
@@ -2001,7 +2176,7 @@ function openBookEditPanel(bookId) {
     
     var panel = document.getElementById('bookEditSlidePanel');
     if (!panel) {
-        var html = '<div id="bookEditSlidePanel" class="right-slide-panel" style="position:fixed; right:0; top:80px; width:360px; height:calc(100vh - 100px); background:rgba(255,255,255,0.95); backdrop-filter:blur(8px); box-shadow:-2px 0 12px rgba(0,0,0,0.15); transform:translateX(100%); transition:transform 0.3s ease; z-index:1000; display:flex; flex-direction:column;">' +
+        var html = '<div id="bookEditSlidePanel" class="right-slide-panel" style="position:fixed; right:0; top:0; width:360px; height:100vh; border-radius:0; background:rgba(255,255,255,0.95); backdrop-filter:blur(8px); box-shadow:-2px 0 12px rgba(0,0,0,0.15); transform:translateX(100%); transition:transform 0.3s ease; z-index:1000; display:flex; flex-direction:column;">' +
             '<div class="right-slide-panel-header" style="display:flex; justify-content:space-between; align-items:center; padding:16px; border-bottom:1px solid rgba(0,0,0,0.1);">' +
             '<h3 style="margin:0;">编辑书籍</h3>' +
             '<button class="right-slide-panel-close" style="background:none; border:none; font-size:20px; cursor:pointer;">✕</button>' +
@@ -2011,7 +2186,8 @@ function openBookEditPanel(bookId) {
             '<textarea id="editBookDesc" rows="4" placeholder="书籍简介" style="width:100%; padding:12px; margin-bottom:16px; border:1px solid #ddd; border-radius:8px; resize:vertical; box-sizing:border-box;"></textarea>' +
             '<div style="margin-bottom:16px;">' +
 '<label style="display:block; margin-bottom:8px;">书籍封面</label>' +
-'<input type="file" id="editBookCover" accept="image/*" style="margin-bottom:8px;">' +
+'<input type="file" id="editBookCover" accept="image/*" class="cover-file-input">' +
+'<label for="editBookCover" class="cover-upload-box"><span class="cover-upload-plus">+</span><span class="cover-upload-text" id="editBookCoverLabel">上传封面</span></label>' +
 '<div style="display:flex; gap:8px; margin-bottom:8px;">' +
 '<button id="deleteCoverBtn" style="flex:1; padding:6px; background:#dc3545; color:white; border:none; border-radius:6px; cursor:pointer;">🗑️ 删除封面</button>' +
 '</div>' +
@@ -2029,6 +2205,8 @@ function openBookEditPanel(bookId) {
         document.getElementById('deleteBookEditBtn').onclick = deleteBookFromEdit;
         document.getElementById('editBookCover').onchange = function(e) {
             var file = e.target.files[0];
+            var label = document.getElementById('editBookCoverLabel');
+            if (label) label.textContent = file ? file.name : '上传封面';
             if (file) {
                 var reader = new FileReader();
                 reader.onload = function(ev) {
@@ -2048,6 +2226,8 @@ function openBookEditPanel(bookId) {
         document.getElementById('editBookCoverPreview').style.backgroundImage = '';
     }
     document.getElementById('editBookCover').value = '';
+    var editCoverLabel = document.getElementById('editBookCoverLabel');
+    if (editCoverLabel) editCoverLabel.textContent = '上传封面';
     // 删除封面按钮事件
     var deleteCoverBtn = document.getElementById('deleteCoverBtn');
     if (deleteCoverBtn) {

@@ -470,8 +470,10 @@ function renderAboutPage() {
         '<h2 style="font-size:24px; margin-bottom:8px;">写作面板系统 WritingPanelSystem</h2>' +
         '<p style="color:#888; margin-bottom:4px;">免费，开源，自由的写作软件</p>' +
         '<p style="color:#888; margin-bottom:4px;">软件官网 WritingPanelSystem.com</p>' +
+        '<p style="color:#888; margin-bottom:4px;">官网地址 <a href="https://wpsoffice.org" target="_blank" rel="noopener" style="color:#007aff; text-decoration:none;">wpsoffice.org</a></p>' +
         '<p style="color:#888; margin-bottom:4px;">版本 v ' + version + ' 正式版</p>' +
-        '<p style="color:#888; margin-bottom:20px;">GitHub: <a href="https://github.com/likeweixue/Writingpanelsystem" target="_blank" rel="noopener" style="color:#007aff; text-decoration:none;">https://github.com/likeweixue/Writingpanelsystem</a></p>' +
+        '<p style="color:#888; margin-bottom:4px;">GitHub: <a href="https://github.com/likeweixue/Writingpanelsystem" target="_blank" rel="noopener" style="color:#007aff; text-decoration:none;">https://github.com/likeweixue/Writingpanelsystem</a></p>' +
+        '<p style="color:#888; margin-bottom:20px;">开发者 麻昌生 · DeepSeek · WorkBuddy</p>' +
         '<div style="margin-top:30px; padding-top:20px; border-top:1px solid rgba(0,0,0,0.1);">' +
         '<h3 style="font-size:16px; margin-bottom:8px;">感谢以下作者</h3>' +
         '<p style="font-size:14px; line-height:1.8; color:#555;">风吹屁屁凉，泽墨川，【女频写手】长兮常相忆，读者读者读者读者读者读者读者作者男生，岚音</p>' +

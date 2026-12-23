@@ -213,29 +213,39 @@ body {
     gap: 12px;
 }
 
+/* 按钮配色由各主题变量提供，随主题切换（见 tabs.css） */
 .btn-primary {
-    background: #2a8de8;
-    color: white;
+    background: var(--wps-btn-primary-bg, #2a8de8);
+    color: var(--wps-btn-primary-text, #ffffff);
     border: none;
     padding: 6px 14px;
     border-radius: 6px;
     cursor: pointer;
+}
+.btn-primary:hover {
+    background: var(--wps-btn-primary-hover, #1e7fd8);
 }
 .btn-secondary {
-    background: #81b7e6;
-    color: white;
+    background: var(--wps-btn-secondary-bg, #81b7e6);
+    color: var(--wps-btn-secondary-text, #ffffff);
     border: none;
     padding: 6px 14px;
     border-radius: 6px;
     cursor: pointer;
 }
+.btn-secondary:hover {
+    background: var(--wps-btn-secondary-hover, #6ea9de);
+}
 .btn-danger {
-    background: #959595;
-    color: white;
+    background: var(--wps-btn-danger-bg, #959595);
+    color: var(--wps-btn-danger-text, #ffffff);
     border: none;
     padding: 6px 14px;
     border-radius: 6px;
     cursor: pointer;
+}
+.btn-danger:hover {
+    background: var(--wps-btn-danger-hover, #828282);
 }
 
 .books-container { padding: 0 10px; }
@@ -4592,3 +4602,375 @@ body.theme-dark .text-marker {
     filter: brightness(0.85);
 }
 
+/* ========== 新建书籍 / 新建分组 / 编辑书籍面板：上下贴齐视口 ========== */
+#newBookSlidePanelV2.right-slide-panel,
+#newGroupSlidePanelV2.right-slide-panel,
+#bookEditSlidePanel.right-slide-panel {
+    top: 0 !important;
+    right: 0 !important;
+    height: 100vh !important;
+    border-radius: 0 !important;
+    display: flex !important;
+    flex-direction: column !important;
+}
+
+#newBookSlidePanelV2 .right-slide-panel-content,
+#newGroupSlidePanelV2 .right-slide-panel-content,
+#bookEditSlidePanel .right-slide-panel-content {
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    overflow-y: auto !important;
+}
+
+/* ========== 统一文件上传：带 + 号的长方形上传框 ========== */
+.cover-file-input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.cover-upload-box {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: 100%;
+    height: 56px;
+    margin-bottom: 8px;
+    border: 1px dashed #cbd5e1;
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.6);
+    color: #64748b;
+    font-size: 13px;
+    cursor: pointer;
+    transition: border-color 0.15s, background 0.15s, color 0.15s;
+}
+
+.cover-upload-box:hover {
+    border-color: #4a90d9;
+    background: rgba(74, 144, 217, 0.06);
+    color: #2b7bc4;
+}
+
+.cover-upload-plus {
+    font-size: 24px;
+    font-weight: 300;
+    line-height: 1;
+}
+
+/* 稿费设置卡片外框线 */
+#newBookSlidePanelV2 .royalty-settings-card {
+    border: 1px solid #dcdfe6;
+}
+
+body.theme-dark #newBookSlidePanelV2 .royalty-settings-card,
+body.has-custom-bg #newBookSlidePanelV2 .royalty-settings-card {
+    border-color: rgba(255, 255, 255, 0.18);
+}
+
+/* 回收站书籍无封面时的占位图标 */
+.trash-cover-placeholder {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 40px;
+    opacity: 0.45;
+}
+
+.trash-cover-placeholder .wps-icon {
+    width: 40px !important;
+    height: 40px !important;
+}
+
+/* ========== 书籍卡片立体封面（正面 + 右侧书页厚度 + 投影） ========== */
+.book-card {
+    padding-left: 13px;
+    background: transparent !important;
+    overflow: visible;
+    border-radius: 0;
+    box-shadow: none;
+}
+
+.book-card .book-cover {
+    border-radius: 0 !important;
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.18), 0 1px 2px rgba(0, 0, 0, 0.12);
+    overflow: hidden;
+    z-index: 1;
+}
+
+/* 左侧书脊：斜切透视的实体书侧面，纯色或封面延展 + 竖排书名 */
+.book-card .book-spine {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 13px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    clip-path: polygon(0 6px, 100% 0, 100% 100%, 0 calc(100% - 6px));
+    background: var(--book-spine-bg, #c9c9c9);
+    pointer-events: none;
+    z-index: 0;
+}
+
+/* 有封面时把封面延展到书脊，并叠浅灰遮罩形成厚度暗面 */
+.book-card .book-spine.has-cover {
+    background-size: cover;
+    background-position: left center;
+    background-repeat: no-repeat;
+}
+
+.book-card .book-spine.has-cover::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: rgba(110, 110, 110, 0.45);
+}
+
+.book-card .book-spine-text {
+    position: relative;
+    z-index: 1;
+}
+
+.book-card .book-spine-text {
+    writing-mode: vertical-rl;
+    width: 100%;
+    text-align: center;
+    font-size: 10px;
+    letter-spacing: 1px;
+    line-height: 1;
+    color: var(--book-spine-text, #4a4a4a);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-height: 100%;
+    opacity: 0.85;
+}
+
+/* 卡片菜单平时隐藏，鼠标悬停在书籍卡片上时才显示 */
+.book-card .book-menu {
+    right: 8px;
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 0.15s ease;
+}
+
+.book-card:hover .book-menu,
+.book-card .book-menu:focus-visible {
+    opacity: 1;
+    visibility: visible;
+}
+
+@media (hover: none) {
+    .book-card .book-menu {
+        opacity: 1;
+        visibility: visible;
+    }
+}
+
+/* 按钮圆角统一 4px */
+.btn-primary,
+.btn-secondary,
+.btn-danger,
+body .toolbar-btn {
+    border-radius: 4px !important;
+}
+
+/* 缩放 / 窄窗口时保持标题与按钮单行，不换行变形 */
+body .books-header {
+    flex-wrap: nowrap;
+    gap: 12px;
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+
+body .books-header::-webkit-scrollbar {
+    display: none;
+}
+
+body .books-header h2 {
+    flex-shrink: 0;
+    white-space: nowrap;
+}
+
+body .books-header-buttons {
+    flex-shrink: 0;
+    flex-wrap: nowrap;
+}
+
+body .books-header-buttons button,
+.btn-primary,
+.btn-secondary,
+.btn-danger {
+    flex-shrink: 0;
+    white-space: nowrap;
+}
+
+body .books-header-buttons .wps-icon,
+body .books-header-buttons .wps-icon-slot {
+    flex-shrink: 0;
+}
+
+/* 所有弹出小面板 / 菜单圆角统一 4px（覆盖各 JS 内联样式；大模态框与 toast 不受影响） */
+body .wps-tab-menu,
+body #customContextMenu,
+body .book-popup-menu,
+body div[style*="position: fixed"][style*="min-width"],
+body div[style*="position:fixed"][style*="min-width"] {
+    border-radius: 4px !important;
+}
+
+/* 书脊与竖排书名颜色已改为 --book-spine-bg / --book-spine-text 主题变量（见 tabs.css） */
+
+
+/* 书籍视图切换按钮（大图 / 列表） */
+body #viewModeBtn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    /* 全部主题共用变量：底色/文字/边框/悬停强调色随主题切换 */
+    border: 1px solid var(--border-color, rgba(0, 0, 0, 0.12));
+    border-radius: 4px !important;
+    background: var(--wps-tab-active, #ffffff);
+    color: var(--wps-toolbar-text, #4b5563);
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+body #viewModeBtn:hover {
+    background: var(--wps-accent-soft, rgba(0, 122, 255, 0.08));
+    color: var(--wps-accent, #007aff);
+    border-color: var(--wps-accent, #007aff);
+}
+
+body #viewModeBtn .wps-icon {
+    width: 16px;
+    height: 16px;
+}
+
+/* 书籍列表视图 */
+.book-list-header,
+.book-row {
+    display: grid;
+    grid-template-columns: minmax(180px, 2.2fr) 108px 108px 90px 74px 84px 30px;
+    align-items: center;
+    gap: 12px;
+    min-width: 760px;
+}
+
+.book-list-header {
+    padding: 6px 12px;
+    font-size: 12px;
+    color: #888;
+    border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+    margin-bottom: 8px;
+}
+
+.books-grid.is-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.book-row {
+    padding: 8px 12px;
+    background: #fff;
+    border: 1px solid rgba(0, 0, 0, 0.07);
+    border-radius: 4px;
+    font-size: 13px;
+    transition: background 0.12s, border-color 0.12s;
+}
+
+.book-row:hover {
+    background: rgba(0, 122, 255, 0.04);
+    border-color: rgba(0, 122, 255, 0.25);
+}
+
+.book-row-name {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+}
+
+.book-row-thumb {
+    width: 30px;
+    height: 40px;
+    flex: 0 0 30px;
+    border-radius: 2px;
+    background: #e0e0e0 center / cover no-repeat;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: #9b784e;
+    font-size: 16px;
+}
+
+.book-row-thumb .wps-icon {
+    width: 18px;
+    height: 18px;
+}
+
+.book-row-title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: 500;
+}
+
+.book-row-cell {
+    white-space: nowrap;
+}
+
+.book-row-muted {
+    color: #888;
+    font-size: 12px;
+}
+
+.book-row .book-menu {
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 0.15s ease;
+}
+
+.book-row:hover .book-menu,
+.book-row .book-menu:focus-visible {
+    opacity: 1;
+    visibility: visible;
+}
+
+@media (hover: none) {
+    .book-row .book-menu {
+        opacity: 1;
+        visibility: visible;
+    }
+}
+
+.book-status-badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-size: 12px;
+    cursor: pointer;
+}
+
+.book-status-badge.status-ongoing {
+    background: rgba(0, 122, 255, 0.12);
+    color: #007aff;
+}
+
+.book-status-badge.status-completed {
+    background: rgba(34, 197, 94, 0.14);
+    color: #16a34a;
+}
+
+.book-status-badge.status-paused {
+    background: rgba(245, 158, 11, 0.14);
+    color: #d97706;
+}

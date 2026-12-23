@@ -2,6 +2,14 @@
 
 function init() {
     loadAllData();
+    loadBookViewMode();
+    var viewModeBtn = document.getElementById('viewModeBtn');
+    if (viewModeBtn) {
+        viewModeBtn.onclick = function() {
+            setBookViewMode(bookViewMode === 'list' ? 'grid' : 'list');
+        };
+    }
+    updateViewModeBtn();
     bindMenuEvents();
     bindButtons();
     renderTabs();
@@ -110,11 +118,16 @@ function renderTrashList() {
     }
     
     var html = '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:16px;">';
+    var defaultCoverIcon = (typeof WPS !== 'undefined' && WPS.icon) ? WPS.icon('book-open') : '📖';
     for (var i = 0; i < trashBooks.length; i++) {
         var book = trashBooks[i];
         var deleteDate = book.deletedTime ? new Date(book.deletedTime).toLocaleDateString() : '未知时间';
+        var coverStyle = book.cover ? 'background-image:url(' + escapeHtml(book.cover) + ');' : '';
+        var coverInner = book.cover ? '' : '<span class="trash-cover-placeholder">' + defaultCoverIcon + '</span>';
         html += '<div style="background:#fff;border-radius:8px;padding:16px;text-align:center;">' +
-            '<div style="font-size:48px;">📖</div>' +
+            '<div class="trash-book-cover" style="width:100%;height:120px;background:#f5f5f5;' + coverStyle + 'background-size:cover;background-position:center;border-radius:8px;border:1px solid #ddd;margin-bottom:10px;display:flex;align-items:center;justify-content:center;overflow:hidden;">' +
+            coverInner +
+            '</div>' +
             '<div style="font-weight:bold;">' + escapeHtml(book.title) + '</div>' +
             '<div style="font-size:12px;color:#888;">删除于: ' + deleteDate + '</div>' +
             '<div style="margin-top:12px;">' +

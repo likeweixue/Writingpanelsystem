@@ -19,6 +19,15 @@
     --wps-tab-close-hover: rgba(0, 0, 0, 0.1);
     --wps-tab-shadow: rgba(15, 23, 42, 0.1);
     --wps-toolbar-text: #374151;
+    --wps-btn-secondary-bg: #81b7e6;
+    --wps-btn-secondary-hover: #6ea9de;
+    --wps-btn-secondary-text: #ffffff;
+    --wps-btn-primary-bg: #2a8de8;
+    --wps-btn-primary-hover: #1e7fd8;
+    --wps-btn-primary-text: #ffffff;
+    --wps-btn-danger-bg: #959595;
+    --wps-btn-danger-hover: #828282;
+    --wps-btn-danger-text: #ffffff;
 }
 
 body.theme-eye {
@@ -35,6 +44,15 @@ body.theme-eye {
     --wps-tab-divider: rgba(44, 62, 47, 0.16);
     --wps-tab-close-hover: rgba(44, 62, 47, 0.12);
     --wps-toolbar-text: #2c3e2f;
+    --wps-btn-secondary-bg: #a8c3a3;
+    --wps-btn-secondary-hover: #99b793;
+    --wps-btn-secondary-text: #2c3e2f;
+    --wps-btn-primary-bg: #4d8a57;
+    --wps-btn-primary-hover: #41794b;
+    --wps-btn-primary-text: #ffffff;
+    --wps-btn-danger-bg: #8da08b;
+    --wps-btn-danger-hover: #7b8f79;
+    --wps-btn-danger-text: #ffffff;
 }
 
 body.theme-warm {
@@ -51,6 +69,15 @@ body.theme-warm {
     --wps-tab-divider: rgba(74, 59, 44, 0.16);
     --wps-tab-close-hover: rgba(74, 59, 44, 0.12);
     --wps-toolbar-text: #4a3b2c;
+    --wps-btn-secondary-bg: #dccaa6;
+    --wps-btn-secondary-hover: #cfbb91;
+    --wps-btn-secondary-text: #4a3b2c;
+    --wps-btn-primary-bg: #b08a4f;
+    --wps-btn-primary-hover: #9f7a42;
+    --wps-btn-primary-text: #ffffff;
+    --wps-btn-danger-bg: #9d8c72;
+    --wps-btn-danger-hover: #8c7b62;
+    --wps-btn-danger-text: #ffffff;
 }
 
 body.theme-dark {
@@ -68,6 +95,15 @@ body.theme-dark {
     --wps-tab-close-hover: rgba(255, 255, 255, 0.12);
     --wps-tab-shadow: rgba(0, 0, 0, 0.35);
     --wps-toolbar-text: #d7dcec;
+    --wps-btn-secondary-bg: rgba(138, 180, 255, 0.18);
+    --wps-btn-secondary-hover: rgba(138, 180, 255, 0.28);
+    --wps-btn-secondary-text: #dbe6ff;
+    --wps-btn-primary-bg: #3b6bb0;
+    --wps-btn-primary-hover: #487bc4;
+    --wps-btn-primary-text: #ffffff;
+    --wps-btn-danger-bg: rgba(255, 255, 255, 0.12);
+    --wps-btn-danger-hover: rgba(255, 255, 255, 0.2);
+    --wps-btn-danger-text: #e0e0e0;
 }
 
 body.theme-open {
@@ -83,6 +119,15 @@ body.theme-open {
     --wps-tab-active-icon: #1d4ed8;
     --wps-tab-divider: rgba(0, 0, 0, 0.1);
     --wps-tab-close-hover: rgba(0, 0, 0, 0.1);
+    --wps-btn-secondary-bg: rgba(255, 255, 255, 0.55);
+    --wps-btn-secondary-hover: rgba(255, 255, 255, 0.75);
+    --wps-btn-secondary-text: #334155;
+    --wps-btn-primary-bg: #2563eb;
+    --wps-btn-primary-hover: #1d4ed8;
+    --wps-btn-primary-text: #ffffff;
+    --wps-btn-danger-bg: rgba(100, 116, 139, 0.25);
+    --wps-btn-danger-hover: rgba(100, 116, 139, 0.35);
+    --wps-btn-danger-text: #334155;
 }
 
 body.has-custom-bg {
@@ -99,6 +144,15 @@ body.has-custom-bg {
     --wps-tab-divider: rgba(255, 255, 255, 0.16);
     --wps-tab-close-hover: rgba(255, 255, 255, 0.2);
     --wps-toolbar-text: rgba(255, 255, 255, 0.85);
+    --wps-btn-secondary-bg: rgba(255, 255, 255, 0.22);
+    --wps-btn-secondary-hover: rgba(255, 255, 255, 0.32);
+    --wps-btn-secondary-text: #ffffff;
+    --wps-btn-primary-bg: rgba(37, 99, 235, 0.85);
+    --wps-btn-primary-hover: rgba(29, 78, 216, 0.95);
+    --wps-btn-primary-text: #ffffff;
+    --wps-btn-danger-bg: rgba(220, 53, 69, 0.7);
+    --wps-btn-danger-hover: rgba(220, 53, 69, 0.85);
+    --wps-btn-danger-text: #ffffff;
 }
 
 /* ---------- 标签栏 ---------- */
@@ -109,7 +163,8 @@ body .app-container > .tabs-container {
     flex-shrink: 0 !important;
     height: 42px !important;
     min-height: 42px !important;
-    padding: 8px 10px 0 0 !important;
+    /* 左侧留出 28px：活动标签有 26px 的左外翻圆弧（tab-flare-left: left -26px），不留白会被裁掉 */
+    padding: 8px 10px 0 28px !important;
     margin: 0 !important;
     gap: 2px !important;
     background: var(--wps-tabstrip-bg) !important;
@@ -367,15 +422,16 @@ body .logo-mark {
     width: 38px;
     height: 38px;
     flex: 0 0 38px;
-    border-radius: 11px;
-    background: linear-gradient(135deg, #9b784e, #c8a96e);
-    color: #ffffff;
-    box-shadow: 0 4px 12px rgba(155, 120, 78, 0.28);
+    border-radius: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
 }
 
-body .logo-mark .wps-icon {
-    width: 21px;
-    height: 21px;
+body .logo-mark-img {
+    display: block;
+    width: 38px;
+    height: 38px;
+    object-fit: contain;
 }
 
 body .logo-text h3 {
@@ -808,6 +864,8 @@ body.theme-dark .chapter-item.active .chapter-title {
     --stats-tile-bg: #f8fafc;
     --stats-tile-border: rgba(15, 23, 42, 0.05);
     --book-cover-bg: #f0f1f3;
+    --book-spine-bg: #c9c9c9;
+    --book-spine-text: #4a4a4a;
 }
 
 body.theme-eye {
@@ -818,6 +876,8 @@ body.theme-eye {
     --stats-tile-bg: rgba(255, 255, 255, 0.36);
     --stats-tile-border: rgba(44, 62, 47, 0.08);
     --book-cover-bg: #b9cdb5;
+    --book-spine-bg: #9ab395;
+    --book-spine-text: #2c3e2f;
 }
 
 body.theme-warm {
@@ -828,6 +888,8 @@ body.theme-warm {
     --stats-tile-bg: rgba(255, 255, 255, 0.36);
     --stats-tile-border: rgba(74, 59, 44, 0.08);
     --book-cover-bg: #cfc3a8;
+    --book-spine-bg: #b1a284;
+    --book-spine-text: #4a3b2c;
 }
 
 body.theme-dark {
@@ -838,6 +900,8 @@ body.theme-dark {
     --stats-tile-bg: rgba(255, 255, 255, 0.06);
     --stats-tile-border: rgba(255, 255, 255, 0.07);
     --book-cover-bg: #2a2a3a;
+    --book-spine-bg: #3d3d52;
+    --book-spine-text: #d0d0e0;
 }
 
 body.theme-open {
@@ -846,6 +910,8 @@ body.theme-open {
     --stats-tile-bg: rgba(255, 255, 255, 0.5);
     --stats-tile-border: rgba(15, 23, 42, 0.05);
     --book-cover-bg: rgba(255, 255, 255, 0.34);
+    --book-spine-bg: rgba(255, 255, 255, 0.18);
+    --book-spine-text: #4a5568;
 }
 
 body.has-custom-bg {
@@ -856,6 +922,8 @@ body.has-custom-bg {
     --stats-tile-bg: rgba(255, 255, 255, 0.08);
     --stats-tile-border: rgba(255, 255, 255, 0.1);
     --book-cover-bg: rgba(15, 23, 42, 0.35);
+    --book-spine-bg: rgba(15, 23, 42, 0.55);
+    --book-spine-text: #e0e0e0;
 }
 
 /* 标签和下方主区域使用同一块“纸张”表面 */
@@ -1031,6 +1099,8 @@ body.has-custom-bg {
     --stats-tile-bg: rgba(255, 255, 255, 0.08);
     --stats-tile-border: rgba(255, 255, 255, 0.1);
     --book-cover-bg: rgba(15, 23, 42, 0.35);
+    --book-spine-bg: rgba(15, 23, 42, 0.55);
+    --book-spine-text: #e0e0e0;
     --wps-accent: #ffffff;
     --wps-accent-soft: rgba(255, 255, 255, 0.16);
 }
@@ -1050,4 +1120,48 @@ body.has-custom-bg #settingsContainer,
 body.has-custom-bg #settingsContainer > div,
 body.has-custom-bg #statsContainer > div {
     background: transparent !important;
+}
+
+/* 侧边栏选中项：取消背景色，改用左侧竖线标示（tabs.css 最后加载，覆盖上面的 active 背景） */
+body .menu-item.active,
+body.has-custom-bg .menu-item.active,
+body.theme-dark .menu-item.active {
+    background: transparent !important;
+    border-radius: 0 !important;
+    position: relative;
+}
+
+body .menu-item.active::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 8px;
+    bottom: 8px;
+    width: 3px;
+    border-radius: 2px;
+    background: var(--wps-accent, #007aff);
+}
+
+/* 关于页面：去掉卡片底色与圆角，直接透出页面背景 */
+body .about-content,
+body.theme-dark .about-content,
+body.theme-eye .about-content,
+body.theme-warm .about-content {
+    background: transparent !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+}
+
+/* 启动密码锁屏：整屏灰色背景、白色 2:1 卡片浮起（不随应用主题变化） */
+#wpsLockScreen {
+    background: #e5e5e5 !important;
+}
+
+/* 登录面板右栏：隐藏滚动条（内容仍可滚动，不撑破 2:1 卡片） */
+.wps-lock-form {
+    scrollbar-width: none !important;
+}
+
+.wps-lock-form::-webkit-scrollbar {
+    display: none !important;
 }

@@ -398,7 +398,7 @@ function renderStatsPage() {
                     <div style="font-size:11px; color:#888; opacity:0.5;">↕ 拖拽排序</div>
                 </div>
                 <div style="height:150px;">
-                    ${renderMonthlyChart(stats.monthlyStats)}
+                    ${renderMonthlyChart(stats.monthlyStats, stats.dailyStats)}
                 </div>
             </div>
             
@@ -433,22 +433,36 @@ function renderStatsPage() {
     }, 100);
 }
 
-// ========== 渲染月度图表（移除蓝色占位块） ==========
+// ========== 渲染月度图表：每个月按天数拆成日柱子 ==========
 
-function renderMonthlyChart(monthlyStats) {
+function renderMonthlyChart(monthlyStats, dailyStats) {
     var months = ['1月', '2月', '3月', '4月', '5月', '6月', '7月', '8月', '9月', '10月', '11月', '12月'];
-    var maxVal = Math.max.apply(null, Object.values(monthlyStats)) || 1;
-    
-    var html = '<div style="display:flex; align-items:flex-end; height:130px; gap:4px; padding:0 2px;">';
-    for (var i = 0; i < 12; i++) {
-        var val = monthlyStats[i] || 0;
-        // 计算高度，至少3px可见
-        var height = Math.max(3, (val / maxVal) * 115);
-        var color = val > 0 ? '#007aff' : '#e8e8e8';
-        html += '<div style="flex:1; display:flex; flex-direction:column; align-items:center;">';
-        // 柱子 - 去掉底部蓝色占位块，只保留柱子本身
-        html += '<div style="width:100%; height:' + height + 'px; background:' + color + '; border-radius:3px 3px 0 0; min-height:3px;"></div>';
-        html += '<div style="font-size:9px; color:#888; margin-top:3px;">' + months[i] + '</div>';
+    var year = new Date().getFullYear();
+    dailyStats = dailyStats || {};
+    monthlyStats = monthlyStats || {};
+
+    // 全年单日最高字数作为统一高度基准，跨月可比
+    var maxDaily = 1;
+    for (var key in dailyStats) {
+        if (dailyStats[key] > maxDaily) maxDaily = dailyStats[key];
+    }
+    var pad2 = function(n) { return n < 10 ? '0' + n : '' + n; };
+
+    var html = '<div style="display:flex; align-items:flex-end; height:130px; gap:6px; padding:0 2px;">';
+    for (var m = 0; m < 12; m++) {
+        var days = new Date(year, m + 1, 0).getDate();   // 当月天数（含闰年二月）
+        var monthTotal = monthlyStats[m] || 0;
+        html += '<div data-month-group="' + m + '" style="flex:1; min-width:0; display:flex; flex-direction:column; align-items:center;" title="' + months[m] + '共 ' + monthTotal.toLocaleString() + ' 字">';
+        html += '<div style="width:100%; height:115px; display:flex; align-items:flex-end; gap:0;">';
+        for (var d = 1; d <= days; d++) {
+            var dateKey = year + '-' + pad2(m + 1) + '-' + pad2(d);
+            var val = dailyStats[dateKey] || 0;
+            var barHeight = val > 0 ? Math.max(3, (val / maxDaily) * 112) : 2;
+            var barColor = val > 0 ? '#007aff' : '#e8e8e8';
+            html += '<div style="flex:1; min-width:0; margin-right:1px; height:' + barHeight + 'px; background:' + barColor + '; border-radius:2px 2px 0 0;" title="' + (m + 1) + '月' + d + '日：' + val.toLocaleString() + ' 字"></div>';
+        }
+        html += '</div>';
+        html += '<div style="font-size:9px; color:#888; margin-top:3px;">' + months[m] + '</div>';
         html += '</div>';
     }
     html += '</div>';
@@ -545,14 +559,22 @@ function renderCalendarHeatmap(dailyStats) {
     var monthNames = ['一月', '二月', '三月', '四月', '五月', '六月', '七月', '八月', '九月', '十月', '十一月', '十二月'];
     var weekDays = ['日', '一', '二', '三', '四', '五', '六'];
     
-    // 计算每个月的列数
+    // 单元格几何：列宽 + 间隔，月份标签按同一坐标绝对定位，避免逐列累积偏移
+    var CELL = 13;
+    var GAP = 2;
+    var STEP = CELL + GAP;
+    var LABEL_W = 28;
+    var gridWidth = weeks.length * STEP - GAP;
+
+    // 计算每个月的起始列与列数
     var monthCols = {};
+    var monthStarts = {};
     var monthStartCol = 0;
     var currentMonth = startDate.getMonth();
-    
+    monthStarts[currentMonth] = 0;
+
     for (var w = 0; w < weeks.length; w++) {
         var week = weeks[w];
-        var hasDayInMonth = false;
         for (var d = 0; d < week.length; d++) {
             var day = week[d];
             if (day) {
@@ -564,8 +586,8 @@ function renderCalendarHeatmap(dailyStats) {
                     }
                     currentMonth = dayMonth;
                     monthStartCol = w;
+                    monthStarts[currentMonth] = w;
                 }
-                hasDayInMonth = true;
                 break;
             }
         }
@@ -575,17 +597,14 @@ function renderCalendarHeatmap(dailyStats) {
         monthCols[currentMonth] = lastCols;
     }
     
-    // 构建 HTML
-    var html = '<div style="min-width:700px;">';
+    // 构建 HTML（比原来略长一点，末尾月份标签也不再被裁）
+    var html = '<div style="min-width:' + (LABEL_W + gridWidth) + 'px;">';
     
-    // 月份行
-    html += '<div style="display:flex; margin-bottom:4px; padding-left:28px;">';
-    var colIdx = 0;
+    // 月份行：与周列使用同一套坐标，绝对定位到对应周列的左边缘
+    html += '<div style="position:relative; width:' + (LABEL_W + gridWidth) + 'px; height:16px; margin-bottom:4px;">';
     for (var m = 0; m < 12; m++) {
-        var cols = monthCols[m] || 0;
-        if (cols > 0) {
-            html += '<div style="flex: ' + cols + '; font-size:11px; color:#888; text-align:left;">' + monthNames[m] + '</div>';
-            colIdx += cols;
+        if (monthCols[m] && monthStarts[m] !== undefined) {
+            html += '<div data-month="' + m + '" style="position:absolute; left:' + (LABEL_W + monthStarts[m] * STEP) + 'px; top:0; font-size:11px; color:#888; white-space:nowrap;">' + monthNames[m] + '</div>';
         }
     }
     html += '</div>';
@@ -594,13 +613,13 @@ function renderCalendarHeatmap(dailyStats) {
     html += '<div style="display:flex; gap:2px;">';
     
     // 星期几列
-    html += '<div style="display:flex; flex-direction:column; gap:2px; padding-right:4px; min-width:24px;">';
+    html += '<div style="display:flex; flex-direction:column; gap:' + GAP + 'px; padding-right:4px; min-width:24px;">';
     for (var d = 0; d < 7; d++) {
         // 只显示 日、二、四、六
         if (d % 2 === 0) {
-            html += '<div style="height:12px; font-size:9px; color:#888; text-align:right; line-height:12px;">' + weekDays[d] + '</div>';
+            html += '<div style="height:' + CELL + 'px; font-size:9px; color:#888; text-align:right; line-height:' + CELL + 'px;">' + weekDays[d] + '</div>';
         } else {
-            html += '<div style="height:12px;"></div>';
+            html += '<div style="height:' + CELL + 'px;"></div>';
         }
     }
     html += '</div>';
@@ -608,7 +627,7 @@ function renderCalendarHeatmap(dailyStats) {
     // 周数据列
     for (var w = 0; w < weeks.length; w++) {
         var week = weeks[w];
-        html += '<div style="display:flex; flex-direction:column; gap:2px;">';
+        html += '<div data-week="' + w + '" style="display:flex; flex-direction:column; gap:' + GAP + 'px;">';
         for (var d = 0; d < 7; d++) {
             var day = week[d];
             if (day) {
@@ -635,9 +654,9 @@ function renderCalendarHeatmap(dailyStats) {
                 var textColor = value > 500 ? 'white' : '#333';
                 var displayText = value > 0 ? (value >= 10000 ? (value/10000).toFixed(1)+'w' : value) : '';
                 
-                html += '<div style="width:12px; height:12px; background:' + colorClass + '; border-radius:3px; ' + borderStyle + ' display:flex; align-items:center; justify-content:center; font-size:6px; color:' + textColor + '; cursor:pointer;" title="' + day.date.toLocaleDateString() + ': ' + value.toLocaleString() + '字">' + displayText + '</div>';
+                html += '<div style="width:' + CELL + 'px; height:' + CELL + 'px; background:' + colorClass + '; border-radius:3px; ' + borderStyle + ' display:flex; align-items:center; justify-content:center; font-size:6px; color:' + textColor + '; cursor:pointer;" title="' + day.date.toLocaleDateString() + ': ' + value.toLocaleString() + '字">' + displayText + '</div>';
             } else {
-                html += '<div style="width:12px; height:12px;"></div>';
+                html += '<div style="width:' + CELL + 'px; height:' + CELL + 'px;"></div>';
             }
         }
         html += '</div>';
@@ -646,11 +665,11 @@ function renderCalendarHeatmap(dailyStats) {
     
     // 图例
     html += '<div style="display:flex; align-items:center; gap:4px; margin-top:8px; font-size:10px; color:#888;">';
-    html += '少 <span style="display:inline-block; width:12px; height:12px; background:#ebedf0; border-radius:2px;"></span>';
-    html += '<span style="display:inline-block; width:12px; height:12px; background:#c6e48b; border-radius:2px;"></span>';
-    html += '<span style="display:inline-block; width:12px; height:12px; background:#7bc96f; border-radius:2px;"></span>';
-    html += '<span style="display:inline-block; width:12px; height:12px; background:#239a3b; border-radius:2px;"></span>';
-    html += '<span style="display:inline-block; width:12px; height:12px; background:#196127; border-radius:2px;"></span> 多';
+    html += '少 <span style="display:inline-block; width:' + CELL + 'px; height:' + CELL + 'px; background:#ebedf0; border-radius:2px;"></span>';
+    html += '<span style="display:inline-block; width:' + CELL + 'px; height:' + CELL + 'px; background:#c6e48b; border-radius:2px;"></span>';
+    html += '<span style="display:inline-block; width:' + CELL + 'px; height:' + CELL + 'px; background:#7bc96f; border-radius:2px;"></span>';
+    html += '<span style="display:inline-block; width:' + CELL + 'px; height:' + CELL + 'px; background:#239a3b; border-radius:2px;"></span>';
+    html += '<span style="display:inline-block; width:' + CELL + 'px; height:' + CELL + 'px; background:#196127; border-radius:2px;"></span> 多';
     html += '</div>';
     
     html += '</div>';
