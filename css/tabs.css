@@ -1237,3 +1237,15 @@ body .book-status-badge.status-paused {
     background: var(--book-status-paused-bg, rgba(245, 158, 11, 0.14)) !important;
     color: var(--book-status-paused-text, #d97706) !important;
 }
+
+/* 右侧工具图标栏 / 右侧滑出面板与写作区扁平衔接，不投射左向阴影 */
+body .right-sidebar,
+body .right-slide-panel,
+body .right-slide-panel.open,
+body.theme-open .right-sidebar,
+body.theme-open .right-slide-panel,
+body.theme-open .right-slide-panel.open,
+body.has-custom-bg .right-sidebar,
+body.has-custom-bg .right-slide-panel {
+    box-shadow: none !important;
+}
