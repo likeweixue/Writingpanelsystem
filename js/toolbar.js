@@ -1179,14 +1179,15 @@ function openFontPanel() {
     var panel = document.getElementById('fontSlidePanel');
     if (panel) { panel.remove(); return; }
     
-    var rightSidebar = document.getElementById('rightSidebar');
-    var rightSidebarRect = rightSidebar ? rightSidebar.getBoundingClientRect() : null;
-    var leftPos = rightSidebarRect ? (rightSidebarRect.left - 340) : (window.innerWidth - 380);
-    var topPos = 80;
+    // 从右侧滑入、覆盖在右侧边栏之上；顶部紧贴主工具栏下沿，不留缝隙也不越界
+    var mainToolbar = document.getElementById('mainToolbar');
+    var toolbarRect = mainToolbar && mainToolbar.classList.contains('visible')
+        ? mainToolbar.getBoundingClientRect() : null;
+    var topPos = toolbarRect && toolbarRect.height > 0 ? Math.round(toolbarRect.bottom) : 80;
     
     var formatSettings = loadFormatSettingsFromLocal();
     
-    var html = '<div id="fontSlidePanel" style="position: fixed; left: ' + leftPos + 'px; top: ' + topPos + 'px; width: 340px; height: calc(100vh - 80px); background: var(--panel-bg, rgba(255, 255, 255, 0.95)); backdrop-filter: blur(8px); border-radius: 0px; box-shadow: -2px 0 12px rgba(0,0,0,0.15); z-index: 1000; display: flex; flex-direction: column;">' +
+    var html = '<div id="fontSlidePanel" style="position: fixed; right: 0; top: ' + topPos + 'px; width: 340px; height: calc(100vh - ' + topPos + 'px); background: var(--panel-bg, rgba(255, 255, 255, 0.95)); backdrop-filter: blur(8px); border-radius: 0px; z-index: 1000; display: flex; flex-direction: column; animation: wpsSlideInRight 0.24s ease-out;">' +
         '<div class="right-slide-panel-header" style="padding: 16px; border-bottom: 1px solid var(--border-color, rgba(0,0,0,0.1)); display: flex; justify-content: space-between; align-items: center;"><h3 style="margin:0;">字体设置</h3><button class="right-slide-panel-close" style="background:none; border:none; font-size:20px; cursor:pointer; color: var(--text-color, #333);">✕</button></div>' +
         '<div class="right-slide-panel-content" style="flex:1; overflow-y:auto; padding: 20px;">' +
         '<label style="display:block; margin-bottom:8px;">🔤 快速选择：</label>' +

@@ -1240,12 +1240,98 @@ body .book-status-badge.status-paused {
 
 /* 右侧工具图标栏 / 右侧滑出面板与写作区扁平衔接，不投射左向阴影 */
 body .right-sidebar,
+body #fontSlidePanel,
 body .right-slide-panel,
 body .right-slide-panel.open,
 body.theme-open .right-sidebar,
 body.theme-open .right-slide-panel,
 body.theme-open .right-slide-panel.open,
 body.has-custom-bg .right-sidebar,
+body.has-custom-bg #fontSlidePanel,
 body.has-custom-bg .right-slide-panel {
     box-shadow: none !important;
+}
+
+/* 字体设置面板从右侧滑入 */
+@keyframes wpsSlideInRight {
+    from { transform: translateX(100%); }
+    to { transform: translateX(0); }
+}
+
+/* 字体设置面板内的下拉框 / 按钮 / 提示文字跟随主题色 */
+body #fontSlidePanel select,
+body .right-slide-panel select {
+    background: var(--wps-surface, var(--panel-bg, #ffffff)) !important;
+    color: var(--wps-tab-active-text, var(--text-color, #333333)) !important;
+    border: 1px solid var(--border-color, rgba(0, 0, 0, 0.12)) !important;
+    border-radius: 4px !important;
+}
+
+body #fontSlidePanel select option,
+body .right-slide-panel select option {
+    background: var(--wps-surface, #ffffff) !important;
+    color: var(--wps-tab-active-text, #333333) !important;
+}
+
+body.has-custom-bg #fontSlidePanel select,
+body.has-custom-bg .right-slide-panel select,
+body.has-custom-bg #fontSlidePanel select option,
+body.has-custom-bg .right-slide-panel select option {
+    background: var(--stats-card-bg, rgba(15, 23, 42, 0.85)) !important;
+    color: #ffffff !important;
+}
+
+body #fontSlidePanel select:disabled {
+    opacity: 0.5;
+}
+
+body #fontSlidePanel [style*="color:#888"],
+body #fontSlidePanel [style*="color: #888"] {
+    color: var(--book-row-muted, #888888) !important;
+}
+
+body #saveFormatSettingsSlideBtn {
+    background: var(--wps-btn-primary-bg, #ceb087) !important;
+    color: var(--wps-btn-primary-text, #ffffff) !important;
+    border-radius: 4px !important;
+}
+
+body #saveFormatSettingsSlideBtn:hover {
+    background: var(--wps-btn-primary-hover, #b08a4f) !important;
+}
+
+/* 章节列表复选框：用同色系稍深底色替代原生白框 */
+body .chapter-checkbox {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 14px;
+    height: 14px;
+    flex: 0 0 14px;
+    margin: 0 8px 0 0;
+    border: 1px solid var(--border-color, rgba(0, 0, 0, 0.18)) !important;
+    border-radius: 3px;
+    background: var(--wps-checkbox-bg, var(--book-spine-bg, #d6d8dc)) !important;
+    display: inline-grid;
+    place-content: center;
+    vertical-align: middle;
+    cursor: pointer;
+}
+
+body.has-custom-bg .chapter-checkbox {
+    background: rgba(255, 255, 255, 0.2) !important;
+    border-color: rgba(255, 255, 255, 0.35) !important;
+}
+
+body .chapter-checkbox:checked {
+    background: var(--wps-accent, #007aff) !important;
+    border-color: var(--wps-accent, #007aff) !important;
+}
+
+body .chapter-checkbox:checked::after {
+    content: '';
+    width: 7px;
+    height: 4px;
+    border-left: 1.6px solid #ffffff;
+    border-bottom: 1.6px solid #ffffff;
+    transform: rotate(-45deg) translate(0.5px, -0.5px);
 }
