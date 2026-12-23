@@ -163,8 +163,8 @@ body .app-container > .tabs-container {
     flex-shrink: 0 !important;
     height: 42px !important;
     min-height: 42px !important;
-    /* 左侧留出 28px：活动标签有 26px 的左外翻圆弧（tab-flare-left: left -26px），不留白会被裁掉 */
-    padding: 8px 10px 0 28px !important;
+    /* 左右留出 14px：活动标签有 12px 的反圆弧（tab-flare: left/right -12px），不留白会被裁掉 */
+    padding: 8px 14px 0 14px !important;
     margin: 0 !important;
     gap: 2px !important;
     background: var(--wps-tabstrip-bg) !important;
@@ -944,29 +944,29 @@ body .tabs-container .tab.active {
     box-shadow: 0 -1px 2px var(--wps-tab-shadow) !important;
 }
 
-/* 底部两个向外翻的圆弧：按调节器选定的参数 W=26 H=18 C1=0.79 C2=0.27 */
+/* 底部两个向外翻的反圆弧：对齐 Chrome 标签页比例 W=12 H=12 C1=0.70 C2=0.05 */
 body .tabs-container .tab-flare {
     position: absolute;
     bottom: 0;
-    width: 26px;
-    height: 18px;
+    width: 12px;
+    height: 12px;
     display: block;
     pointer-events: none;
     z-index: 5;
 }
 
 body .tabs-container .tab-flare-left {
-    left: -26px;
+    left: -12px;
     background: var(--wps-tab-active) !important;
-    -webkit-clip-path: path("M 26 0 C 26 14.22, 7.02 18, 0 18 L 26 18 Z");
-    clip-path: path("M 26 0 C 26 14.22, 7.02 18, 0 18 L 26 18 Z");
+    -webkit-clip-path: path("M 12 0 C 12 8.4, 0.6 12, 0 12 L 12 12 Z");
+    clip-path: path("M 12 0 C 12 8.4, 0.6 12, 0 12 L 12 12 Z");
 }
 
 body .tabs-container .tab-flare-right {
-    right: -26px;
+    right: -12px;
     background: var(--wps-tab-active) !important;
-    -webkit-clip-path: path("M 0 0 C 0 14.22, 7.02 18, 26 18 L 0 18 Z");
-    clip-path: path("M 0 0 C 0 14.22, 7.02 18, 26 18 L 0 18 Z");
+    -webkit-clip-path: path("M 0 0 C 0 8.4, 11.4 12, 12 12 L 0 12 Z");
+    clip-path: path("M 0 0 C 0 8.4, 11.4 12, 12 12 L 0 12 Z");
 }
 
 /* 统计页卡片跟随主题色 */

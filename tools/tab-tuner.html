@@ -338,23 +338,23 @@
             <p class="desc">滑杆会实时更新预览。圆弧的起手和收尾可以分别调。</p>
 
             <div class="control">
-                <div class="control-head"><label for="wRange">圆弧宽度 W</label><output id="wOut">26 px</output></div>
-                <input id="wRange" type="range" min="20" max="90" step="1" value="26">
+                <div class="control-head"><label for="wRange">圆弧宽度 W</label><output id="wOut">12 px</output></div>
+                <input id="wRange" type="range" min="6" max="90" step="1" value="12">
                 <p class="hintline">越大，底角向外延伸越远。</p>
             </div>
             <div class="control">
-                <div class="control-head"><label for="hRange">圆弧高度 H</label><output id="hOut">18 px</output></div>
-                <input id="hRange" type="range" min="2" max="30" step="1" value="18">
+                <div class="control-head"><label for="hRange">圆弧高度 H</label><output id="hOut">12 px</output></div>
+                <input id="hRange" type="range" min="2" max="30" step="1" value="12">
                 <p class="hintline">越大，曲线占的高度越高；越小越平缓。</p>
             </div>
             <div class="control">
-                <div class="control-head"><label for="c1Range">起手曲率 C1</label><output id="c1Out">0.79</output></div>
-                <input id="c1Range" type="range" min="0.10" max="1.20" step="0.01" value="0.79">
+                <div class="control-head"><label for="c1Range">起手曲率 C1</label><output id="c1Out">0.70</output></div>
+                <input id="c1Range" type="range" min="0.10" max="1.20" step="0.01" value="0.70">
                 <p class="hintline">控制曲线从标签侧边离开的速度。</p>
             </div>
             <div class="control">
-                <div class="control-head"><label for="c2Range">收尾曲率 C2</label><output id="c2Out">0.27</output></div>
-                <input id="c2Range" type="range" min="0.10" max="1.20" step="0.01" value="0.27">
+                <div class="control-head"><label for="c2Range">收尾曲率 C2</label><output id="c2Out">0.05</output></div>
+                <input id="c2Range" type="range" min="0.05" max="1.20" step="0.01" value="0.05">
                 <p class="hintline">控制曲线接近底部时的收尾弧度。</p>
             </div>
             <div class="control">
@@ -380,14 +380,14 @@
 
             <div class="result">
                 <div class="result-title"><span>当前参数</span><span>w / h / c1 / c2 / offset</span></div>
-                <code id="paramText">{"w":26,"h":18,"c1":0.79,"c2":0.27,"offset":0}</code>
+                <code id="paramText">{"w":12,"h":12,"c1":0.7,"c2":0.05,"offset":0}</code>
                 <div class="actions">
                     <button class="btn btn-primary" id="copyBtn"><svg class="icon" style="width:14px;height:14px"><use href="#i-copy"/></svg> 复制参数</button>
                     <button class="btn btn-secondary" id="resetBtn"><svg class="icon" style="width:14px;height:14px"><use href="#i-rotate"/></svg> 重置</button>
                 </div>
             </div>
 
-            <p class="footer-note">调好后把这行 JSON 发给我就行。当前采用的是你确认的 26 / 18 / 0.79 / 0.27 / 0，也可以继续微调。</p>
+            <p class="footer-note">调好后把这行 JSON 发给我就行。当前采用的是对齐浏览器标签的 12 / 12 / 0.70 / 0.05 / 0，也可以继续微调。</p>
         </aside>
     </div>
 </div>
@@ -396,7 +396,7 @@
 <script>
 (function () {
     'use strict';
-    const state = { w: 26, h: 18, c1: 0.79, c2: 0.27, offset: 0, theme: 'default' };
+    const state = { w: 12, h: 12, c1: 0.70, c2: 0.05, offset: 0, theme: 'default' };
     const $ = (id) => document.getElementById(id);
     const round = (n) => Math.round(n * 100) / 100;
 
@@ -478,7 +478,7 @@
         document.body.classList.toggle('show-guides', $('guideToggle').checked);
     });
     $('resetBtn').addEventListener('click', () => {
-        state.w = 26; state.h = 18; state.c1 = 0.79; state.c2 = 0.27; state.offset = 0; state.theme = 'default';
+        state.w = 12; state.h = 12; state.c1 = 0.70; state.c2 = 0.05; state.offset = 0; state.theme = 'default';
         $('wRange').value = state.w; $('hRange').value = state.h;
         $('c1Range').value = state.c1; $('c2Range').value = state.c2;
         $('oRange').value = state.offset; $('themeSelect').value = state.theme;
