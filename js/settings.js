@@ -520,6 +520,15 @@ function bindSecurityEvents() {
                     dot.style.transform = isChecked ? 'translateX(22px)' : 'none';
                 }
             }
+            // 关闭开关立即生效并清除已保存密码，避免「拨了开关但没点保存」导致刷新后密码仍在
+            if (!isChecked) {
+                appSettings.security.enabled = false;
+                appSettings.security.password = '';
+                saveAppSettings();
+            } else {
+                var pwdInput = document.getElementById('secPassword');
+                if (pwdInput) setTimeout(function() { pwdInput.focus(); }, 0);
+            }
         };
     }
     
@@ -566,9 +575,9 @@ function saveSecuritySettings() {
         return;
     }
     
-    // 保存设置
+    // 保存设置（关闭时清空密码，不保留旧凭据）
     appSettings.security.enabled = enabled;
-    appSettings.security.password = password;
+    appSettings.security.password = enabled ? password : '';
     appSettings.security.questions = questions;
     
     saveAppSettings();
