@@ -1762,7 +1762,7 @@ function openFindReplacePanel() {
         <!-- 内容区（带右上角关闭按钮） -->
         <div style="padding: 14px 16px; position: relative;">
             <!-- 右上角关闭按钮 -->
-            <button class="find-close-btn" style="position: absolute; top: 10px; right: 12px; background: none; border: none; font-size: 16px; cursor: pointer; opacity: 0.3; padding: 2px 6px; border-radius: 4px; color: var(--text-color, #666); z-index: 10; transition: opacity 0.2s;">✕</button>
+            <button class="find-close-btn" title="关闭查找面板" style="position: absolute; top: 6px; right: 6px; background: none; border: none; font-size: 16px; cursor: pointer; opacity: 0.6; padding: 3px 6px; border-radius: 4px; color: var(--text-color, #666); z-index: 10; transition: opacity 0.2s;">✕</button>
             
             <!-- 查找行 -->
             <div style="margin-bottom: 8px; display: flex; align-items: center; gap: 10px;">
@@ -1835,8 +1835,9 @@ function openFindReplacePanel() {
     var offsetY = 0;
     
     win.addEventListener('mousedown', function(e) {
-        // 如果点击的是按钮或输入框，不触发拖拽
-        if (e.target.tagName === 'BUTTON' || e.target.tagName === 'INPUT' || e.target.tagName === 'LABEL' || e.target.tagName === 'SELECT') {
+        // 如果点击的是按钮（含图标 span）或输入框，不触发拖拽
+        if ((e.target.closest && e.target.closest('button, input, label, select')) ||
+            e.target.tagName === 'BUTTON' || e.target.tagName === 'INPUT' || e.target.tagName === 'LABEL' || e.target.tagName === 'SELECT') {
             return;
         }
         isDragging = true;

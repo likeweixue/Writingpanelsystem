@@ -1344,14 +1344,29 @@ body .theme-preset-btn:focus-visible {
     outline-offset: 2px;
 }
 
-/* 查找替换面板：内容单列铺满，避免右侧留白 */
+/* 查找替换面板：内容单列铺满，避免右侧留白（不覆盖 display，保证关闭按钮的 display:none 生效） */
 body #findReplaceFloatWin {
-    display: block !important;
+    flex-direction: column !important;
 }
 
 body #findReplaceFloatWin > div {
     width: 100% !important;
     box-sizing: border-box !important;
+    flex: 0 0 auto !important;
+}
+
+/* 关闭按钮稍微往右上角挪，并提高可点击可见度 */
+body #findReplaceFloatWin .find-close-btn {
+    top: 6px !important;
+    right: 6px !important;
+    opacity: 0.6 !important;
+    padding: 3px 6px !important;
+}
+
+body #findReplaceFloatWin .find-close-btn:hover {
+    opacity: 1 !important;
+    background: var(--wps-accent-soft, rgba(0, 122, 255, 0.1)) !important;
+    border-radius: 4px !important;
 }
 
 /* 章节列表与查找面板的复选框：用同色系稍深底色替代原生白框 */
