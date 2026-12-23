@@ -1322,6 +1322,28 @@ body #saveFormatSettingsSlideBtn:hover {
     background: var(--wps-btn-primary-hover, #b08a4f) !important;
 }
 
+/* 主题预设按钮：胶囊样式 */
+body .theme-preset-btn {
+    border-radius: 999px !important;
+    padding: 8px 18px !important;
+    border: 1px solid var(--border-color, rgba(0, 0, 0, 0.12)) !important;
+    transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+
+body .theme-preset-btn:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+}
+
+body .theme-preset-btn:focus:not(:focus-visible) {
+    outline: none;
+}
+
+body .theme-preset-btn:focus-visible {
+    outline: 2px solid var(--wps-accent, #007aff);
+    outline-offset: 2px;
+}
+
 /* 章节列表复选框：用同色系稍深底色替代原生白框 */
 body .chapter-checkbox {
     -webkit-appearance: none;

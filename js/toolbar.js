@@ -883,15 +883,16 @@ function openThemePanel() {
     var panel = document.getElementById('themeSlidePanel');
     if (panel) { panel.remove(); return; }
     
-    var rightSidebar = document.getElementById('rightSidebar');
-    var rightSidebarRect = rightSidebar ? rightSidebar.getBoundingClientRect() : null;
-    var leftPos = rightSidebarRect ? (rightSidebarRect.left - 340) : (window.innerWidth - 380);
-    var topPos = 80;
+    // 与字体面板一致：从右侧滑入并覆盖右侧边栏，顶部紧贴主工具栏下沿
+    var mainToolbar = document.getElementById('mainToolbar');
+    var toolbarRect = mainToolbar && mainToolbar.classList.contains('visible')
+        ? mainToolbar.getBoundingClientRect() : null;
+    var topPos = toolbarRect && toolbarRect.height > 0 ? Math.round(toolbarRect.bottom) : 80;
     
     var currentBgImage = localStorage.getItem('custom_bg_image') || '';
     var currentBgOpacity = localStorage.getItem('custom_bg_opacity') || '30';
     
-    var html = '<div id="themeSlidePanel" style="position: fixed; left: ' + leftPos + 'px; top: ' + topPos + 'px; width: 340px; height: calc(100vh - 80px); background: var(--panel-bg, rgba(255, 255, 255, 0.95)); backdrop-filter: blur(8px); border-radius: 0px; box-shadow: -2px 0 12px rgba(0,0,0,0.15); z-index: 1000; display: flex; flex-direction: column;">' +
+    var html = '<div id="themeSlidePanel" style="position: fixed; right: 0; top: ' + topPos + 'px; width: 340px; height: calc(100vh - ' + topPos + 'px); background: var(--panel-bg, rgba(255, 255, 255, 0.95)); backdrop-filter: blur(8px); border-radius: 0px; z-index: 1000; display: flex; flex-direction: column; animation: wpsSlideInRight 0.24s ease-out;">' +
         '<div class="right-slide-panel-header" style="padding: 16px; border-bottom: 1px solid var(--border-color, rgba(0,0,0,0.1)); display: flex; justify-content: space-between; align-items: center;"><h3 style="margin:0;">主题设置</h3><button class="right-slide-panel-close" style="background:none; border:none; font-size:20px; cursor:pointer; color: var(--text-color, #333);">✕</button></div>' +
         '<div class="right-slide-panel-content" style="flex:1; overflow-y:auto; padding: 20px;">' +
         '<h5 style="margin-bottom:12px;">🎨 预设主题</h5>' +
