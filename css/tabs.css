@@ -1282,6 +1282,7 @@ body.has-custom-bg #bookEditSlidePanel {
 
 /* 字体设置面板内的下拉框 / 按钮 / 提示文字跟随主题色 */
 body #fontSlidePanel select,
+body #exportSlidePanel select,
 body .right-slide-panel select {
     background: var(--wps-surface, var(--panel-bg, #ffffff)) !important;
     color: var(--wps-tab-active-text, var(--text-color, #333333)) !important;
@@ -1290,21 +1291,51 @@ body .right-slide-panel select {
 }
 
 body #fontSlidePanel select option,
+body #exportSlidePanel select option,
 body .right-slide-panel select option {
     background: var(--wps-surface, #ffffff) !important;
     color: var(--wps-tab-active-text, #333333) !important;
 }
 
 body.has-custom-bg #fontSlidePanel select,
+body.has-custom-bg #exportSlidePanel select,
 body.has-custom-bg .right-slide-panel select,
 body.has-custom-bg #fontSlidePanel select option,
+body.has-custom-bg #exportSlidePanel select option,
 body.has-custom-bg .right-slide-panel select option {
     background: var(--stats-card-bg, rgba(15, 23, 42, 0.85)) !important;
     color: #ffffff !important;
 }
 
-body #fontSlidePanel select:disabled {
+body #fontSlidePanel select:disabled,
+body #exportSlidePanel select:disabled {
     opacity: 0.5;
+}
+
+/* 导出面板按钮与提示文字跟随主题色 */
+body #exportChapterBtn {
+    background: var(--wps-btn-primary-bg, #9b784e) !important;
+    color: var(--wps-btn-primary-text, #ffffff) !important;
+    border-radius: 4px !important;
+}
+
+body #exportChapterBtn:hover {
+    background: var(--wps-btn-primary-hover, #b08a4f) !important;
+}
+
+body #exportBookBtn {
+    background: var(--wps-btn-secondary-bg, #6c757d) !important;
+    color: var(--wps-btn-secondary-text, #ffffff) !important;
+    border-radius: 4px !important;
+}
+
+body #exportBookBtn:hover {
+    background: var(--wps-btn-secondary-hover, #5a6268) !important;
+}
+
+body #exportSlidePanel [style*="color: #888"],
+body #exportSlidePanel [style*="color:#888"] {
+    color: var(--book-row-muted, #888888) !important;
 }
 
 body #fontSlidePanel [style*="color:#888"],
