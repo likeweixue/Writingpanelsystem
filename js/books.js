@@ -972,15 +972,26 @@ function addResizeHandle() {
                 // 关闭书库面板
                 if (librarySidebar) librarySidebar.style.display = 'none';
                 
-                // 打开章节面板
+                // 已展开则收起，已收起则展开
                 if (leftSidebar) {
-                    leftSidebar.style.display = 'flex';
-                    leftSidebar.style.setProperty('width', '280px', 'important');
-                    leftSidebar.style.setProperty('min-width', '280px', 'important');
-                    leftSidebar.style.setProperty('flex', '0 0 280px', 'important');
-                    leftSidebar.style.overflow = 'visible';
-                    if (toggleBtn) toggleBtn.innerHTML = '◀';
-                    localStorage.setItem('leftSidebar_collapsed', 'false');
+                    var isCollapsed = localStorage.getItem('leftSidebar_collapsed') === 'true'
+                        || leftSidebar.offsetWidth <= 2;
+                    if (isCollapsed) {
+                        leftSidebar.style.display = 'flex';
+                        leftSidebar.style.setProperty('width', '280px', 'important');
+                        leftSidebar.style.setProperty('min-width', '280px', 'important');
+                        leftSidebar.style.setProperty('flex', '0 0 280px', 'important');
+                        leftSidebar.style.overflow = 'visible';
+                        if (toggleBtn) { toggleBtn.innerHTML = '◀'; toggleBtn.title = '收起章节栏'; }
+                        localStorage.setItem('leftSidebar_collapsed', 'false');
+                    } else {
+                        leftSidebar.style.setProperty('width', '0', 'important');
+                        leftSidebar.style.setProperty('min-width', '0', 'important');
+                        leftSidebar.style.setProperty('flex', '0 0 0', 'important');
+                        leftSidebar.style.overflow = 'hidden';
+                        if (toggleBtn) { toggleBtn.innerHTML = '▶'; toggleBtn.title = '展开章节栏'; }
+                        localStorage.setItem('leftSidebar_collapsed', 'true');
+                    }
                 }
             };
         }

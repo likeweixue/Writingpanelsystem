@@ -1238,18 +1238,40 @@ body .book-status-badge.status-paused {
     color: var(--book-status-paused-text, #d97706) !important;
 }
 
-/* 右侧工具图标栏 / 右侧滑出面板与写作区扁平衔接，不投射左向阴影 */
+/* 右侧工具图标栏与写作区扁平衔接，不投射阴影 */
 body .right-sidebar,
-body #fontSlidePanel,
+body.theme-open .right-sidebar,
+body.has-custom-bg .right-sidebar {
+    box-shadow: none !important;
+}
+
+/* 右侧滑出面板：保留一条细分隔线与极轻左向阴影，避免与写作区融为一体 */
 body .right-slide-panel,
 body .right-slide-panel.open,
-body.theme-open .right-sidebar,
+body #fontSlidePanel,
+body #themeSlidePanel,
+body #exportSlidePanel,
+body #seclusionSlidePanel,
+body #bookEditSlidePanel,
 body.theme-open .right-slide-panel,
-body.theme-open .right-slide-panel.open,
-body.has-custom-bg .right-sidebar,
+body.theme-open .right-slide-panel.open {
+    border-left: 1px solid var(--border-color, rgba(0, 0, 0, 0.12)) !important;
+    box-shadow: -3px 0 10px rgba(0, 0, 0, 0.06) !important;
+}
+
+body.theme-dark .right-slide-panel,
+body.theme-dark #fontSlidePanel,
+body.theme-dark #themeSlidePanel,
+body.theme-dark #exportSlidePanel,
+body.theme-dark #seclusionSlidePanel,
+body.theme-dark #bookEditSlidePanel,
+body.has-custom-bg .right-slide-panel,
 body.has-custom-bg #fontSlidePanel,
-body.has-custom-bg .right-slide-panel {
-    box-shadow: none !important;
+body.has-custom-bg #themeSlidePanel,
+body.has-custom-bg #exportSlidePanel,
+body.has-custom-bg #seclusionSlidePanel,
+body.has-custom-bg #bookEditSlidePanel {
+    box-shadow: -3px 0 12px rgba(0, 0, 0, 0.28) !important;
 }
 
 /* 字体设置面板从右侧滑入 */
