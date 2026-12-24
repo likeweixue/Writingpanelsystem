@@ -211,7 +211,7 @@ function addNoteChild(parentId) {
         type: 'note',
         name: name.trim(),
         order: children.length,
-        content: '✍️ ' + name.trim() + '\n\n在此记录你的灵感...'
+        content: name.trim() + '\n\n在此记录你的灵感...'
     };
     noteData.nodes.push(newNode);
     noteData.selectedId = newNode.id;
@@ -532,7 +532,7 @@ function initNoteEvents() {
                         type: 'note',
                         name: defaultName,
                         order: children.length,
-                        content: '✍️ ' + defaultName + '\n\n在此记录你的灵感...'
+                        content: defaultName + '\n\n在此记录你的灵感...'
                     };
                     noteData.nodes.push(newNode);
                     noteData.selectedId = newNode.id;
@@ -925,7 +925,7 @@ function bindCompactNoteEvents() {
                         type: 'note',
                         name: defaultName,
                         order: children.length,
-                        content: '✍️ ' + defaultName + '\n\n在此记录你的灵感...'
+                        content: defaultName + '\n\n在此记录你的灵感...'
                     };
                     noteData.nodes.push(newNode);
                     noteData.selectedId = newNode.id;
@@ -1198,7 +1198,7 @@ function createNodeElement(node, depth) {
                     var name = prompt('请输入笔记标题：', '新笔记');
                     if (name && name.trim()) {
                         var children = getNoteChildren(node.id);
-                        var newNode = { id: 'note_' + (noteData.nextId || 100), parentId: node.id, type: 'note', name: name.trim(), order: children.length, content: '✍️ ' + name.trim() + '\\n\\n在此记录你的灵感...' };
+                        var newNode = { id: 'note_' + (noteData.nextId || 100), parentId: node.id, type: 'note', name: name.trim(), order: children.length, content: name.trim() + '\\n\\n在此记录你的灵感...' };
                         noteData.nextId = (noteData.nextId || 100) + 1;
                         noteData.nodes.push(newNode);
                         selectedId = newNode.id;
@@ -1337,7 +1337,7 @@ document.getElementById('winAddNoteBtn').onclick = function() {
                 type: 'note',
                 name: defaultName,
                 order: children.length,
-                content: '✍️ ' + defaultName + '\\n\\n在此记录你的灵感...'
+                content: defaultName + '\\n\\n在此记录你的灵感...'
             };
             noteData.nextId = (noteData.nextId || 100) + 1;
             noteData.nodes.push(newNode);

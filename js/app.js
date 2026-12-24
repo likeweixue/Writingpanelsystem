@@ -10,6 +10,7 @@ function init() {
         };
     }
     updateViewModeBtn();
+    initBookSizeSlider();
     bindMenuEvents();
     bindButtons();
     renderTabs();
@@ -58,8 +59,27 @@ function loadAllData() {
     }
     loadGroups();
     loadTrash();
+    cleanupLegacyEmojiPrefix();
     var savedTheme = localStorage.getItem('app_theme');
     if (savedTheme) applyTheme(savedTheme);
+}
+
+// 清理旧数据里大纲/笔记/设定内容开头的 ✍️ 标记
+function cleanupLegacyEmojiPrefix() {
+    var prefixes = ['openwrite_outline_', 'openwrite_note_', 'openwrite_setting_', 'openwrite_character_'];
+    var keys = [];
+    for (var i = 0; i < localStorage.length; i++) {
+        var key = localStorage.key(i);
+        if (!key) continue;
+        for (var p = 0; p < prefixes.length; p++) {
+            if (key.indexOf(prefixes[p]) === 0) { keys.push(key); break; }
+        }
+    }
+    keys.forEach(function(key) {
+        var raw = localStorage.getItem(key);
+        if (!raw || raw.indexOf('"content":"✍️') === -1) return;
+        localStorage.setItem(key, raw.replace(/"content":"✍️\s*/g, '"content":"'));
+    });
 }
 
 function bindMenuEvents() {
@@ -797,3 +817,20 @@ document.addEventListener('keydown', function(e) {
 });
 
 console.log('⌨️ 快捷键系统已加载');
+// ========== 首页书籍封面大小（缩放滑条） ==========
+function applyBookSize(size) {
+    var container = document.getElementById('booksContainer');
+    if (container) container.style.setProperty('--book-card-min', parseInt(size, 10) + 'px');
+}
+
+function initBookSizeSlider() {
+    var slider = document.getElementById('bookSizeSlider');
+    if (!slider) return;
+    var saved = parseInt(localStorage.getItem('book_card_size'), 10);
+    if (saved >= 110 && saved <= 260) slider.value = saved;
+    applyBookSize(slider.value);
+    slider.oninput = function() {
+        applyBookSize(this.value);
+        localStorage.setItem('book_card_size', this.value);
+    };
+}

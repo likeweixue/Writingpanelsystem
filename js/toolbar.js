@@ -904,6 +904,14 @@ function openThemePanel() {
         '<button data-theme="open" class="theme-preset-btn" style="padding:8px 16px; border-radius:8px; background:#f5f5f7; border:none; cursor:pointer;">Open圆润</button>' +
         '</div>' +
         '<div style="height:1px; background:var(--border-color, #eee); margin:16px 0;"></div>' +
+        '<h5 style="margin-bottom:12px;">网格线</h5>' +
+        '<div id="gridStyleOptions" style="display:flex; gap:8px; margin-bottom:16px;">' +
+        '<button data-grid="none" class="grid-style-btn">无</button>' +
+        '<button data-grid="solid" class="grid-style-btn">实线</button>' +
+        '<button data-grid="dashed" class="grid-style-btn">虚线</button>' +
+        '<button data-grid="dotted" class="grid-style-btn">点线</button>' +
+        '</div>' +
+        '<div style="height:1px; background:var(--border-color, #eee); margin:16px 0;"></div>' +
         '<h5 style="margin-bottom:12px;">🖼️ 自定义背景图片</h5>' +
         '<input type="file" id="customBgUpload" accept="image/*" class="cover-file-input">' +
         '<label for="customBgUpload" class="cover-upload-box"><span class="cover-upload-plus">+</span><span class="cover-upload-text" id="customBgUploadLabel">上传背景图片</span></label>' +
@@ -911,8 +919,10 @@ function openThemePanel() {
         '<div style="margin-bottom:16px;"><label style="display:flex; justify-content:space-between; margin-bottom:8px;"><span>🔆 背景透明度</span><span id="opacityValueDisplay" style="color:var(--text-color, #666);">' + currentBgOpacity + '%</span></label><input type="range" id="customBgOpacity" min="0" max="100" value="' + currentBgOpacity + '" style="width:100%; cursor:pointer;"></div>' +
         '<button id="clearCustomBgBtn" style="width:100%; padding:8px; background:#dc3545; color:white; border:none; border-radius:6px; cursor:pointer; margin-bottom:16px;">🗑️ 清除背景图片</button>' +
         '<div style="height:1px; background:var(--border-color, #eee); margin:16px 0;"></div>' +
-        '<h5 style="margin-bottom:12px;">✏️ 全局文字颜色</h5>' +
-        '<input type="color" id="globalTextColorSlide" value="#333333" style="width:100%; height:40px; cursor:pointer; border:none;">' +
+        '<div style="display:flex; align-items:center; justify-content:space-between;">' +
+        '<h5 style="margin:0;">全局文字颜色</h5>' +
+        '<input type="color" id="globalTextColorSlide" value="' + (localStorage.getItem('global_text_color') || '#333333') + '" title="点击设置文字颜色" style="width:24px; height:24px; padding:0; border:none; border-radius:50%; background:none; cursor:pointer; flex-shrink:0;">' +
+        '</div>' +
         '</div></div>';
     
     document.body.insertAdjacentHTML('beforeend', html);
@@ -932,6 +942,19 @@ function openThemePanel() {
         };
     });
     
+    var savedGrid = localStorage.getItem('editor_grid_style') || 'none';
+    panelEl.querySelectorAll('.grid-style-btn').forEach(function(btn) {
+        btn.classList.toggle('is-active', btn.getAttribute('data-grid') === savedGrid);
+        btn.onclick = function() {
+            var gridStyle = this.getAttribute('data-grid');
+            applyEditorGridStyle(gridStyle);
+            localStorage.setItem('editor_grid_style', gridStyle);
+            panelEl.querySelectorAll('.grid-style-btn').forEach(function(b) {
+                b.classList.toggle('is-active', b === btn);
+            });
+        };
+    });
+
     panelEl.querySelector('#globalTextColorSlide').onchange = function() {
         var style = document.getElementById('global-color-style');
         if (style) style.remove();
@@ -1226,8 +1249,8 @@ function openFontPanel() {
     var lineHeightSelect = document.getElementById('lineHeightSlide');
     
     if (fontSelect) fontSelect.onchange = function() { if (editor) editor.style.fontFamily = this.value; localStorage.setItem('editor_font_family', this.value); };
-    if (sizeSelect) sizeSelect.onchange = function() { if (editor) editor.style.fontSize = this.value + 'px'; localStorage.setItem('editor_font_size', this.value); };
-    if (lineHeightSelect) lineHeightSelect.onchange = function() { if (editor) editor.style.lineHeight = this.value; localStorage.setItem('editor_line_height', this.value); };
+    if (sizeSelect) sizeSelect.onchange = function() { if (editor) editor.style.fontSize = this.value + 'px'; localStorage.setItem('editor_font_size', this.value); if (typeof syncEditorGridMetrics === 'function') syncEditorGridMetrics(); };
+    if (lineHeightSelect) lineHeightSelect.onchange = function() { if (editor) editor.style.lineHeight = this.value; localStorage.setItem('editor_line_height', this.value); if (typeof syncEditorGridMetrics === 'function') syncEditorGridMetrics(); };
     
     var savedFont = localStorage.getItem('editor_font_family');
     var savedSize = localStorage.getItem('editor_font_size');
@@ -1240,6 +1263,7 @@ function openFontPanel() {
         if (savedSize) editor.style.fontSize = savedSize + 'px';
         if (savedLine) editor.style.lineHeight = savedLine;
     }
+    if (typeof syncEditorGridMetrics === 'function') setTimeout(syncEditorGridMetrics, 0);
     
     loadSystemFonts();
     loadCustomFonts();
@@ -2527,3 +2551,39 @@ function initToolbarHorizontalScroll() {
 
 setTimeout(initToolbarHorizontalScroll, 650);
 setTimeout(initToolbarHorizontalScroll, 1600);
+
+// ========== 编辑器网格线（实线 / 虚线 / 点线） ==========
+function applyEditorGridStyle(style) {
+    if (!document.body) return;
+    if (!style || style === 'none') {
+        document.body.removeAttribute('data-grid-lines');
+    } else {
+        document.body.setAttribute('data-grid-lines', style);
+    }
+    syncEditorGridMetrics();
+}
+
+// 让网格线高度跟随当前编辑器的行高（随字号、行高设置变化）
+function syncEditorGridMetrics() {
+    var style = localStorage.getItem('editor_grid_style') || 'none';
+    if (!document.body || style === 'none') return;
+    var editors = document.querySelectorAll('.editor-content');
+    for (var i = 0; i < editors.length; i++) {
+        var el = editors[i];
+        var lh = parseFloat(getComputedStyle(el).lineHeight);
+        if (!lh || isNaN(lh)) {
+            lh = (parseFloat(getComputedStyle(el).fontSize) || 16) * 1.8;
+        }
+        el.style.setProperty('--editor-grid-line-h', lh + 'px');
+    }
+}
+
+(function() {
+    var saved = localStorage.getItem('editor_grid_style');
+    if (!saved || saved === 'none') return;
+    if (document.body) {
+        applyEditorGridStyle(saved);
+    } else {
+        document.addEventListener('DOMContentLoaded', function() { applyEditorGridStyle(saved); });
+    }
+})();

@@ -395,7 +395,7 @@ function addSettingFromContext(text) {
             name: text,
             icon: '📄',
             order: children.length,
-            content: '✍️ ' + text + '\n\n【描述】\n【类型】\n【详情】'
+            content: text + '\n\n【描述】\n【类型】\n【详情】'
         };
         settingData.nodes.push(newNode);
         settingData.selectedId = newNode.id;

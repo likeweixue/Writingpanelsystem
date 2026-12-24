@@ -92,6 +92,9 @@
                     <div class="books-header">
                         <h2><span class="page-heading-icon" data-wps-icon="library"></span>我的书籍</h2>
                         <div class="books-header-buttons">
+                            <div class="book-zoom-control" title="拖动调整书籍封面大小">
+                                <input type="range" id="bookSizeSlider" min="110" max="260" step="10" value="160">
+                            </div>
                             <button id="viewModeBtn" class="view-mode-btn" title="切换为列表视图" aria-label="切换书籍显示方式"></button>
                             <button id="newGroupBtn" class="btn-secondary"><span data-wps-icon="folder-plus"></span>新建分组</button>
                             <button id="newBookBtn" class="btn-primary"><span data-wps-icon="book-plus"></span>新建书籍</button>
@@ -366,6 +369,7 @@ if (coverInput) {
 <script src="js/timeline.js"></script>     <!-- 时间线 -->
 <script src="js/relation.js"></script>     <!-- 关系图 -->
 <script src="js/namegen.js"></script>      <!-- 起名 -->
+<script src="js/painter.js"></script>      <!-- 画师：AI 文生图 / 外貌描写 -->
 <script src="js/whiteboard.js"></script>   <!-- 无边记 -->
 <script src="js/dialogue.js"></script>
 <script src="js/settings.js"></script>

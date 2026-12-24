@@ -987,7 +987,7 @@ function renderBookEditor(bookId) {
         '</div>' +
         '</div>' +
         '<div class="left-sidebar" id="leftSidebar" style="width:280px;">' +
-        '<div class="left-sidebar-header" style="display:flex; align-items:center; justify-content:space-between; padding:8px 12px; background:var(--editor-bg, rgba(255, 255, 255, 0.85)); border-bottom:1px solid var(--border-color, rgba(0,0,0,0.06)); flex-shrink:0; gap:8px;">' +
+        '<div class="left-sidebar-header" style="display:flex; align-items:center; justify-content:space-between; padding:8px 12px; background: var(--panel-bg, rgba(255, 255, 255, 0.95)); border-bottom:1px solid var(--border-color, rgba(0,0,0,0.06)); flex-shrink:0; gap:8px;">' +
     '<div style="flex:1; position:relative; min-width:60px;">' +
         '<input type="text" id="chapterSearchInput" placeholder="搜索章节..." style="width:100%; padding:7px 8px 7px 28px; border:1px solid var(--border-color, rgba(0,0,0,0.08)); border-radius:6px; font-size:12px; background:var(--input-bg, rgba(255,255,255,0.6)) url(\'icons/search.svg\') no-repeat 6px center; background-size:14px 14px; outline:none; color:var(--text-color, #333); transition:border-color 0.2s;">' +
     '</div>' +
@@ -1091,7 +1091,12 @@ function renderBookEditor(bookId) {
 '<div class="sidebar-tool-label">起名</div>' +
 '<button class="tool-expand-btn" data-tool="namegen" title="在新标签页打开" style="background:none; border:none; cursor:pointer; font-size:12px; opacity:0.4; margin-left:auto;">⤢</button>' +
 '</div>' +
-// 笔记
+// 画师
+'<div class="sidebar-tool-item" data-tool="painter">' +
+'<div class="sidebar-tool-icon"><img src="icons/topic.svg" width="24" height="24" alt="画师"></div>' +
+'<div class="sidebar-tool-label">画师</div>' +
+'<button class="tool-expand-btn" data-tool="painter" title="在新标签页打开" style="background:none; border:none; cursor:pointer; font-size:12px; opacity:0.4; margin-left:auto;">⤢</button>' +
+'</div>' +
 '<div class="sidebar-tool-item" data-tool="notes">' +
 '<div class="sidebar-tool-icon"><img src="icons/notes.svg" width="24" height="24" alt="笔记"></div>' +
 '<div class="sidebar-tool-label">笔记</div>' +
@@ -1658,6 +1663,7 @@ var toolSidebarMap = {
     relation: window.openRelationSidebar || function() { console.warn('关系图侧边栏未加载'); },
     whiteboard: window.openWhiteboardSidebar || function() { console.warn('白板侧边栏未加载'); },
     namegen: window.openNameGenSidebar || function() { console.warn('起名侧边栏未加载'); },
+    painter: window.openPainterSidebar || function() { console.warn('画师侧边栏未加载'); },
     notes: window.openNoteSidebar || function() { console.warn('笔记侧边栏未加载'); },
     dictionary: window.openDictionarySidebar || function() { console.warn('词典侧边栏未加载'); },
     // 双开默认先开小窗（与大纲一致的浮动面板），需要整页时再点面板上的展开
@@ -1802,6 +1808,8 @@ function loadEditorSettings() {
         if (savedSize) editor.style.fontSize = savedSize + 'px';
         if (savedLineHeight) editor.style.lineHeight = savedLineHeight;
     }
+    // 网格线高度跟随当前行高
+    if (typeof syncEditorGridMetrics === 'function') setTimeout(syncEditorGridMetrics, 0);
 }
 
 // 在 renderVolumeList 函数中，找到章节渲染的部分，替换为以下代码：

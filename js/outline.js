@@ -298,7 +298,7 @@ function addOutlineChild(parentId) {
         type: 'chapter',
         name: name.trim(),
         order: children.length,
-        content: '✍️ 在此撰写章节细纲...'
+        content: '在此撰写章节细纲...'
     };
     outlineData.nodes.push(newNode);
     outlineData.selectedId = newNode.id;
@@ -576,7 +576,7 @@ function initOutlineEvents() {
                         type: 'chapter',
                         name: defaultName,
                         order: children.length,
-                        content: '✍️ 在此撰写章节细纲...'
+                        content: '在此撰写章节细纲...'
                     };
                     outlineData.nodes.push(newNode);
                     outlineData.selectedId = newNode.id;
@@ -625,7 +625,7 @@ function initOutlineEvents() {
                         type: 'chapter',
                         name: defaultName,
                         order: children.length,
-                        content: '✍️ 在此撰写章节细纲...'
+                        content: '在此撰写章节细纲...'
                     };
                     outlineData.nodes.push(newNode);
                     outlineData.selectedId = newNode.id;
@@ -845,6 +845,7 @@ function openToolSidebar(tool) {
             getOutlineData();
             renderCompactOutlineTree();
             updateCompactEditor();
+            renderCompactOutlineGraphArea();
             bindCompactOutlineEvents();
             break;
         case 'timeline':
@@ -899,6 +900,14 @@ function openToolSidebar(tool) {
                 panel.innerHTML = '<div style="padding:20px;text-align:center;color:#888;">起名生成器加载失败，请刷新后重试</div>';
             }
             break;
+        case 'painter':
+            try {
+                panel.innerHTML = renderCompactPainterPanel();
+                bindCompactPainterEvents();
+            } catch (e) {
+                panel.innerHTML = '<div style="padding:20px;text-align:center;color:#888;">画师加载失败，请刷新后重试</div>';
+            }
+            break;
         case 'notes':
             panel.innerHTML = renderCompactNotePanel();
             getNoteData();
@@ -938,6 +947,9 @@ function openToolSidebar(tool) {
     }
     // 头部加「标签页」按钮（双开自身已有整页入口，跳过）
     if (tool !== 'dual') bindFloatingPanelTabButton(panel, tool);
+    // 保存按钮统一改成「已保存 / 未保存」状态灯
+    autoAttachSaveStatusChip(panel);
+    hookPanelSaveFunctions();
     setTimeout(function() {
         var toolItems = document.querySelectorAll('.sidebar-tool-item');
         toolItems.forEach(function(item) {
@@ -974,6 +986,7 @@ var TOOL_TAB_META = {
     relation: { title: '关系图', icon: 'network' },
     whiteboard: { title: '无边记', icon: 'grid-2x2' },
     namegen: { title: '起名', icon: 'pen-line' },
+    painter: { title: '画师', icon: 'palette' },
     notes: { title: '笔记', icon: 'notebook' },
     dictionary: { title: '词典', icon: 'library' },
     dialogue: { title: '对话高亮', icon: 'message-circle' }
@@ -1048,6 +1061,7 @@ var EXPAND_BTN_TOOL = {
     compactRelationExpandBtn: 'relation',
     compactWbExpandBtn: 'whiteboard',
     compactNameGenExpandBtn: 'namegen',
+    compactPainterExpandBtn: 'painter',
     compactNoteExpandBtn: 'notes',
     compactDictExpandBtn: 'dictionary'
 };
@@ -1060,6 +1074,55 @@ function autoAttachTabButton(panel) {
     if (tool) bindFloatingPanelTabButton(panel, tool);
 }
 
+// ===== 面板保存状态灯：把「保存」按钮换成「已保存 / 未保存」 =====
+function autoAttachSaveStatusChip(panel) {
+    if (!panel || panel.getAttribute('data-save-chip') === '1') return;
+    var btn = panel.querySelector('button[id$="SaveBtn"][title="保存"]');
+    if (!btn) return;
+    panel.setAttribute('data-save-chip', '1');
+    btn.style.display = 'none';
+    var chip = document.createElement('span');
+    chip.className = 'panel-save-chip is-saved';
+    chip.setAttribute('role', 'button');
+    chip.title = '已保存';
+    chip.innerHTML = '<span class="panel-save-chip-text">已保存</span><span class="panel-save-dot"></span>';
+    btn.parentNode.insertBefore(chip, btn.nextSibling);
+    var setState = function(saved) {
+        chip.classList.toggle('is-unsaved', !saved);
+        var txt = chip.querySelector('.panel-save-chip-text');
+        if (txt) txt.textContent = saved ? '已保存' : '未保存';
+        chip.title = saved ? '已保存' : '有未保存改动，点击保存';
+    };
+    chip.addEventListener('click', function() {
+        btn.click();
+        setTimeout(function() { setState(true); }, 0);
+    });
+    panel.addEventListener('input', function() { setState(false); }, true);
+    panel.addEventListener('change', function() { setState(false); }, true);
+    panel.__setSaveState = setState;
+}
+
+function markOpenPanelSaved() {
+    var panel = document.getElementById('floatingToolPanel');
+    if (panel && typeof panel.__setSaveState === 'function') panel.__setSaveState(true);
+}
+
+// 模块自身的保存函数执行后，把状态灯转绿
+function hookPanelSaveFunctions() {
+    ['saveOutlineData', 'saveTimelineData', 'saveCharacterData', 'saveSettingData',
+     'saveNoteData', 'saveDictionaryData', 'saveRelationData', 'saveWhiteboardData'].forEach(function(name) {
+        var fn = window[name];
+        if (typeof fn !== 'function' || fn.__statusHooked) return;
+        var wrapped = function() {
+            var result = fn.apply(this, arguments);
+            markOpenPanelSaved();
+            return result;
+        };
+        wrapped.__statusHooked = true;
+        window[name] = wrapped;
+    });
+}
+
 // 各工具的浮动面板由各自模块插入 DOM，这里统一监听并补上「标签页」按钮
 (function watchFloatingPanels() {
     if (typeof MutationObserver !== 'function' || !document.body) return;
@@ -1069,10 +1132,15 @@ function autoAttachTabButton(panel) {
             for (var j = 0; j < nodes.length; j++) {
                 var node = nodes[j];
                 if (!node || node.nodeType !== 1) continue;
-                if (node.id === 'floatingToolPanel') autoAttachTabButton(node);
-                else if (node.querySelector && node.querySelector('#floatingToolPanel')) {
-                    autoAttachTabButton(node.querySelector('#floatingToolPanel'));
+                if (node.id === 'floatingToolPanel') {
+                    autoAttachTabButton(node);
+                    autoAttachSaveStatusChip(node);
+                } else if (node.querySelector && node.querySelector('#floatingToolPanel')) {
+                    var found = node.querySelector('#floatingToolPanel');
+                    autoAttachTabButton(found);
+                    autoAttachSaveStatusChip(found);
                 }
+                hookPanelSaveFunctions();
             }
         }
     });
@@ -1090,7 +1158,7 @@ function renderCompactOutlinePanel() {
                 </div>
             </div>
             <div style="display:flex;flex:1;overflow:hidden;">
-                <div style="width:38%;min-width:120px;max-width:180px;border-right:1px solid var(--border-color, rgba(0,0,0,0.08));display:flex;flex-direction:column;overflow:hidden;">
+                <div id="compactOutlineTreeCol" style="width:150px;min-width:110px;max-width:280px;flex:0 0 auto;border-right:1px solid var(--border-color, rgba(0,0,0,0.08));display:flex;flex-direction:column;overflow:hidden;">
                     <div style="padding:4px 8px;flex-shrink:0;">
                         <input type="text" id="outlineSearchInput" placeholder="搜索..." style="width:100%;padding:6px 10px 6px 32px;border:1px solid var(--border-color, #ddd);border-radius:6px;font-size:12px;background:var(--input-bg, #f8f8f8) url('icons/search.svg') no-repeat 8px center;background-size:16px 16px;color:var(--text-color, #333);">
                     </div>
@@ -1104,10 +1172,20 @@ function renderCompactOutlinePanel() {
                         <span>📌 点击选择</span>
                     </div>
                 </div>
-                <div style="flex:1;display:flex;flex-direction:column;overflow:hidden;min-width:150px;">
+                <div class="outline-col-splitter" data-col="left" title="拖拽调整宽度"></div>
+                <div id="compactOutlineGraphWrap" style="display:none;flex:1;min-width:0;border-right:1px solid var(--border-color, rgba(0,0,0,0.08));flex-direction:column;overflow:hidden;">
+                    <div style="padding:4px 10px;border-bottom:1px solid var(--border-color, rgba(0,0,0,0.08));font-size:11px;color:#888;flex-shrink:0;display:flex;justify-content:space-between;align-items:center;">
+                        <span>图形预览</span>
+                        <span style="font-size:10px;">点击节点可选中</span>
+                    </div>
+                    <div id="compactOutlineGraph" style="flex:1;overflow:auto;min-height:0;"></div>
+                </div>
+                <div id="compactOutlineEditorSplitter" class="outline-col-splitter" data-col="editor" title="拖拽调整宽度"></div>
+                <div id="compactOutlineEditorCol" style="flex:1;display:flex;flex-direction:column;overflow:hidden;min-width:0;">
                     <div style="padding:6px 12px;border-bottom:1px solid var(--border-color, rgba(0,0,0,0.08));flex-shrink:0;display:flex;gap:6px;align-items:center;">
                         <span id="compactOutlinePin" title="总纲" style="display:none;align-items:center;flex-shrink:0;color:#9b784e;"></span>
-                        <input type="text" id="compactOutlineTitle" placeholder="标题" style="flex:1;font-size:15px;font-weight:600;border:none;background:transparent;outline:none;color:var(--text-color, #333);">
+                        <input type="text" id="compactOutlineTitle" placeholder="标题" style="flex:1;min-width:0;font-size:15px;font-weight:600;border:none;background:transparent;outline:none;color:var(--text-color, #333);">
+                        <button id="compactOutlineViewBtn" title="切换视图：文本 / 横轴导图 / 纵轴导图 / 鱼骨图" style="background:none;border:none;cursor:pointer;font-size:11px;padding:2px 6px;border-radius:4px;color:#666;flex-shrink:0;">${({ text: '文本', h: '横轴', v: '纵轴', fishbone: '鱼骨' })[compactOutlineViewMode] || '文本'} ▾</button>
                         <button id="compactOutlineSaveBtn" title="保存" style="background:#9b784e;color:white;border:none;border-radius:4px;cursor:pointer;font-size:11px;padding:2px 10px;">💾</button>
                     </div>
                     <textarea id="compactOutlineContent" style="flex:1;padding:10px 12px;border:none;outline:none;resize:none;font-size:13px;line-height:1.8;background:transparent;color:var(--text-color, #333);font-family:inherit;" placeholder="在此撰写大纲内容..."></textarea>
@@ -1121,10 +1199,271 @@ function renderCompactOutlinePanel() {
     `;
 }
 
+// ===== 大纲视图：文本 / 横轴导图 / 纵轴导图 / 鱼骨图 =====
+var compactOutlineViewMode = localStorage.getItem('outline_view_mode') || 'text';
+
+function outlineNodeLabel(node) {
+    return (node.name || '未命名').replace(/^[📌📁📄]\s*/, '');
+}
+
+function selectOutlineNode(id) {
+    outlineData.selectedId = id;
+    if (typeof saveOutlineData === 'function') saveOutlineData();
+    renderCompactOutlineTree();
+    updateCompactEditor();
+    renderCompactOutlineGraphArea();
+}
+
+// 三栏宽度（可拖拽调整，记住上次的位置）
+var outlineLeftWidth = parseInt(localStorage.getItem('outline_col_left'), 10) || 150;
+var outlineEditorWidth = parseInt(localStorage.getItem('outline_col_editor'), 10) || 200;
+
+function applyOutlineColumnWidths() {
+    var treeCol = document.getElementById('compactOutlineTreeCol');
+    var editorCol = document.getElementById('compactOutlineEditorCol');
+    var isGraph = compactOutlineViewMode && compactOutlineViewMode !== 'text';
+    if (treeCol) treeCol.style.width = outlineLeftWidth + 'px';
+    if (editorCol && isGraph) editorCol.style.flex = '0 0 ' + outlineEditorWidth + 'px';
+}
+
+// 鼠标拖动栏目之间的分隔条调整宽度
+function bindOutlineColumnResize() {
+    var splitters = document.querySelectorAll('.outline-col-splitter');
+    for (var i = 0; i < splitters.length; i++) {
+        (function(sp) {
+            sp.onmousedown = function(e) {
+                e.preventDefault();
+                var col = sp.getAttribute('data-col');
+                var treeCol = document.getElementById('compactOutlineTreeCol');
+                var editorCol = document.getElementById('compactOutlineEditorCol');
+                var startX = e.clientX;
+                var startLeft = treeCol ? treeCol.offsetWidth : 150;
+                var startEditor = editorCol ? editorCol.offsetWidth : 200;
+                var hostW = sp.parentElement ? sp.parentElement.clientWidth : 600;
+                document.body.style.cursor = 'col-resize';
+
+                function onMove(ev) {
+                    var dx = ev.clientX - startX;
+                    if (col === 'left') {
+                        outlineLeftWidth = Math.max(110, Math.min(280, startLeft + dx));
+                        if (treeCol) treeCol.style.width = outlineLeftWidth + 'px';
+                    } else {
+                        outlineEditorWidth = Math.max(150, Math.min(hostW - 200, startEditor - dx));
+                        if (editorCol) editorCol.style.flex = '0 0 ' + outlineEditorWidth + 'px';
+                    }
+                }
+
+                function onUp() {
+                    document.removeEventListener('mousemove', onMove);
+                    document.removeEventListener('mouseup', onUp);
+                    document.body.style.cursor = '';
+                    localStorage.setItem('outline_col_left', outlineLeftWidth);
+                    localStorage.setItem('outline_col_editor', outlineEditorWidth);
+                }
+
+                document.addEventListener('mousemove', onMove);
+                document.addEventListener('mouseup', onUp);
+            };
+        })(splitters[i]);
+    }
+}
+
+// 图形区域：仅在切换到导图/鱼骨时显示，目录列表始终保持原样
+function renderCompactOutlineGraphArea() {
+    var wrap = document.getElementById('compactOutlineGraphWrap');
+    var graph = document.getElementById('compactOutlineGraph');
+    var editorCol = document.getElementById('compactOutlineEditorCol');
+    var panel = document.getElementById('floatingToolPanel');
+    var isGraph = compactOutlineViewMode && compactOutlineViewMode !== 'text';
+    if (wrap) wrap.style.display = isGraph ? 'flex' : 'none';
+    var editorSplitter = document.getElementById('compactOutlineEditorSplitter');
+    if (editorSplitter) editorSplitter.style.display = isGraph ? 'block' : 'none';
+    if (editorCol) editorCol.style.flex = isGraph ? '0 0 200px' : '1';
+    applyOutlineColumnWidths();
+    if (panel) {
+        if (isGraph) {
+            // 宽度按可用空间计算，避免三栏把右侧按钮挤出可视区
+            var host = panel.parentElement;
+            var avail = host ? host.clientWidth : window.innerWidth;
+            var target = Math.max(480, Math.min(860, avail - 180));
+            panel.style.width = target + 'px';
+            panel.style.maxWidth = 'none';
+        } else {
+            panel.style.width = '420px';
+            panel.style.maxWidth = '550px';
+        }
+    }
+    if (!isGraph || !graph) return;
+    graph.innerHTML = '';
+    renderCompactOutlineGraph(graph);
+}
+
+function createOutlineGraphNode(node, orientation) {
+    var row = document.createElement('div');
+    row.className = orientation === 'h' ? 'o-hrow' : 'o-vrow';
+    var box = document.createElement('div');
+    box.className = 'o-gnode' + (node.id === outlineData.selectedId ? ' is-active' : '');
+    box.textContent = outlineNodeLabel(node);
+    box.title = node.name || '';
+    box.onclick = function(e) {
+        e.stopPropagation();
+        selectOutlineNode(node.id);
+    };
+    row.appendChild(box);
+    var children = getOutlineChildren(node.id).sort(function(a, b) { return (a.order || 0) - (b.order || 0); });
+    if (children.length > 0) {
+        var kids = document.createElement('div');
+        kids.className = orientation === 'h' ? 'o-hchildren' : 'o-vchildren';
+        children.forEach(function(child) {
+            kids.appendChild(createOutlineGraphNode(child, orientation));
+        });
+        row.appendChild(kids);
+    }
+    return row;
+}
+
+function renderOutlineFishbone(container, roots) {
+    var ns = 'http://www.w3.org/2000/svg';
+    var width = Math.max(container.clientWidth || 320, 340);
+    var height = Math.max(container.clientHeight || 300, 240);
+    var midY = height / 2;
+    var svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('width', width);
+    svg.setAttribute('height', height);
+    svg.style.display = 'block';
+    svg.style.minWidth = width + 'px';
+
+    function addLine(x1, y1, x2, y2, color) {
+        var l = document.createElementNS(ns, 'line');
+        l.setAttribute('x1', x1); l.setAttribute('y1', y1);
+        l.setAttribute('x2', x2); l.setAttribute('y2', y2);
+        l.setAttribute('stroke', color || 'rgba(0,0,0,0.35)');
+        l.setAttribute('stroke-width', '1.2');
+        svg.appendChild(l);
+        return l;
+    }
+
+    function addText(x, y, str, color, anchor) {
+        var t = document.createElementNS(ns, 'text');
+        t.setAttribute('x', x);
+        t.setAttribute('y', y);
+        t.setAttribute('font-size', '10');
+        t.setAttribute('fill', color || '#333');
+        t.setAttribute('text-anchor', anchor || 'middle');
+        t.textContent = str;
+        svg.appendChild(t);
+        return t;
+    }
+
+    var spineStart = 14;
+    var headW = 74;
+    var spineEnd = width - headW - 14;
+    addLine(spineStart, midY, spineEnd, midY);
+
+    var head = document.createElementNS(ns, 'rect');
+    head.setAttribute('x', spineEnd);
+    head.setAttribute('y', midY - 16);
+    head.setAttribute('width', headW);
+    head.setAttribute('height', 32);
+    head.setAttribute('rx', 4);
+    head.setAttribute('fill', '#9b784e');
+    svg.appendChild(head);
+    addText(spineEnd + headW / 2, midY + 4, '大纲', '#fff');
+
+    var span = (spineEnd - spineStart - 16) / Math.max(roots.length, 1);
+    roots.forEach(function(root, i) {
+        var bx = spineStart + 10 + i * span;
+        var dir = i % 2 === 0 ? -1 : 1;
+        var tipX = bx + Math.min(52, span * 0.55);
+        var tipY = midY + dir * 58;
+        addLine(bx, midY, tipX, tipY);
+        var label = outlineNodeLabel(root);
+        if (label.length > 9) label = label.slice(0, 9) + '…';
+        var t = addText(tipX, tipY + dir * 9, label, '#333', 'middle');
+        t.style.cursor = 'pointer';
+        t.onclick = function() { selectOutlineNode(root.id); };
+        var children = getOutlineChildren(root.id);
+        children.forEach(function(child, j) {
+            var ratio = (j + 1) / (children.length + 1);
+            var px = bx + (tipX - bx) * ratio;
+            var py = midY + (tipY - midY) * ratio;
+            var cx = px + 22;
+            var cy = py + dir * 12;
+            addLine(px, py, cx, cy, 'rgba(0,0,0,0.22)');
+            var clabel = outlineNodeLabel(child);
+            if (clabel.length > 7) clabel = clabel.slice(0, 7) + '…';
+            var ct = addText(cx + 2, cy + dir * 8, clabel, '#666', 'start');
+            ct.style.cursor = 'pointer';
+            ct.onclick = function() { selectOutlineNode(child.id); };
+        });
+    });
+
+    container.appendChild(svg);
+}
+
+function renderCompactOutlineGraph(container) {
+    var roots = outlineData.nodes.filter(function(n) { return n.parentId === null; }).sort(function(a, b) { return (a.order || 0) - (b.order || 0); });
+    if (roots.length === 0) {
+        container.innerHTML = '<div style="padding:12px;text-align:center;color:#888;font-size:12px;">暂无大纲节点</div>';
+        return;
+    }
+    if (compactOutlineViewMode === 'fishbone') {
+        renderOutlineFishbone(container, roots);
+        return;
+    }
+    var orientation = compactOutlineViewMode === 'h' ? 'h' : 'v';
+    var wrap = document.createElement('div');
+    wrap.className = orientation === 'h' ? 'o-graph-h' : 'o-graph-v';
+    roots.forEach(function(root) {
+        wrap.appendChild(createOutlineGraphNode(root, orientation));
+    });
+    container.appendChild(wrap);
+}
+
+function showOutlineViewMenu(btn) {
+    var old = document.getElementById('outlineViewMenu');
+    if (old) old.remove();
+    var menu = document.createElement('div');
+    menu.id = 'outlineViewMenu';
+    menu.className = 'outline-view-menu';
+    var opts = [
+        { key: 'text', label: '文本模式' },
+        { key: 'h', label: '横轴导图' },
+        { key: 'v', label: '纵轴导图' },
+        { key: 'fishbone', label: '鱼骨图' }
+    ];
+    menu.innerHTML = opts.map(function(o) {
+        return '<button type="button" data-view="' + o.key + '" class="' + (compactOutlineViewMode === o.key ? 'is-active' : '') + '">' + o.label + '</button>';
+    }).join('');
+    var rect = btn.getBoundingClientRect();
+    menu.style.cssText = 'position:fixed;left:' + rect.left + 'px;top:' + (rect.bottom + 2) + 'px;background:#fff;border-radius:4px;padding:2px 0;box-shadow:0 4px 14px rgba(0,0,0,0.15);z-index:6000;min-width:96px;';
+    document.body.appendChild(menu);
+    menu.onclick = function(e) {
+        var target = e.target.closest ? e.target.closest('button[data-view]') : null;
+        if (!target) return;
+        compactOutlineViewMode = target.getAttribute('data-view');
+        localStorage.setItem('outline_view_mode', compactOutlineViewMode);
+        if (btn) {
+            btn.textContent = ({ text: '文本', h: '横轴', v: '纵轴', fishbone: '鱼骨' })[compactOutlineViewMode] + ' ▾';
+        }
+        menu.remove();
+        renderCompactOutlineGraphArea();
+    };
+    setTimeout(function() {
+        document.addEventListener('click', function closeMenu(e) {
+            if (!menu.contains(e.target) && e.target !== btn) {
+                menu.remove();
+                document.removeEventListener('click', closeMenu);
+            }
+        });
+    }, 50);
+}
+
 function renderCompactOutlineTree() {
     var container = document.getElementById('compactOutlineTree');
     if (!container) return;
     container.innerHTML = '';
+    // 目录列表始终是文本树；图形显示在中间独立区域
     var roots = outlineData.nodes.filter(function(n) { return n.parentId === null; }).sort(function(a, b) { return (a.order || 0) - (b.order || 0); });
     if (roots.length === 0) {
         container.innerHTML = '<div style="padding:12px;text-align:center;color:#888;font-size:12px;">暂无大纲节点</div>';
@@ -1239,6 +1578,14 @@ function updateCompactEditor() {
 }
 
 function bindCompactOutlineEvents() {
+    bindOutlineColumnResize();
+    var viewBtn = document.getElementById('compactOutlineViewBtn');
+    if (viewBtn) {
+        viewBtn.onclick = function(e) {
+            e.stopPropagation();
+            showOutlineViewMenu(viewBtn);
+        };
+    }
     var addBtn = document.getElementById('compactOutlineAddBtn');
     if (addBtn) {
         addBtn.onclick = function() {
@@ -1254,7 +1601,7 @@ function bindCompactOutlineEvents() {
                         type: 'chapter',
                         name: defaultName,
                         order: children.length,
-                        content: '✍️ 在此撰写章节细纲...'
+                        content: '在此撰写章节细纲...'
                     };
                     outlineData.nodes.push(newNode);
                     outlineData.selectedId = newNode.id;
@@ -1865,7 +2212,7 @@ function createNodeElement(node, depth) {
                     var name = prompt('请输入新' + typeName + '名称：', type === 'chapter' ? '新章节' : '新文件夹');
                     if (name && name.trim()) {
                         var children = getOutlineChildren(node.id);
-                        var newNode = { id: 'node_' + (outlineData.nextId || 100), parentId: node.id, type: type, name: name.trim(), order: children.length, content: type === 'chapter' ? '✍️ 在此撰写章节细纲...' : '📁 文件夹内容' };
+                        var newNode = { id: 'node_' + (outlineData.nextId || 100), parentId: node.id, type: type, name: name.trim(), order: children.length, content: type === 'chapter' ? '在此撰写章节细纲...' : '📁 文件夹内容' };
                         outlineData.nextId = (outlineData.nextId || 100) + 1;
                         outlineData.nodes.push(newNode);
                         selectedId = newNode.id;
@@ -1993,7 +2340,7 @@ document.getElementById('winAddChapterBtn').onclick = function() {
                 type: 'chapter',
                 name: defaultName,
                 order: children.length,
-                content: '✍️ 在此撰写章节细纲...'
+                content: '在此撰写章节细纲...'
             };
             outlineData.nextId = (outlineData.nextId || 100) + 1;
             outlineData.nodes.push(newNode);

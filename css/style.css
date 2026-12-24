@@ -265,7 +265,7 @@ body {
 
 .books-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(var(--book-card-min, 160px), 1fr));
     gap: 16px;
 }
 
@@ -5468,4 +5468,253 @@ body #viewModeBtn .wps-icon {
 @keyframes statusDotBlink {
     0%, 100% { opacity: 1; }
     50% { opacity: 0.15; }
+}
+
+/* ========== 面板保存状态灯（已保存 / 未保存） ========== */
+.panel-save-chip {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    font-size: 11px;
+    color: #666;
+    border-radius: 4px;
+    cursor: pointer;
+    user-select: none;
+    flex-shrink: 0;
+}
+
+.panel-save-chip:hover {
+    background: rgba(0, 0, 0, 0.06);
+}
+
+.panel-save-dot {
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #22c55e;
+    box-shadow: 0 0 4px rgba(34, 197, 94, 0.85);
+}
+
+.panel-save-chip.is-unsaved .panel-save-chip-text {
+    color: #ff9800;
+}
+
+.panel-save-chip.is-unsaved .panel-save-dot {
+    background: #ef4444;
+    box-shadow: 0 0 4px rgba(239, 68, 68, 0.9);
+    animation: statusDotBlink 1s steps(2, start) infinite;
+}
+
+/* ========== 大纲视图：横轴 / 纵轴导图 ========== */
+.o-graph-h {
+    padding: 8px 6px;
+    overflow: auto;
+}
+
+.o-hrow {
+    display: flex;
+    align-items: center;
+}
+
+.o-hchildren {
+    display: flex;
+    flex-direction: column;
+    position: relative;
+    margin-left: 16px;
+    padding-left: 10px;
+    border-left: 1px solid rgba(0, 0, 0, 0.15);
+}
+
+.o-hchildren > .o-hrow {
+    position: relative;
+    padding: 2px 0;
+}
+
+.o-hchildren > .o-hrow::before {
+    content: '';
+    position: absolute;
+    left: -10px;
+    top: 50%;
+    width: 10px;
+    height: 1px;
+    background: rgba(0, 0, 0, 0.15);
+}
+
+.o-graph-v {
+    padding: 8px 6px;
+}
+
+.o-vchildren {
+    margin-left: 12px;
+    padding-left: 10px;
+    border-left: 1px solid rgba(0, 0, 0, 0.12);
+}
+
+.o-vrow {
+    position: relative;
+}
+
+.o-vrow > .o-gnode {
+    margin: 2px 0;
+}
+
+.o-vchildren > .o-vrow::before {
+    content: '';
+    position: absolute;
+    left: -10px;
+    top: 13px;
+    width: 10px;
+    height: 1px;
+    background: rgba(0, 0, 0, 0.12);
+}
+
+.o-gnode {
+    display: inline-block;
+    max-width: 150px;
+    padding: 3px 8px;
+    border: 1px solid rgba(0, 0, 0, 0.14);
+    border-radius: 4px;
+    background: #fff;
+    font-size: 11px;
+    color: var(--text-color, #333);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    cursor: pointer;
+}
+
+.o-gnode:hover {
+    border-color: #9b784e;
+}
+
+.o-gnode.is-active {
+    border-color: #9b784e;
+    background: rgba(155, 120, 78, 0.12);
+    font-weight: 500;
+}
+
+/* 视图切换菜单 */
+.outline-view-menu button {
+    display: block;
+    width: 100%;
+    padding: 6px 14px;
+    border: none;
+    background: none;
+    text-align: left;
+    font-size: 12px;
+    color: var(--text-color, #333);
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.outline-view-menu button:hover {
+    background: rgba(0, 0, 0, 0.06);
+}
+
+.outline-view-menu button.is-active {
+    color: #007aff;
+    font-weight: 600;
+}
+
+/* 大纲面板三栏之间的拖拽分隔条 */
+.outline-col-splitter {
+    flex: 0 0 5px;
+    width: 5px;
+    cursor: col-resize;
+    background: transparent;
+    position: relative;
+    z-index: 3;
+}
+
+.outline-col-splitter::after {
+    content: '';
+    position: absolute;
+    left: 2px;
+    top: 0;
+    bottom: 0;
+    width: 1px;
+    background: rgba(0, 0, 0, 0.06);
+}
+
+.outline-col-splitter:hover::after,
+.outline-col-splitter:active::after {
+    background: rgba(0, 122, 255, 0.45);
+    width: 2px;
+}
+
+/* 网格线选项按钮 */
+.grid-style-btn {
+    flex: 1;
+    padding: 5px 10px;
+    font-size: 12px;
+    border: 1px solid var(--border-color, rgba(0,0,0,0.12));
+    border-radius: 4px;
+    background: transparent;
+    color: var(--text-color, #333);
+    cursor: pointer;
+}
+
+.grid-style-btn.is-active {
+    border-color: #007aff;
+    color: #007aff;
+}
+
+/* 编辑器网格线：线高跟随正文字号与行高，文字落在横线上方 */
+body[data-grid-lines] .editor-content {
+    background-repeat: repeat !important;
+    background-size: 24px var(--editor-grid-line-h, 1.8em) !important;
+    background-origin: content-box !important;
+    background-attachment: local !important;
+}
+
+body[data-grid-lines="solid"] .editor-content {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='32'%3E%3Cline x1='0' y1='31.5' x2='24' y2='31.5' stroke='%23000' stroke-opacity='0.12'/%3E%3C/svg%3E") !important;
+}
+
+body[data-grid-lines="dashed"] .editor-content {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='32'%3E%3Cline x1='0' y1='31.5' x2='24' y2='31.5' stroke='%23000' stroke-opacity='0.14' stroke-dasharray='6 6'/%3E%3C/svg%3E") !important;
+}
+
+body[data-grid-lines="dotted"] .editor-content {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='32'%3E%3Cline x1='0' y1='31.5' x2='24' y2='31.5' stroke='%23000' stroke-opacity='0.16' stroke-dasharray='1 6' stroke-linecap='round'/%3E%3C/svg%3E") !important;
+}
+
+/* 全局文字颜色：圆形色块 */
+#globalTextColorSlide {
+    width: 24px !important;
+    height: 24px !important;
+    padding: 0 !important;
+    border: none !important;
+    border-radius: 50%;
+    background: transparent !important;
+    appearance: none;
+    -webkit-appearance: none;
+    overflow: hidden;
+}
+
+#globalTextColorSlide::-webkit-color-swatch-wrapper {
+    padding: 0;
+    border-radius: 50%;
+}
+
+#globalTextColorSlide::-webkit-color-swatch {
+    border: 1px solid rgba(0, 0, 0, 0.15);
+    border-radius: 50%;
+}
+
+/* 首页书籍封面大小滑条 */
+.book-zoom-control {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.book-zoom-control input[type="range"] {
+    width: 90px;
+    accent-color: #9b784e;
+    cursor: pointer;
 }

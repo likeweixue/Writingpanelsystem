@@ -220,7 +220,7 @@ function addSettingChild(parentId) {
         name: name.trim(),
         icon: icon,
         order: children.length,
-        content: '✍️ 在此撰写设定详情...\n\n【品阶】\n【描述】\n【来历】'
+        content: '在此撰写设定详情...\n\n【品阶】\n【描述】\n【来历】'
     };
     settingData.nodes.push(newNode);
     settingData.selectedId = newNode.id;
@@ -561,7 +561,7 @@ function initSettingEvents() {
                         name: defaultName,
                         icon: '📄',
                         order: children.length,
-                        content: '✍️ 在此撰写设定详情...\n\n【品阶】\n【描述】\n【来历】'
+                        content: '在此撰写设定详情...\n\n【品阶】\n【描述】\n【来历】'
                     };
                     settingData.nodes.push(newNode);
                     settingData.selectedId = newNode.id;
@@ -962,7 +962,7 @@ function bindCompactSettingEvents() {
                         name: defaultName,
                         icon: '📄',
                         order: children.length,
-                        content: '✍️ 在此撰写设定详情...\n\n【品阶】\n【描述】\n【来历】'
+                        content: '在此撰写设定详情...\n\n【品阶】\n【描述】\n【来历】'
                     };
                     settingData.nodes.push(newNode);
                     settingData.selectedId = newNode.id;
@@ -1277,7 +1277,7 @@ function createNodeElement(node, depth) {
                     if (name && name.trim()) {
                         var icon = prompt('请输入图标：', '📄') || '📄';
                         var children = getSettingChildren(node.id);
-                        var newNode = { id: 'set_' + (settingData.nextId || 100), parentId: node.id, type: 'setting', name: name.trim(), icon: icon, order: children.length, content: '✍️ 在此撰写设定详情...' };
+                        var newNode = { id: 'set_' + (settingData.nextId || 100), parentId: node.id, type: 'setting', name: name.trim(), icon: icon, order: children.length, content: '在此撰写设定详情...' };
                         settingData.nextId = (settingData.nextId || 100) + 1;
                         settingData.nodes.push(newNode);
                         selectedId = newNode.id;
@@ -1424,7 +1424,7 @@ document.getElementById('winAddSettingBtn').onclick = function() {
                 name: defaultName,
                 icon: '📄',
                 order: children.length,
-                content: '✍️ 在此撰写设定详情...\\n\\n【品阶】\\n【描述】\\n【来历】'
+                content: '在此撰写设定详情...\\n\\n【品阶】\\n【描述】\\n【来历】'
             };
             settingData.nextId = (settingData.nextId || 100) + 1;
             settingData.nodes.push(newNode);
