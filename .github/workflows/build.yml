@@ -68,7 +68,7 @@ jobs:
 
   build-mac:
     name: 🍎 macOS 打包（dmg，Intel + Apple Silicon）
-    runs-on: macos-14
+    runs-on: macos-latest
     steps:
       - name: 📥 拉取代码
         uses: actions/checkout@v4
