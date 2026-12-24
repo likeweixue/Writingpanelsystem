@@ -310,7 +310,7 @@ function renderSettingsPage() {
     try {
         var html = `
             <div style="display:flex; height:100%; min-height:400px; width:100%; background:var(--panel-bg, rgba(255,255,255,0.95));">
-<div style="width:200px; min-width:160px; max-width:240px; background:rgba(0,0,0,0.02); border-right:1px solid var(--border-color, rgba(0,0,0,0.06)); display:flex; flex-direction:column; flex-shrink:0; overflow-y:auto; padding:16px 0;">
+<div class="settings-side-menu" style="width:200px; min-width:160px; max-width:240px; background:rgba(0,0,0,0.02); border-right:1px solid var(--border-color, rgba(0,0,0,0.06)); display:flex; flex-direction:column; flex-shrink:0; overflow-y:auto; padding:16px 0;">
     <div style="padding:0 16px 12px 16px;">
         <div style="font-size:16px; font-weight:700; color:var(--text-color, #333);">⚙️ 设置</div>
         <div style="font-size:11px; color:#888; margin-top:2px;">个性化配置</div>

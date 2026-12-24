@@ -658,3 +658,354 @@ body.theme-dark .left-sidebar-header {
 .toggle-left-sidebar-btn:hover {
     background: rgba(255, 255, 255, 0.25) !important;
 }
+/* ===== 书籍卡片：保留立体书封面（书脊厚度），去掉主题圆角/边框造成的变形 ===== */
+body.theme-open .book-card {
+    background: transparent !important;
+    border: none !important;
+    border-radius: 0 !important;
+    backdrop-filter: none !important;
+    box-shadow: none !important;
+    padding-left: 13px !important;
+}
+
+body.theme-open .book-card .book-cover {
+    border-radius: 4px !important;
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.14), 0 1px 2px rgba(0, 0, 0, 0.1) !important;
+}
+
+body.theme-open .book-card:hover {
+    transform: translateY(-2px) !important;
+    box-shadow: none !important;
+}
+
+/* ===== 首页按钮：胶囊 + 轻微凸起 ===== */
+body.theme-open .books-header-buttons .btn-primary,
+body.theme-open .books-header-buttons .btn-secondary,
+body.theme-open .books-header-buttons .btn-danger {
+    border-radius: 999px !important;
+    border: none !important;
+    padding: 7px 18px !important;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12), 0 1px 1px rgba(0, 0, 0, 0.06) !important;
+    transition: transform 0.15s ease, box-shadow 0.15s ease !important;
+}
+
+body.theme-open .books-header-buttons .btn-primary:hover,
+body.theme-open .books-header-buttons .btn-secondary:hover,
+body.theme-open .books-header-buttons .btn-danger:hover {
+    transform: translateY(-1px) !important;
+    box-shadow: 0 6px 14px rgba(0, 0, 0, 0.16), 0 1px 2px rgba(0, 0, 0, 0.08) !important;
+}
+
+body.theme-open .books-header-buttons .view-mode-btn {
+    width: 32px !important;
+    height: 32px !important;
+    border-radius: 999px !important;
+    border: none !important;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12) !important;
+}
+
+/* ===== 标签栏：整体一条长胶囊，每个标签也是胶囊 ===== */
+body.theme-open .tabs-container {
+    border-radius: 999px !important;
+    padding: 5px 8px !important;
+    gap: 6px !important;
+    align-items: center !important;
+    background: rgba(255, 255, 255, 0.18) !important;
+    backdrop-filter: blur(20px) !important;
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.08) !important;
+}
+
+body.theme-open .tab {
+    border-radius: 999px !important;
+    padding: 0 16px !important;
+    margin: 0 !important;
+    height: 30px !important;
+    background: rgba(255, 255, 255, 0.22) !important;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06) !important;
+}
+
+body.theme-open .tab.active {
+    background: rgba(255, 255, 255, 0.85) !important;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12) !important;
+}
+
+body.theme-open .tab-flare {
+    display: none !important;
+}
+
+body.theme-open .new-tab-btn {
+    width: 28px !important;
+    height: 28px !important;
+    border-radius: 999px !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+}
+
+/* ===== 设置页：整体大圆角 + 阴影 ===== */
+body.theme-open #settingsContainer {
+    margin: 12px 16px 12px 0 !important;
+    border-radius: 28px !important;
+    overflow: hidden !important;
+    background: rgba(255, 255, 255, 0.2) !important;
+    backdrop-filter: blur(20px) !important;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1), 0 2px 6px rgba(0, 0, 0, 0.06) !important;
+}
+
+body.theme-open #settingsContainer > div {
+    background: transparent !important;
+}
+
+body.theme-open #settingsContent {
+    background: rgba(255, 255, 255, 0.1) !important;
+}
+
+body.theme-open .settings-menu-item {
+    margin: 2px 8px !important;
+    border-radius: 14px !important;
+    border-right: none !important;
+}
+
+body.theme-open .settings-menu-item.active {
+    background: rgba(255, 255, 255, 0.4) !important;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08) !important;
+}
+
+/* ===== 标签栏（提高优先级覆盖 tabs.css 的直角标签） ===== */
+body.theme-open #tabsContainer {
+    height: 46px !important;
+    min-height: 46px !important;
+    padding: 8px 12px !important;
+    margin: 12px 16px 0 16px !important;
+    gap: 6px !important;
+    align-items: center !important;
+    border: none !important;
+    border-bottom: none !important;
+    border-radius: 999px !important;
+    background: rgba(255, 255, 255, 0.18) !important;
+    backdrop-filter: blur(20px) !important;
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.08) !important;
+}
+
+body.theme-open #tabsContainer .tab {
+    height: 30px !important;
+    padding: 0 16px !important;
+    border: none !important;
+    border-radius: 999px !important;
+    background: rgba(255, 255, 255, 0.22) !important;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06) !important;
+}
+
+body.theme-open #tabsContainer .tab::before {
+    display: none !important;
+}
+
+body.theme-open #tabsContainer .tab.active {
+    background: rgba(255, 255, 255, 0.85) !important;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12) !important;
+}
+
+body.theme-open #tabsContainer .new-tab-btn {
+    width: 28px !important;
+    height: 28px !important;
+    border-radius: 999px !important;
+}
+
+body.theme-open #viewModeBtn {
+    width: 32px !important;
+    height: 32px !important;
+    border-radius: 999px !important;
+    border: none !important;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12) !important;
+}
+
+/* ===== 主编辑区：收紧上下留白，面板贴齐上下并留出左右缝隙 ===== */
+body.theme-open .main-wrapper {
+    padding: 10px 16px !important;
+    gap: 10px !important;
+}
+
+body.theme-open .detail-main {
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: stretch !important;
+    gap: 10px !important;
+    padding: 8px 0 !important;
+    height: 100% !important;
+    min-height: 0 !important;
+}
+
+body.theme-open .icon-sidebar {
+    margin: 0 0 0 8px !important;
+    border-radius: 24px !important;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.14) !important;
+}
+
+body.theme-open .left-sidebar {
+    margin: 0 !important;
+    border-radius: 20px !important;
+}
+
+body.theme-open .detail-editor {
+    margin: 0 !important;
+    border-radius: 20px !important;
+}
+
+body.theme-open .histroy-sidebar,
+body.theme-open .history-sidebar {
+    border-radius: 20px !important;
+}
+
+body.theme-open .right-sidebar {
+    right: 8px !important;
+    border-radius: 24px !important;
+    box-shadow: -4px 8px 22px rgba(0, 0, 0, 0.18) !important;
+}
+
+/* ===== 设置页：左侧菜单面板大圆角 + 更明显的整体阴影 ===== */
+body.theme-open #settingsContainer {
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.16), 0 4px 10px rgba(0, 0, 0, 0.1) !important;
+}
+
+body.theme-open .settings-side-menu {
+    margin: 12px 0 12px 12px !important;
+    border-radius: 22px !important;
+    border-right: none !important;
+    background: rgba(255, 255, 255, 0.14) !important;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08) !important;
+}
+
+/* 图标栏：用 id 提高优先级，确保左侧留缝且去掉贴边分隔线 */
+body.theme-open #iconSidebar {
+    margin: 0 0 0 8px !important;
+    border-right: none !important;
+    border-radius: 24px !important;
+    background: rgba(255, 255, 255, 0.9) !important;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.14) !important;
+    overflow-y: auto !important;
+}
+
+body.theme-open #iconSidebar::-webkit-scrollbar {
+    width: 0 !important;
+    display: none !important;
+}
+
+/* ===== 扁平化：主内容区 / 工具栏 / 设置页 不再使用大圆角与浮起阴影 ===== */
+body.theme-open .main-wrapper {
+    padding: 0 !important;
+    gap: 0 !important;
+}
+
+body.theme-open .main-toolbar {
+    margin: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+}
+
+body.theme-open .detail-main {
+    padding: 0 !important;
+    gap: 0 !important;
+}
+
+body.theme-open #iconSidebar,
+body.theme-open .left-sidebar,
+body.theme-open .detail-editor,
+body.theme-open .right-sidebar,
+body.theme-open .history-sidebar,
+body.theme-open .detail-chapters {
+    margin: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+}
+
+body.theme-open .right-sidebar {
+    right: 0 !important;
+}
+
+/* 设置页：左右两栏贴合，去掉卡片圆角与阴影 */
+body.theme-open #settingsContainer {
+    margin: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    background: transparent !important;
+}
+
+body.theme-open .settings-side-menu {
+    margin: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    background: rgba(0, 0, 0, 0.02) !important;
+    border-right: 1px solid var(--border-color, rgba(0, 0, 0, 0.06)) !important;
+}
+
+/* 左侧系统菜单同样扁平化 */
+body.theme-open .sidebar-menu {
+    margin: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+}
+
+body.theme-open .main-content {
+    margin: 0 !important;
+}
+
+body.theme-open .main-content {
+    border-radius: 0 !important;
+    box-shadow: none !important;
+}
+
+body.theme-open .settings-menu-item {
+    margin: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+}
+
+/* ===== 自定义背景图片时，open 主题的面板也随之半透明（避免不透明色块挡住背景） ===== */
+body.theme-open.has-custom-bg #iconSidebar,
+body.theme-open.has-custom-bg .left-sidebar,
+body.theme-open.has-custom-bg .detail-chapters,
+body.theme-open.has-custom-bg .detail-editor,
+body.theme-open.has-custom-bg .right-sidebar,
+body.theme-open.has-custom-bg .right-sidebar-content,
+body.theme-open.has-custom-bg .main-toolbar,
+body.theme-open.has-custom-bg #settingsContainer,
+body.theme-open.has-custom-bg .settings-side-menu {
+    background: rgba(255, 255, 255, 0.15) !important;
+    backdrop-filter: blur(20px) !important;
+}
+
+/* ===== 右侧边栏收起时真正隐藏（open 主题固定了 280px 宽度） ===== */
+body.theme-open .right-sidebar.collapsed,
+body.theme-open .right-sidebar.hidden {
+    display: none !important;
+    width: 0 !important;
+    min-width: 0 !important;
+    margin: 0 !important;
+    overflow: hidden !important;
+}
+
+/* ===== 标签文字深色，避免白字贴在浅色胶囊上看不清 ===== */
+body.theme-open #tabsContainer .tab,
+body.theme-open #tabsContainer .tab-title,
+body.theme-open #tabsContainer .tab-icon,
+body.theme-open #tabsContainer .tab-close {
+    color: #333 !important;
+}
+
+body.theme-open #tabsContainer .tab.active,
+body.theme-open #tabsContainer .tab.active .tab-title {
+    color: #1a1a1a !important;
+}
+
+/* ===== 标签栏左侧留白收紧 ===== */
+body.theme-open #tabsContainer {
+    padding-left: 6px !important;
+}
+
+/* ===== 标签胶囊：上下留白与左侧一致（6px） ===== */
+body.theme-open #tabsContainer {
+    height: 42px !important;
+    min-height: 42px !important;
+    padding: 6px !important;
+    align-items: center !important;
+}

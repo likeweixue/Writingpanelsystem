@@ -1713,7 +1713,6 @@ body.theme-glass .title-input {
     padding: 0 !important;
     border-left: none !important;
 }
-cat >> /Users/machangsheng/Downloads/openwrite/css/style.css << 'EOF'
 
 /* ========== 左面板样式 ========== */
 .left-sidebar {
@@ -5714,7 +5713,113 @@ body[data-grid-lines="dotted"] .editor-content {
 }
 
 .book-zoom-control input[type="range"] {
+    -webkit-appearance: none;
+    appearance: none;
     width: 90px;
-    accent-color: #9b784e;
+    height: 14px;
+    background: transparent;
     cursor: pointer;
+    outline: none;
+}
+
+/* 滑条轨道与滑块颜色跟随主题变量 */
+.book-zoom-control input[type="range"]::-webkit-slider-runnable-track {
+    height: 4px;
+    border-radius: 2px;
+    background: var(--range-track, rgba(0, 0, 0, 0.15));
+}
+
+.book-zoom-control input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 12px;
+    height: 12px;
+    margin-top: -4px;
+    border-radius: 50%;
+    background: var(--range-thumb, #ffffff);
+    border: 1px solid var(--range-thumb-border, rgba(0, 0, 0, 0.25));
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.18);
+}
+
+.book-zoom-control input[type="range"]::-moz-range-track {
+    height: 4px;
+    border-radius: 2px;
+    background: var(--range-track, rgba(0, 0, 0, 0.15));
+}
+
+.book-zoom-control input[type="range"]::-moz-range-thumb {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--range-thumb, #ffffff);
+    border: 1px solid var(--range-thumb-border, rgba(0, 0, 0, 0.25));
+}
+
+/* 各主题下的滑条配色 */
+body.theme-default {
+    --range-track: rgba(0, 0, 0, 0.15);
+    --range-thumb: #ffffff;
+    --range-thumb-border: rgba(0, 0, 0, 0.25);
+}
+
+body.theme-eye {
+    --range-track: rgba(44, 62, 47, 0.22);
+    --range-thumb: #4a7a52;
+    --range-thumb-border: rgba(44, 62, 47, 0.3);
+}
+
+body.theme-warm {
+    --range-track: rgba(74, 59, 44, 0.2);
+    --range-thumb: #c8a86a;
+    --range-thumb-border: rgba(74, 59, 44, 0.28);
+}
+
+body.theme-dark {
+    --range-track: rgba(255, 255, 255, 0.22);
+    --range-thumb: #1e1e2e;
+    --range-thumb-border: rgba(255, 255, 255, 0.45);
+}
+
+body.theme-open {
+    --range-track: rgba(255, 255, 255, 0.4);
+    --range-thumb: rgba(255, 255, 255, 0.9);
+    --range-thumb-border: rgba(255, 255, 255, 0.7);
+}
+
+/* ========== 隐藏面板滚动条（设置页 / 右侧工具栏 / 左侧图标栏） ========== */
+#settingsContent::-webkit-scrollbar,
+.right-sidebar-content::-webkit-scrollbar,
+.icon-sidebar::-webkit-scrollbar {
+    width: 0 !important;
+    height: 0 !important;
+    display: none !important;
+}
+
+#settingsContent,
+.right-sidebar-content,
+.icon-sidebar {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+}
+
+/* Open 主题下滑条加轮廓线，保证在浅色/毛玻璃背景上可见 */
+body.theme-open .book-zoom-control input[type="range"]::-webkit-slider-runnable-track {
+    background: rgba(255, 255, 255, 0.55);
+    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.14);
+}
+
+body.theme-open .book-zoom-control input[type="range"]::-webkit-slider-thumb {
+    background: rgba(255, 255, 255, 0.95);
+    border: 1px solid rgba(0, 0, 0, 0.32);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22);
+}
+
+body.theme-open .book-zoom-control input[type="range"]::-moz-range-track {
+    background: rgba(255, 255, 255, 0.55);
+    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.14);
+}
+
+body.theme-open .book-zoom-control input[type="range"]::-moz-range-thumb {
+    background: rgba(255, 255, 255, 0.95);
+    border: 1px solid rgba(0, 0, 0, 0.32);
 }
