@@ -105,9 +105,9 @@
 
 | 平台 | 文件 |
 |------|------|
-| Windows | `WritingPanelSystem-Setup-x64.exe` |
-| macOS（Intel） | `WritingPanelSystem-x64.dmg` |
-| macOS（Apple Silicon） | `WritingPanelSystem-arm64.dmg` |
+| Windows | `WritingPanelSystem.Setup.<版本>.exe` |
+| macOS（Intel） | `WritingPanelSystem-<版本>.dmg` |
+| macOS（Apple Silicon） | `WritingPanelSystem-<版本>-arm64.dmg` |
 
 ### 从源码运行
 
