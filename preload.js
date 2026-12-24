@@ -19,6 +19,17 @@ contextBridge.exposeInMainWorld('electron', {
     
     platform: process.platform,
 
+    // ===== 无边框窗口的自绘窗口按钮（最小化 / 最大化还原 / 关闭）=====
+    windowControls: {
+        minimize: () => ipcRenderer.send('window-minimize'),
+        toggleMaximize: () => ipcRenderer.send('window-toggle-maximize'),
+        close: () => ipcRenderer.send('window-close'),
+        isMaximized: () => ipcRenderer.invoke('window-is-maximized'),
+        onMaximizedChange: (callback) => {
+            ipcRenderer.on('window-maximized', (event, maximized) => callback(maximized));
+        }
+    },
+
     // 默认备份目录（与 main.js 中的 documentsPath 保持一致）
     defaultBackupPath: path.join(os.homedir(), 'Documents', '写作面板系统备份'),
 

@@ -435,6 +435,31 @@ function applyPanelDataChange(message) {
 window.applyPanelDataChange = applyPanelDataChange;
 
 init();
+initWindowControls();
+
+// ========== 无边框窗口：顶部标签栏即标题栏，右侧自绘窗口按钮 ==========
+function initWindowControls() {
+    var platform = (window.electron && window.electron.platform) || 'web';
+    document.body.classList.add('platform-' + platform);
+
+    var controls = window.electron && window.electron.windowControls;
+    var minBtn = document.getElementById('winMinBtn');
+    var maxBtn = document.getElementById('winMaxBtn');
+    var closeBtn = document.getElementById('winCloseBtn');
+    if (!controls || !minBtn || !maxBtn || !closeBtn) return;
+
+    minBtn.onclick = function () { controls.minimize(); };
+    maxBtn.onclick = function () { controls.toggleMaximize(); };
+    closeBtn.onclick = function () { controls.close(); };
+
+    function applyMaximized(maximized) {
+        maxBtn.classList.toggle('is-max', !!maximized);
+        maxBtn.title = maximized ? '向下还原' : '最大化';
+    }
+
+    controls.isMaximized().then(applyMaximized);
+    controls.onMaximizedChange(applyMaximized);
+}
 
 // ========== 快捷键系统 ==========
 

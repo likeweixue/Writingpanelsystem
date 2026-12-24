@@ -6,6 +6,8 @@ const os = require('os');
 let mainWindow;
 let splashWindow;
 
+const isMac = process.platform === 'darwin';
+
 // 获取文档目录中的备份文件夹
 const documentsPath = path.join(os.homedir(), 'Documents', '写作面板系统备份');
 
@@ -154,7 +156,12 @@ function createWindow() {
             },
             icon: path.join(__dirname, 'icon.icns'),
             title: '写作面板系统 WritingPanelSystem',
-            frame: true
+            // 顶部标签栏即窗口标题栏（浏览器 / WPS 布局）：
+            // Windows / Linux 用无边框窗口 + 页面内自绘的最小化/最大化/关闭按钮；
+            // macOS 保留原生红绿灯，只用 hiddenInset 把内容顶到窗口最上方。
+            ...(isMac ? { titleBarStyle: 'hiddenInset' } : { frame: false }),
+            // 原生菜单栏在无边框窗口里不再占据一条白条，Windows 上按 Alt 可临时唤出
+            autoHideMenuBar: true
         });
 
         mainWindow.loadFile('index.html');
@@ -302,11 +309,48 @@ function createWindow() {
         mainWindow.on('closed', () => {
             mainWindow = null;
         });
+
+        // ===== 无边框窗口：把最大化状态同步给页面里的窗口按钮（切换还原图标）=====
+        const bindMaximizedState = (win) => {
+            const send = (maximized) => {
+                if (!win.isDestroyed()) win.webContents.send('window-maximized', maximized);
+            };
+            win.on('maximize', () => send(true));
+            win.on('unmaximize', () => send(false));
+        };
+        bindMaximizedState(mainWindow);
         
     }, 100);
 }
 
 // IPC 事件处理
+// ===== 无边框窗口的自绘窗口按钮 =====
+function windowOf(event) {
+    return BrowserWindow.fromWebContents(event.sender);
+}
+
+ipcMain.on('window-minimize', (event) => {
+    const win = windowOf(event);
+    if (win) win.minimize();
+});
+
+ipcMain.on('window-toggle-maximize', (event) => {
+    const win = windowOf(event);
+    if (!win) return;
+    if (win.isMaximized()) win.unmaximize();
+    else win.maximize();
+});
+
+ipcMain.on('window-close', (event) => {
+    const win = windowOf(event);
+    if (win) win.close();
+});
+
+ipcMain.handle('window-is-maximized', (event) => {
+    const win = windowOf(event);
+    return !!(win && win.isMaximized());
+});
+
 ipcMain.handle('backup-book', async (event, { book }) => {
     return await backupBook(book);
 });

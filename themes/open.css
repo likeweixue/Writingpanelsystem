@@ -733,6 +733,37 @@ body.theme-open .tab-flare {
     display: none !important;
 }
 
+/* ===== 窗口按钮：与标签栏同款胶囊 ===== */
+body.theme-open .titlebar {
+    align-items: flex-start !important;
+}
+
+body.theme-open .win-controls {
+    height: 46px !important;
+    margin: 12px 16px 0 0 !important;
+    border: none !important;
+    border-radius: 999px !important;
+    background: rgba(255, 255, 255, 0.18) !important;
+    backdrop-filter: blur(20px) !important;
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.08) !important;
+    overflow: hidden;
+}
+
+body.theme-open .win-btn {
+    width: 42px;
+    color: #333333;
+}
+
+body.theme-open .win-btn:hover {
+    background: rgba(255, 255, 255, 0.45) !important;
+    color: #1a1a1a !important;
+}
+
+body.theme-open .win-btn.close:hover {
+    background: #e81123 !important;
+    color: #ffffff !important;
+}
+
 body.theme-open .new-tab-btn {
     width: 28px !important;
     height: 28px !important;

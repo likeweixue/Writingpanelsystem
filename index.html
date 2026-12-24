@@ -12,8 +12,22 @@
 </head>
 <body>
 <div class="app-container">
-    <!-- 顶部标签栏（由 js/ui.js 渲染成浏览器标签页样式） -->
-    <div class="tabs-container" id="tabsContainer" role="tablist"></div>
+    <!-- 顶部标题栏：标签页 + 右侧窗口按钮（由 js/ui.js 渲染标签，非 macOS 显示自绘按钮） -->
+    <div class="titlebar" id="titlebar">
+        <div class="tabs-container" id="tabsContainer" role="tablist"></div>
+        <div class="win-controls" id="winControls">
+            <button class="win-btn" id="winMinBtn" type="button" title="最小化">
+                <svg viewBox="0 0 10 10" aria-hidden="true"><path d="M0.5 5h9"/></svg>
+            </button>
+            <button class="win-btn" id="winMaxBtn" type="button" title="最大化">
+                <svg class="icon-max" viewBox="0 0 10 10" aria-hidden="true"><rect x="0.5" y="0.5" width="9" height="9"/></svg>
+                <svg class="icon-restore" viewBox="0 0 10 10" aria-hidden="true"><rect x="0.5" y="2.5" width="7" height="7"/><path d="M2.5 2.5V0.5h7v7h-2"/></svg>
+            </button>
+            <button class="win-btn close" id="winCloseBtn" type="button" title="关闭">
+                <svg viewBox="0 0 10 10" aria-hidden="true"><path d="M0.5 0.5l9 9M9.5 0.5l-9 9"/></svg>
+            </button>
+        </div>
+    </div>
 
     <!-- 一级菜单栏 -->
     <div class="main-toolbar" id="mainToolbar">

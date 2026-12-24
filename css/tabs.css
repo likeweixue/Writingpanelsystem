@@ -157,7 +157,30 @@ body.has-custom-bg {
 
 /* ---------- 标签栏 ---------- */
 
-body .app-container > .tabs-container {
+/* 顶部标题栏：标签页在左（可滚动区），窗口按钮固定在右侧，不会被标签滚走 */
+body .app-container > .titlebar {
+    display: flex;
+    align-items: stretch;
+    flex-shrink: 0;
+    position: relative;
+    z-index: 21;
+}
+
+body .app-container > .titlebar > .tabs-container {
+    flex: 1 1 auto;
+    min-width: 0;
+    /* 整条标签栏都可以拖动窗口；标签与按钮单独设为 no-drag 保证可点击 */
+    -webkit-app-region: drag;
+}
+
+body .tabs-container .tab,
+body .tabs-container .new-tab-btn,
+body .tabs-container .tab-close {
+    -webkit-app-region: no-drag;
+}
+
+body .app-container > .tabs-container,
+body .app-container > .titlebar > .tabs-container {
     display: flex !important;
     align-items: flex-end !important;
     flex-shrink: 0 !important;
@@ -347,6 +370,82 @@ body .tabs-container .tab-strip-filler {
     min-width: 20px;
     height: 100%;
     -webkit-app-region: drag;
+}
+
+/* ---------- 窗口按钮（最小化 / 最大化还原 / 关闭） ---------- */
+
+body .win-controls {
+    display: flex;
+    align-items: stretch;
+    flex: 0 0 auto;
+    background: var(--wps-tabstrip-bg);
+    border-bottom: 1px solid var(--wps-tabstrip-border);
+    -webkit-app-region: no-drag;
+}
+
+body .win-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 46px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    color: var(--wps-tab-text);
+    cursor: default;
+    transition: background 0.12s, color 0.12s;
+}
+
+body .win-btn:hover {
+    background: rgba(0, 0, 0, 0.09);
+    color: var(--wps-tab-active-text);
+}
+
+body .win-btn.close:hover {
+    background: #e81123;
+    color: #ffffff;
+}
+
+/* 深色主题 / 自定义背景下用浅色高亮，深色高亮看不见 */
+body.theme-dark .win-btn:hover,
+body.has-custom-bg .win-btn:hover {
+    background: rgba(255, 255, 255, 0.12);
+}
+
+/* 关闭按钮必须是红色高亮（放在后面，避免被上面的浅色高亮覆盖） */
+body.theme-dark .win-btn.close:hover,
+body.has-custom-bg .win-btn.close:hover {
+    background: #e81123;
+    color: #ffffff;
+}
+
+body .win-btn svg {
+    width: 10px;
+    height: 10px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1;
+}
+
+body .win-btn .icon-restore {
+    display: none;
+}
+
+body .win-btn.is-max .icon-max {
+    display: none;
+}
+
+body .win-btn.is-max .icon-restore {
+    display: block;
+}
+
+/* macOS 用系统原生红绿灯，隐藏自绘按钮并给标签栏留出左侧空间 */
+body.platform-darwin .win-controls {
+    display: none;
+}
+
+body.platform-darwin .tabs-container {
+    padding-left: 84px !important;
 }
 
 /* ---------- 标签页右键菜单 ---------- */
@@ -999,11 +1098,13 @@ body.has-custom-bg #statsContainer .drag-item [style*="color:#888"] {
 }
 
 /* 让底部细线只存在于标签栏空白处，活动标签与主内容之间不再被切开 */
-body .app-container > .tabs-container {
+body .app-container > .tabs-container,
+body .app-container > .titlebar > .tabs-container {
     border-bottom: 0 !important;
 }
 
-body .app-container > .tabs-container::after {
+body .app-container > .tabs-container::after,
+body .app-container > .titlebar > .tabs-container::after {
     content: '';
     position: absolute;
     left: 0;
@@ -1024,7 +1125,8 @@ body .tabs-container .tab.active {
 }
 
 /* 用背景渐变画底部细线，避免父级 border 画在活动标签上面 */
-body .app-container > .tabs-container {
+body .app-container > .tabs-container,
+body .app-container > .titlebar > .tabs-container {
     border-bottom: 0 !important;
     box-shadow: none !important;
     background: linear-gradient(
@@ -1034,7 +1136,8 @@ body .app-container > .tabs-container {
     ) !important;
 }
 
-body .app-container > .tabs-container::after {
+body .app-container > .tabs-container::after,
+body .app-container > .titlebar > .tabs-container::after {
     display: none !important;
 }
 
