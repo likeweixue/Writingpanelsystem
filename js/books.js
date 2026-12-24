@@ -1023,15 +1023,13 @@ function renderBookEditor(bookId) {
         '<div class="status-bar">' +
         '<div style="display:flex; gap:14px; align-items:center; flex-wrap:nowrap; height:100%;">' +
 '<span>' +
-'<img src="icons/font.svg" width="14" height="14" alt="字数" style="vertical-align:middle; margin-right:2px;">' +
 '<span id="wordCount">0</span> 字' +
 '</span>' +
-'<span>' +
-'<img src="icons/toolbar.svg" width="14" height="14" alt="保存" style="vertical-align:middle; margin-right:2px;">' +
+'<span style="position:relative;display:inline-flex;align-items:center;">' +
 '<span id="saveStatus">已保存</span>' +
+'<span id="saveStatusDot" class="status-dot" title="已保存"></span>' +
 '</span>' +
 '<span>' +
-'<img src="icons/history.svg" width="14" height="14" alt="时间" style="vertical-align:middle; margin-right:2px;">' +
 '<span id="currentTime">--:--:--</span>' +
 '</span>' +
 '<span>' +
@@ -2437,7 +2435,7 @@ function saveCurrentChapter() {
     updateWordCount();
     renderBooks();
     var statusSpan = document.getElementById('saveStatus');
-    if (statusSpan) { statusSpan.textContent = '已保存'; setTimeout(function() { if (statusSpan.textContent === '已保存') statusSpan.textContent = '已同步'; }, 2000); }
+    if (statusSpan) { statusSpan.textContent = '已保存'; setSaveDotState(false); setTimeout(function() { if (statusSpan.textContent === '已保存') statusSpan.textContent = '已同步'; }, 2000); }
 }
 
 function bindEditorEvents() {
@@ -2769,7 +2767,8 @@ function updateBackupStatus(message, isSuccess) {
 function updateSaveStatus(message, isAuto) {
     var saveSpan = document.getElementById('saveStatus');
     if (saveSpan) {
-        saveSpan.textContent = message || (isAuto ? '⏳ 自动保存中...' : '✅ 已保存');
+        saveSpan.textContent = message || (isAuto ? '自动保存中...' : '已保存');
+        setSaveDotState(!message || message.indexOf('保存中') !== -1 || message.indexOf('未保存') !== -1);
         if (!isAuto) {
             setTimeout(function() {
                 if (saveSpan && saveSpan.textContent.indexOf('已保存') !== -1) {
@@ -2808,8 +2807,22 @@ function markUnsaved() {
     }
     var saveSpan = document.getElementById('saveStatus');
     if (saveSpan) {
-        saveSpan.textContent = '✏️ 未保存';
+        saveSpan.textContent = '未保存';
         saveSpan.style.color = '#ff9800';
+    }
+    setSaveDotState(true);
+}
+
+// 状态栏右键的上方小圆点：绿灯常亮=已保存，红灯闪烁=未保存
+function setSaveDotState(unsaved) {
+    var dot = document.getElementById('saveStatusDot');
+    if (!dot) return;
+    if (unsaved) {
+        dot.classList.add('is-unsaved');
+        dot.title = '未保存';
+    } else {
+        dot.classList.remove('is-unsaved');
+        dot.title = '已保存';
     }
 }
 
@@ -2825,6 +2838,7 @@ function clearUnsavedMark() {
         saveSpan.textContent = '已保存';
         saveSpan.style.color = '';
     }
+    setSaveDotState(false);
 }
 
 // 修改 saveCurrentChapter 函数，添加标记清除

@@ -1106,6 +1106,7 @@ function renderCompactOutlinePanel() {
                 </div>
                 <div style="flex:1;display:flex;flex-direction:column;overflow:hidden;min-width:150px;">
                     <div style="padding:6px 12px;border-bottom:1px solid var(--border-color, rgba(0,0,0,0.08));flex-shrink:0;display:flex;gap:6px;align-items:center;">
+                        <span id="compactOutlinePin" title="总纲" style="display:none;align-items:center;flex-shrink:0;color:#9b784e;"></span>
                         <input type="text" id="compactOutlineTitle" placeholder="标题" style="flex:1;font-size:15px;font-weight:600;border:none;background:transparent;outline:none;color:var(--text-color, #333);">
                         <button id="compactOutlineSaveBtn" title="保存" style="background:#9b784e;color:white;border:none;border-radius:4px;cursor:pointer;font-size:11px;padding:2px 10px;">💾</button>
                     </div>
@@ -1215,12 +1216,22 @@ function updateCompactEditor() {
     var wordCount = document.getElementById('compactWordCount');
     var statusEl = document.getElementById('compactStatus');
     if (node) {
-        if (titleInput) titleInput.value = node.name || '';
+        // 标题输入框里不显示 emoji 图钉，改用左侧自绘的 pin 图标
+        var rawName = node.name || '';
+        var isPinned = /^📌/.test(rawName) || node.parentId === null;
+        if (titleInput) titleInput.value = rawName.replace(/^📌\s*/, '');
+        var pinEl = document.getElementById('compactOutlinePin');
+        if (pinEl) {
+            if (!pinEl.innerHTML && typeof WPS !== 'undefined' && WPS.icon) pinEl.innerHTML = WPS.icon('pin');
+            pinEl.style.display = isPinned ? 'inline-flex' : 'none';
+        }
         if (contentArea) contentArea.value = node.content || '';
         if (wordCount) wordCount.textContent = (node.content || '').length + ' 字';
-        if (statusEl) statusEl.textContent = '已选择：' + node.name;
+        if (statusEl) statusEl.textContent = '已选择：' + rawName.replace(/^📌\s*/, '');
     } else {
         if (titleInput) titleInput.value = '';
+        var pinEl2 = document.getElementById('compactOutlinePin');
+        if (pinEl2) pinEl2.style.display = 'none';
         if (contentArea) contentArea.value = '';
         if (wordCount) wordCount.textContent = '0 字';
         if (statusEl) statusEl.textContent = '请选择一个节点';
@@ -1356,7 +1367,11 @@ function bindCompactOutlineEvents() {
             if (!node) { alert('请先选择一个节点'); return; }
             var title = document.getElementById('compactOutlineTitle').value.trim();
             var content = document.getElementById('compactOutlineContent').value;
-            if (title) node.name = title;
+            if (title) {
+                // 总纲类节点保留 📌 前缀（树上显示自绘 pin 图标），输入框里不显示 emoji
+                var keepPin = /^📌/.test(node.name || '') || node.parentId === null;
+                node.name = (keepPin ? '📌 ' : '') + title.replace(/^📌\s*/, '');
+            }
             node.content = content;
             saveOutlineData();
             renderOutlineTree();

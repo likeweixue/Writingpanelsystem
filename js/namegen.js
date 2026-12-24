@@ -856,7 +856,7 @@ function renderCompactNameGenPanel() {
                 </div>
                 <div style="display:flex;gap:8px;">
                     <input type="text" id="compactNameGenSurname" placeholder="自定义姓氏" value="${nameGenData.customSurname || ''}" style="flex:1;padding:4px 8px;border:1px solid #ddd;border-radius:6px;font-size:12px;background:transparent;color:var(--text-color, #333);">
-                    <button id="compactNameGenGenerateBtn" style="padding:4px 14px;background:#9b784e;color:white;border:none;border-radius:6px;cursor:pointer;font-size:12px;">🎲</button>
+                    <button id="compactNameGenGenerateBtn" style="padding:4px 14px;background:#9b784e;color:white;border:none;border-radius:6px;cursor:pointer;font-size:12px;">起名</button>
                 </div>
                 <div style="text-align:center;padding:8px 0;font-size:22px;font-weight:700;color:var(--text-color, #333);letter-spacing:2px;" id="compactNameGenResult">妙笔生花</div>
             </div>

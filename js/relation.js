@@ -681,7 +681,7 @@ function renderCompactRelationPanel() {
                 <div style="flex:1;position:relative;overflow:hidden;background:#f8f8f8;min-width:120px;">
                     <canvas id="compactRelationCanvas" style="width:100%;height:100%;cursor:default;"></canvas>
                     <div style="position:absolute;bottom:6px;left:50%;transform:translateX(-50%);font-size:9px;color:#888;background:rgba(255,255,255,0.8);padding:2px 10px;border-radius:8px;white-space:nowrap;">
-                        💡 拖拽 · 双击重命名
+                        💡 滚轮缩放 · 空格+拖拽平移 · 双击重命名
                     </div>
                 </div>
             </div>
@@ -695,6 +695,27 @@ var compactDragEntityId = null;
 var compactIsDragging = false;
 var compactDragOffsetX = 0;
 var compactDragOffsetY = 0;
+// 视图缩放 / 平移
+var compactViewScale = 1;
+var compactViewOffsetX = 0;
+var compactViewOffsetY = 0;
+var compactSpaceDown = false;
+var compactIsPanning = false;
+var compactPanStartX = 0;
+var compactPanStartY = 0;
+var compactPanOriginX = 0;
+var compactPanOriginY = 0;
+
+// 屏幕坐标 -> 画布世界坐标
+function compactRelationPoint(e) {
+    var rect = compactRelationCanvas.getBoundingClientRect();
+    var sx = (e.clientX - rect.left) * (compactRelationCanvas.width / rect.width);
+    var sy = (e.clientY - rect.top) * (compactRelationCanvas.height / rect.height);
+    return {
+        x: (sx - compactViewOffsetX) / compactViewScale,
+        y: (sy - compactViewOffsetY) / compactViewScale
+    };
+}
 
 function renderCompactRelationEntities() {
     var container = document.getElementById('compactRelationEntityList');
@@ -815,6 +836,22 @@ function initCompactRelationCanvas() {
     compactRelationCanvas.addEventListener('mousemove', onCompactRelationMouseMove);
     compactRelationCanvas.addEventListener('mouseup', onCompactRelationMouseUp);
     compactRelationCanvas.addEventListener('dblclick', onCompactRelationDblClick);
+    compactRelationCanvas.addEventListener('wheel', onCompactRelationWheel, { passive: false });
+    // 空格 + 左键拖拽平移视图
+    document.addEventListener('keydown', function(e) {
+        if (e.code === 'Space' && compactRelationCanvas && document.body.contains(compactRelationCanvas)) {
+            compactSpaceDown = true;
+            compactRelationCanvas.style.cursor = 'grab';
+            e.preventDefault();
+        }
+    });
+    document.addEventListener('keyup', function(e) {
+        if (e.code === 'Space') {
+            compactSpaceDown = false;
+            if (compactRelationCanvas) compactRelationCanvas.style.cursor = 'default';
+        }
+    });
+    document.addEventListener('mouseup', onCompactRelationMouseUp);
 }
 
 function resizeCompactRelationCanvas() {
@@ -829,21 +866,23 @@ function renderCompactRelationCanvas() {
     var w = compactRelationCanvas.width;
     var h = compactRelationCanvas.height;
     compactRelationCtx.clearRect(0, 0, w, h);
+    compactRelationCtx.save();
+    compactRelationCtx.translate(compactViewOffsetX, compactViewOffsetY);
+    compactRelationCtx.scale(compactViewScale, compactViewScale);
     relationData.relations.forEach(function(rel) {
         var from = getRelationEntity(rel.fromId);
         var to = getRelationEntity(rel.toId);
         if (!from || !to) return;
-        var scale = 1;
         compactRelationCtx.beginPath();
-        compactRelationCtx.moveTo(from.x * scale, from.y * scale);
-        compactRelationCtx.lineTo(to.x * scale, to.y * scale);
+        compactRelationCtx.moveTo(from.x, from.y);
+        compactRelationCtx.lineTo(to.x, to.y);
         compactRelationCtx.strokeStyle = rel.color || '#888';
         compactRelationCtx.lineWidth = 1.5;
         compactRelationCtx.setLineDash([4, 4]);
         compactRelationCtx.stroke();
         compactRelationCtx.setLineDash([]);
-        var midX = (from.x + to.x) / 2 * scale;
-        var midY = (from.y + to.y) / 2 * scale;
+        var midX = (from.x + to.x) / 2;
+        var midY = (from.y + to.y) / 2;
         compactRelationCtx.fillStyle = '#666';
         compactRelationCtx.font = '9px sans-serif';
         compactRelationCtx.textAlign = 'center';
@@ -853,9 +892,8 @@ function renderCompactRelationCanvas() {
     relationData.entities.forEach(function(entity) {
         var isSelected = entity.id === relationData.selectedId;
         var radius = isSelected ? 22 : 18;
-        var scale = 1;
-        var x = entity.x * scale;
-        var y = entity.y * scale;
+        var x = entity.x;
+        var y = entity.y;
         compactRelationCtx.shadowColor = 'rgba(0,0,0,0.08)';
         compactRelationCtx.shadowBlur = 6;
         compactRelationCtx.shadowOffsetY = 1;
@@ -876,12 +914,49 @@ function renderCompactRelationCanvas() {
         compactRelationCtx.textBaseline = 'middle';
         compactRelationCtx.fillText(entity.name, x, y);
     });
+    compactRelationCtx.restore();
+    // 右下角显示当前缩放比例
+    compactRelationCtx.fillStyle = 'rgba(0,0,0,0.35)';
+    compactRelationCtx.font = '9px sans-serif';
+    compactRelationCtx.textAlign = 'right';
+    compactRelationCtx.textBaseline = 'bottom';
+    compactRelationCtx.fillText(Math.round(compactViewScale * 100) + '%', w - 8, h - 8);
+}
+
+// 滚轮 / 触控板缩放（以光标位置为中心）
+function onCompactRelationWheel(e) {
+    e.preventDefault();
+    var rect = compactRelationCanvas.getBoundingClientRect();
+    var sx = (e.clientX - rect.left) * (compactRelationCanvas.width / rect.width);
+    var sy = (e.clientY - rect.top) * (compactRelationCanvas.height / rect.height);
+    var factor = e.deltaY < 0 ? 1.1 : 0.9;
+    var nextScale = Math.min(3, Math.max(0.3, compactViewScale * factor));
+    if (nextScale === compactViewScale) return;
+    // 保持光标下的内容不动
+    var worldX = (sx - compactViewOffsetX) / compactViewScale;
+    var worldY = (sy - compactViewOffsetY) / compactViewScale;
+    compactViewScale = nextScale;
+    compactViewOffsetX = sx - worldX * compactViewScale;
+    compactViewOffsetY = sy - worldY * compactViewScale;
+    renderCompactRelationCanvas();
 }
 
 function onCompactRelationMouseDown(e) {
-    var rect = compactRelationCanvas.getBoundingClientRect();
-    var x = (e.clientX - rect.left) / (rect.width / compactRelationCanvas.width);
-    var y = (e.clientY - rect.top) / (rect.height / compactRelationCanvas.height);
+    // 中键 或 空格 + 左键：平移视图
+    if (e.button === 1 || (e.button === 0 && compactSpaceDown)) {
+        var rect0 = compactRelationCanvas.getBoundingClientRect();
+        compactIsPanning = true;
+        compactPanStartX = e.clientX - rect0.left;
+        compactPanStartY = e.clientY - rect0.top;
+        compactPanOriginX = compactViewOffsetX;
+        compactPanOriginY = compactViewOffsetY;
+        compactRelationCanvas.style.cursor = 'grabbing';
+        e.preventDefault();
+        return;
+    }
+    var p = compactRelationPoint(e);
+    var x = p.x;
+    var y = p.y;
     for (var i = relationData.entities.length - 1; i >= 0; i--) {
         var entity = relationData.entities[i];
         var dx = x - entity.x;
@@ -902,19 +977,28 @@ function onCompactRelationMouseDown(e) {
 }
 
 function onCompactRelationMouseMove(e) {
+    if (compactIsPanning) {
+        var rectP = compactRelationCanvas.getBoundingClientRect();
+        compactViewOffsetX = compactPanOriginX + (e.clientX - rectP.left - compactPanStartX);
+        compactViewOffsetY = compactPanOriginY + (e.clientY - rectP.top - compactPanStartY);
+        renderCompactRelationCanvas();
+        return;
+    }
     if (!compactIsDragging || !compactDragEntityId) return;
-    var rect = compactRelationCanvas.getBoundingClientRect();
-    var x = (e.clientX - rect.left) / (rect.width / compactRelationCanvas.width);
-    var y = (e.clientY - rect.top) / (rect.height / compactRelationCanvas.height);
+    var p = compactRelationPoint(e);
     var entity = getRelationEntity(compactDragEntityId);
     if (entity) {
-        entity.x = Math.max(20, Math.min(compactRelationCanvas.width - 20, x - compactDragOffsetX));
-        entity.y = Math.max(20, Math.min(compactRelationCanvas.height - 20, y - compactDragOffsetY));
+        entity.x = p.x - compactDragOffsetX;
+        entity.y = p.y - compactDragOffsetY;
         renderCompactRelationCanvas();
     }
 }
 
 function onCompactRelationMouseUp() {
+    if (compactIsPanning) {
+        compactIsPanning = false;
+        if (compactRelationCanvas) compactRelationCanvas.style.cursor = compactSpaceDown ? 'grab' : 'default';
+    }
     if (compactIsDragging && compactDragEntityId) {
         saveRelationData();
     }
@@ -923,9 +1007,9 @@ function onCompactRelationMouseUp() {
 }
 
 function onCompactRelationDblClick(e) {
-    var rect = compactRelationCanvas.getBoundingClientRect();
-    var x = (e.clientX - rect.left) / (rect.width / compactRelationCanvas.width);
-    var y = (e.clientY - rect.top) / (rect.height / compactRelationCanvas.height);
+    var p = compactRelationPoint(e);
+    var x = p.x;
+    var y = p.y;
     for (var i = relationData.entities.length - 1; i >= 0; i--) {
         var entity = relationData.entities[i];
         var dx = x - entity.x;

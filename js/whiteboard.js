@@ -833,18 +833,102 @@ function renderCompactWhiteboardPanel() {
     `;
 }
 
+var compactWbSelectedId = null;
+var compactWbLinkLine = null;
+
+// 按住卡片四周的箭头拖到另一张卡片，建立连线
+function startCompactWbLink(e, fromId) {
+    var svg = document.getElementById('compactWbSvg');
+    var container = document.getElementById('compactWbCards');
+    var from = getWhiteboardCard(fromId);
+    if (!svg || !container || !from) return;
+    var containerRect = container.getBoundingClientRect();
+    var line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+    line.setAttribute('x1', from.x + (from.width || 180) / 2);
+    line.setAttribute('y1', from.y + (from.height || 80) / 2);
+    line.setAttribute('x2', e.clientX - containerRect.left);
+    line.setAttribute('y2', e.clientY - containerRect.top);
+    line.setAttribute('stroke', '#007aff');
+    line.setAttribute('stroke-width', '2');
+    line.setAttribute('stroke-dasharray', '4 3');
+    svg.appendChild(line);
+    compactWbLinkLine = line;
+
+    function onMove(ev) {
+        if (!compactWbLinkLine) return;
+        compactWbLinkLine.setAttribute('x2', ev.clientX - containerRect.left);
+        compactWbLinkLine.setAttribute('y2', ev.clientY - containerRect.top);
+    }
+
+    function onUp(ev) {
+        document.removeEventListener('mousemove', onMove);
+        document.removeEventListener('mouseup', onUp);
+        var target = document.elementFromPoint(ev.clientX, ev.clientY);
+        var cardEl = target && target.closest ? target.closest('.compact-wb-card') : null;
+        if (cardEl) {
+            var toId = cardEl.getAttribute('data-id');
+            if (toId && toId !== fromId) {
+                whiteboardData.connections = whiteboardData.connections || [];
+                var exists = whiteboardData.connections.some(function(c) {
+                    return (c.fromId === fromId && c.toId === toId) || (c.fromId === toId && c.toId === fromId);
+                });
+                if (!exists) {
+                    whiteboardData.connections.push({ id: 'conn_' + Date.now(), fromId: fromId, toId: toId });
+                    saveWhiteboardData();
+                }
+            }
+        }
+        if (compactWbLinkLine) compactWbLinkLine.remove();
+        compactWbLinkLine = null;
+        renderCompactWhiteboardCards();
+        renderCompactWhiteboardLines();
+        updateCompactWbStats();
+    }
+
+    document.addEventListener('mousemove', onMove);
+    document.addEventListener('mouseup', onUp);
+}
+
 function renderCompactWhiteboardCards() {
     var container = document.getElementById('compactWbCards');
     if (!container) return;
-    
+    whiteboardData.connections = whiteboardData.connections || [];
     container.innerHTML = '';
     whiteboardData.cards.forEach(function(card) {
+        var isSelected = card.id === compactWbSelectedId;
+        var cardW = card.width || 180;
+        var cardH = card.height || 80;
         var cardDiv = document.createElement('div');
-        cardDiv.className = 'compact-wb-card';
-        cardDiv.style.cssText = 'position:absolute;left:' + card.x + 'px;top:' + card.y + 'px;width:' + (card.width || 180) + 'px;min-height:' + (card.height || 80) + 'px;background:rgba(255,255,245,0.95);border-radius:12px;padding:10px;box-shadow:0 2px 8px rgba(0,0,0,0.08);cursor:default;z-index:2;';
+        cardDiv.className = 'compact-wb-card' + (isSelected ? ' is-selected' : '');
+        cardDiv.style.cssText = 'position:absolute;left:' + card.x + 'px;top:' + card.y + 'px;width:' + cardW + 'px;min-height:' + cardH + 'px;background:rgba(255,255,245,0.95);border-radius:12px;padding:10px;box-shadow:0 2px 8px rgba(0,0,0,0.08)' + (isSelected ? ',0 0 0 2px #007aff' : '') + ';cursor:default;z-index:' + (isSelected ? 5 : 2) + ';';
         cardDiv.setAttribute('data-id', card.id);
-        
+
         var icons = { note: '📝', todo: '✅', quote: '💡' };
+        var overlay = '';
+        if (isSelected) {
+            // 右下角缩放块
+            overlay += '<div class="compact-wb-resize" title="拖拽调整大小" style="position:absolute;right:-5px;bottom:-5px;width:14px;height:14px;border-radius:4px;background:#007aff;opacity:0.7;cursor:se-resize;z-index:6;"></div>';
+            // 四周箭头：按住拖到另一张卡片即可连线
+            overlay += '<div class="compact-wb-link-arrow" data-dir="top" title="拖到另一张卡片建立连线" style="position:absolute;left:50%;top:-10px;transform:translateX(-50%);width:18px;height:18px;border-radius:50%;background:#007aff;color:#fff;font-size:11px;line-height:18px;text-align:center;cursor:crosshair;z-index:6;user-select:none;">↑</div>';
+            overlay += '<div class="compact-wb-link-arrow" data-dir="right" title="拖到另一张卡片建立连线" style="position:absolute;top:50%;right:-10px;transform:translateY(-50%);width:18px;height:18px;border-radius:50%;background:#007aff;color:#fff;font-size:11px;line-height:18px;text-align:center;cursor:crosshair;z-index:6;user-select:none;">→</div>';
+            overlay += '<div class="compact-wb-link-arrow" data-dir="bottom" title="拖到另一张卡片建立连线" style="position:absolute;left:50%;bottom:-10px;transform:translateX(-50%);width:18px;height:18px;border-radius:50%;background:#007aff;color:#fff;font-size:11px;line-height:18px;text-align:center;cursor:crosshair;z-index:6;user-select:none;">↓</div>';
+            overlay += '<div class="compact-wb-link-arrow" data-dir="left" title="拖到另一张卡片建立连线" style="position:absolute;top:50%;left:-10px;transform:translateY(-50%);width:18px;height:18px;border-radius:50%;background:#007aff;color:#fff;font-size:11px;line-height:18px;text-align:center;cursor:crosshair;z-index:6;user-select:none;">←</div>';
+            // 已有连线：在朝向对方的一侧显示可点击的 ✕
+            whiteboardData.connections.forEach(function(conn) {
+                if (conn.fromId !== card.id && conn.toId !== card.id) return;
+                var otherId = conn.fromId === card.id ? conn.toId : conn.fromId;
+                var other = getWhiteboardCard(otherId);
+                if (!other) return;
+                var cx = card.x + cardW / 2, cy = card.y + cardH / 2;
+                var ox = other.x + (other.width || 180) / 2, oy = other.y + (other.height || 80) / 2;
+                var dx = ox - cx, dy = oy - cy;
+                if (!dx && !dy) dx = 1;
+                var t = 1 / Math.max(Math.abs(dx) / (cardW / 2), Math.abs(dy) / (cardH / 2), 0.0001);
+                var bx = dx * t, by = dy * t;
+                overlay += '<div class="compact-wb-link-badge" data-conn="' + conn.id + '" title="点击删除这条连线" style="position:absolute;left:' + (cardW / 2 + bx - 8) + 'px;top:' + (cardH / 2 + by - 8) + 'px;width:16px;height:16px;border-radius:50%;background:#ff9500;color:#fff;font-size:10px;line-height:16px;text-align:center;cursor:pointer;z-index:7;">✕</div>';
+            });
+        }
+
         cardDiv.innerHTML = `
             <div style="display:flex;justify-content:space-between;align-items:center;font-size:10px;color:#888;margin-bottom:4px;">
                 <span>${icons[card.type] || '📝'}</span>
@@ -852,17 +936,37 @@ function renderCompactWhiteboardCards() {
             </div>
             <div class="compact-wb-content" contenteditable="true" data-id="${card.id}" style="font-size:12px;line-height:1.5;outline:none;white-space:pre-wrap;word-break:break-word;cursor:text;min-height:40px;">${card.text}</div>
         `;
+        if (overlay) cardDiv.insertAdjacentHTML('beforeend', overlay);
         container.appendChild(cardDiv);
     });
-    
-    // 卡片拖拽
+
+    // 点击空白处取消选中
+    container.onclick = function(e) {
+        if (e.target === container && compactWbSelectedId) {
+            compactWbSelectedId = null;
+            renderCompactWhiteboardCards();
+            renderCompactWhiteboardLines();
+        }
+    };
+
+    // 卡片拖拽 + 点击选中
     document.querySelectorAll('.compact-wb-card').forEach(function(cardEl) {
         var isDragging = false;
         var startX, startY, origX, origY;
-        
+
+        cardEl.addEventListener('click', function(e) {
+            if (e.target.closest('.compact-wb-delete,.compact-wb-resize,.compact-wb-link-arrow,.compact-wb-link-badge')) return;
+            if (compactWbSelectedId !== cardEl.getAttribute('data-id')) {
+                compactWbSelectedId = cardEl.getAttribute('data-id');
+                renderCompactWhiteboardCards();
+                renderCompactWhiteboardLines();
+            }
+        });
+
         cardEl.addEventListener('mousedown', function(e) {
             if (e.target.closest('.compact-wb-delete')) return;
             if (e.target.closest('.compact-wb-content')) return;
+            if (e.target.closest('.compact-wb-resize,.compact-wb-link-arrow,.compact-wb-link-badge')) return;
             isDragging = true;
             var rect = cardEl.getBoundingClientRect();
             var containerRect = document.getElementById('compactWbCards').getBoundingClientRect();
@@ -874,7 +978,7 @@ function renderCompactWhiteboardCards() {
             cardEl.style.zIndex = '10';
             e.preventDefault();
         });
-        
+
         document.addEventListener('mousemove', function(e) {
             if (!isDragging) return;
             var dx = (e.clientX - startX);
@@ -890,7 +994,7 @@ function renderCompactWhiteboardCards() {
             }
             renderCompactWhiteboardLines();
         });
-        
+
         document.addEventListener('mouseup', function() {
             if (isDragging) {
                 isDragging = false;
@@ -899,6 +1003,64 @@ function renderCompactWhiteboardCards() {
                 saveWhiteboardData();
                 renderCompactWhiteboardLines();
             }
+        });
+    });
+
+    // 右下角拖拽调整卡片大小（仅选中的卡片有该手柄）
+    document.querySelectorAll('.compact-wb-resize').forEach(function(handle) {
+        handle.addEventListener('mousedown', function(e) {
+            e.stopPropagation();
+            e.preventDefault();
+            var cardEl = handle.closest('.compact-wb-card');
+            var card = getWhiteboardCard(cardEl.getAttribute('data-id'));
+            if (!card) return;
+            var sx = e.clientX, sy = e.clientY;
+            var startW = card.width || cardEl.offsetWidth;
+            var startH = cardEl.offsetHeight;
+
+            function onMove(ev) {
+                var nw = Math.max(120, startW + ev.clientX - sx);
+                var nh = Math.max(60, startH + ev.clientY - sy);
+                cardEl.style.width = nw + 'px';
+                cardEl.style.height = nh + 'px';
+                card.width = nw;
+                card.height = nh;
+                renderCompactWhiteboardLines();
+            }
+
+            function onUp() {
+                document.removeEventListener('mousemove', onMove);
+                document.removeEventListener('mouseup', onUp);
+                saveWhiteboardData();
+                renderCompactWhiteboardCards();
+                renderCompactWhiteboardLines();
+            }
+
+            document.addEventListener('mousemove', onMove);
+            document.addEventListener('mouseup', onUp);
+        });
+    });
+
+    // 四周箭头：拖到另一张卡片建立连线
+    document.querySelectorAll('.compact-wb-link-arrow').forEach(function(arrow) {
+        arrow.addEventListener('mousedown', function(e) {
+            e.stopPropagation();
+            e.preventDefault();
+            var cardEl = arrow.closest('.compact-wb-card');
+            startCompactWbLink(e, cardEl.getAttribute('data-id'));
+        });
+    });
+
+    // 已连线上的 ✕：点击删除该连线
+    document.querySelectorAll('.compact-wb-link-badge').forEach(function(badge) {
+        badge.addEventListener('click', function(e) {
+            e.stopPropagation();
+            var connId = badge.getAttribute('data-conn');
+            whiteboardData.connections = (whiteboardData.connections || []).filter(function(c) { return c.id !== connId; });
+            saveWhiteboardData();
+            renderCompactWhiteboardCards();
+            renderCompactWhiteboardLines();
+            updateCompactWbStats();
         });
     });
     

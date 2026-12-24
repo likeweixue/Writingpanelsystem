@@ -5446,3 +5446,26 @@ body #viewModeBtn .wps-icon {
 .chapter-list {
     margin-left: 8px !important;
 }
+
+/* 状态栏保存状态亮点：绿灯常亮=已保存，红灯闪烁=未保存 */
+.status-dot {
+    position: absolute;
+    top: -3px;
+    right: -8px;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #22c55e;
+    box-shadow: 0 0 4px rgba(34, 197, 94, 0.85);
+}
+
+.status-dot.is-unsaved {
+    background: #ef4444;
+    box-shadow: 0 0 4px rgba(239, 68, 68, 0.9);
+    animation: statusDotBlink 1s steps(2, start) infinite;
+}
+
+@keyframes statusDotBlink {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.15; }
+}
