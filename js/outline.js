@@ -934,6 +934,19 @@ function openToolSidebar(tool) {
     getDialogueData();
     bindDialogueEvents();
     break;
+        case 'history':
+            // 章节历史：三栏对比，与大纲/双开同款浮动面板
+            if (typeof window.renderChapterHistoryCompactPanel === 'function') {
+                panel.style.width = '660px';
+                panel.style.maxWidth = '860px';
+                panel.innerHTML = window.renderChapterHistoryCompactPanel();
+                if (typeof window.bindChapterHistoryCompactEvents === 'function') {
+                    window.bindChapterHistoryCompactEvents(panel);
+                }
+            } else {
+                panel.innerHTML = '<div style="padding:20px;text-align:center;color:#888;">历史加载失败，请刷新后重试</div>';
+            }
+            break;
         case 'dual':
             // 双开：小窗形式，由 books.js 渲染
             if (typeof window.renderDualCompactPanel === 'function') {
@@ -945,8 +958,8 @@ function openToolSidebar(tool) {
         default:
             panel.innerHTML = '<div style="padding:20px;text-align:center;color:#888;">工具加载中...</div>';
     }
-    // 头部加「标签页」按钮（双开自身已有整页入口，跳过）
-    if (tool !== 'dual') bindFloatingPanelTabButton(panel, tool);
+    // 头部加「标签页」按钮（双开/历史自身已有整页入口，跳过）
+    if (tool !== 'dual' && tool !== 'history') bindFloatingPanelTabButton(panel, tool);
     // 保存按钮统一改成「已保存 / 未保存」状态灯
     autoAttachSaveStatusChip(panel);
     hookPanelSaveFunctions();

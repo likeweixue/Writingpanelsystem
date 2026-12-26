@@ -1672,11 +1672,9 @@ var toolSidebarMap = {
     dictionary: window.openDictionarySidebar || function() { console.warn('词典侧边栏未加载'); },
     // 双开默认先开小窗（与大纲一致的浮动面板），需要整页时再点面板上的展开
     dual: function() { openDualSidebar(currentVolumeId, currentChapterId); },
-    // 章节历史（文章版本对比，面板内可切「标签页 / 独立面板」）
+    // 章节历史（文章版本对比，走「大纲 / 双开」同款浮动面板，面板内可切「标签页 / 独立面板」）
     history: function() {
-        var floatEl = document.getElementById('chapterHistoryFloat');
-        if (floatEl) { floatEl.remove(); }
-        else if (window.openChapterHistoryFloat) { window.openChapterHistoryFloat(); }
+        if (typeof openToolSidebar === 'function') openToolSidebar('history');
         window.__chvLastHandledAt = Date.now();
     }
 };
