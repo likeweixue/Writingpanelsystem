@@ -1056,6 +1056,10 @@ function renderBookEditor(bookId) {
 '<div class="sidebar-tool-label">双开</div>' +
 '</div>' +
 // 时间线
+'<div class="sidebar-tool-item" data-tool="history" title="历史：当前章节的修改记录与版本对比">' +
+'<div class="sidebar-tool-icon"><svg class="wps-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" role="img" aria-label="历史" style="width: 24px; height: 24px; vertical-align: middle;"><use href="#wps-i-history"></use></svg></div>' +
+'<div class="sidebar-tool-label">历史</div>' +
+'</div>' +
 '<div class="sidebar-tool-item" data-tool="timeline">' +
 '<div class="sidebar-tool-icon"><img src="icons/timeline.svg" width="24" height="24" alt="时间线"></div>' +
 '<div class="sidebar-tool-label">时间线</div>' +
@@ -1667,7 +1671,14 @@ var toolSidebarMap = {
     notes: window.openNoteSidebar || function() { console.warn('笔记侧边栏未加载'); },
     dictionary: window.openDictionarySidebar || function() { console.warn('词典侧边栏未加载'); },
     // 双开默认先开小窗（与大纲一致的浮动面板），需要整页时再点面板上的展开
-    dual: function() { openDualSidebar(currentVolumeId, currentChapterId); }
+    dual: function() { openDualSidebar(currentVolumeId, currentChapterId); },
+    // 章节历史（文章版本对比，面板内可切「标签页 / 独立面板」）
+    history: function() {
+        var floatEl = document.getElementById('chapterHistoryFloat');
+        if (floatEl) { floatEl.remove(); }
+        else if (window.openChapterHistoryFloat) { window.openChapterHistoryFloat(); }
+        window.__chvLastHandledAt = Date.now();
+    }
 };
 
 // 工具 -> 新窗口打开函数映射（各模块的 openXxxInNewWindow 均已定义，直接引用）
@@ -2439,6 +2450,10 @@ function saveCurrentChapter() {
     // 内容已落盘，清除该章节的未保存状态
     chapterDirtyMap[ch.id] = false;
     saveAllData();
+    // 记录章节历史版本（供「历史」面板三栏对比）
+    if (window.ChapterHistory && ch.content) {
+        try { ChapterHistory.record(currentBookId, ch.id, ch.content, ch.title); } catch (err) {}
+    }
     renderVolumeList();
     updateWordCount();
     renderBooks();
@@ -3345,7 +3360,7 @@ function createHistoryPanel() {
         '<button id="undoBtn" title="撤销 (Ctrl+Z)" style="background: none; border: none; cursor: pointer; font-size: 16px; padding: 4px 8px;">↩️</button>' +
         '<button id="redoBtn" title="恢复 (Ctrl+Y)" style="background: none; border: none; cursor: pointer; font-size: 16px; padding: 4px 8px;">↪️</button>' +
         '<button id="clearHistoryBtn" title="清空历史" style="background: none; border: none; cursor: pointer; font-size: 16px; padding: 4px 8px;">🗑️</button>' +
-        '<button id="historyExpandBtn" title="展开历史版本对比" style="background:none;border:none;cursor:pointer;font-size:14px;padding:4px 8px;border-radius:4px;display:inline-flex;align-items:center;"><svg class="wps-icon" viewBox="0 0 24 24" style="width:16px;height:16px;"><use href="#wps-i-maximize-2"></use></svg></button>' +
+        '<button class="history-close-btn" style="background: none; border: none; cursor: pointer; font-size: 16px; padding: 4px 8px;">✕</button>' +
         '</div>' +
         '</div>' +
         '<div id="historyList" class="history-sidebar-content" style="flex: 1; overflow-y: auto; padding: 12px;"></div>';
@@ -3365,8 +3380,8 @@ function createHistoryPanel() {
     document.getElementById('undoBtn').onclick = undo;
     document.getElementById('redoBtn').onclick = redo;
     document.getElementById('clearHistoryBtn').onclick = clearHistory;
-    var expandBtn = document.getElementById('historyExpandBtn');
-    if (expandBtn) expandBtn.onclick = openHistoryExpandPanel;
+    var historyCloseBtn = document.querySelector('.history-close-btn');
+    if (historyCloseBtn) historyCloseBtn.onclick = closeHistoryPanel;
     
     // 键盘快捷键
     document.addEventListener('keydown', function(e) {
@@ -3417,106 +3432,6 @@ function closeHistoryPanel() {
     historyPanel.style.width = '0';
     historyPanel.style.minWidth = '0';
 }
-
-// ========== 历史版本：展开为独立面板（新增/删除高亮差异） ==========
-function openHistoryExpandPanel() {
-    if (typeof openPanelWindow !== 'function') {
-        wpsToast('当前环境无法打开独立面板', 'error');
-        return;
-    }
-    var editor = document.getElementById('editor');
-    var currentHtml = editor ? editor.innerHTML : '';
-    var items = [];
-    var list = historyRecords || [];
-    for (var i = list.length - 1; i >= 0 && items.length < 80; i--) {
-        var record = list[i];
-        var newer = i + 1 < list.length ? list[i + 1] : null;
-        var newHtml = newer && newer.data && newer.data.content ? newer.data.content : currentHtml;
-        items.push({
-            time: record.timestamp || '',
-            desc: record.description || '',
-            type: record.type || '',
-            oldHtml: (record.data && record.data.content) || '',
-            newHtml: newHtml
-        });
-    }
-
-    var theme = (typeof getPanelTheme === 'function') ? getPanelTheme() : { colors: { bg: '#f0f2f5', panel: '#fff', border: 'rgba(0,0,0,0.08)', text: '#333', textSecondary: '#888', headerBg: 'rgba(0,0,0,0.03)' } };
-    var c = theme.colors;
-    var dataJson = JSON.stringify(items).replace(/</g, '\\u003c');
-
-    var html = '<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><title>历史版本对比</title>' +
-        '<style>' +
-        'body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:' + c.bg + ';color:' + c.text + ';height:100vh;overflow:hidden;}' +
-        '.wrap{display:flex;height:100vh;}' +
-        '.side{width:260px;flex-shrink:0;background:' + c.panel + ';border-right:1px solid ' + c.border + ';display:flex;flex-direction:column;}' +
-        '.side-head{padding:14px 16px;background:' + c.headerBg + ';border-bottom:1px solid ' + c.border + ';font-weight:600;font-size:14px;display:flex;justify-content:space-between;align-items:center;}' +
-        '.list{flex:1;overflow-y:auto;padding:8px;}' +
-        '.item{padding:10px 12px;border-radius:10px;cursor:pointer;margin-bottom:6px;border-left:3px solid transparent;}' +
-        '.item:hover{background:rgba(42,141,232,0.08);}' +
-        '.item.active{background:rgba(42,141,232,0.14);border-left-color:#2a8de8;}' +
-        '.item .t{display:flex;justify-content:space-between;font-size:12px;font-weight:500;}' +
-        '.item .d{font-size:11px;color:' + c.textSecondary + ';margin-top:4px;}' +
-        '.main{flex:1;display:flex;flex-direction:column;overflow:hidden;}' +
-        '.main-head{padding:14px 20px;background:' + c.headerBg + ';border-bottom:1px solid ' + c.border + ';font-size:13px;display:flex;justify-content:space-between;align-items:center;}' +
-        '.legend{font-size:12px;color:' + c.textSecondary + ';}' +
-        '.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin:0 4px 0 10px;vertical-align:-1px;}' +
-        '.diff{flex:1;overflow-y:auto;padding:20px 24px;line-height:1.9;font-size:15px;white-space:pre-wrap;word-break:break-word;}' +
-        '.diff .add{background:rgba(46,160,67,0.18);box-shadow:inset 0 -1px 0 rgba(46,160,67,0.35);}' +
-        '.diff .del{background:rgba(220,53,69,0.14);text-decoration:line-through;color:rgba(180,40,50,0.9);}' +
-        '.empty{padding:40px;text-align:center;color:' + c.textSecondary + ';font-size:13px;}' +
-        '.stat{padding:10px 20px;border-top:1px solid ' + c.border + ';font-size:12px;color:' + c.textSecondary + ';background:' + c.panel + ';}' +
-        '</style></head><body><div class="wrap">' +
-        '<div class="side"><div class="side-head"><span>⏱️ 历史版本</span><span id="verCount" style="font-weight:400;font-size:12px;color:' + c.textSecondary + '"></span></div><div class="list" id="verList"></div></div>' +
-        '<div class="main"><div class="main-head"><span id="verTitle">选择一个历史版本查看差异</span>' +
-        '<span class="legend"><i style="background:rgba(46,160,67,0.5)"></i>新增<i style="background:rgba(220,53,69,0.4)"></i>删除</span></div>' +
-        '<div class="diff" id="verDiff"><div class="empty">左侧点一下任意历史版本，这里会高亮显示「新增」和「删除（带删除线）」的内容。</div></div>' +
-        '<div class="stat" id="verStat"></div></div></div>' +
-        '<script>' +
-        'var VERSIONS = ' + dataJson + ';' +
-        'function htmlToText(html){var d=document.createElement("div");d.innerHTML=String(html||"");' +
-        'd.querySelectorAll("br").forEach(function(b){b.replaceWith("\n");});' +
-        'd.querySelectorAll("p,div,h1,h2,h3,li").forEach(function(el){el.appendChild(document.createTextNode("\n"));});' +
-        'return (d.textContent||"").replace(/\n{3,}/g,"\n\n");}' +
-        'function diffLines(oldText,newText){' +
-        'var a=oldText.split("\n"),b=newText.split("\n");' +
-        'var n=a.length,m=b.length;var dp=[];' +
-        'for(var i=0;i<=n;i++){dp[i]=new Array(m+1).fill(0);}' +
-        'for(i=n-1;i>=0;i--){for(var j=m-1;j>=0;j--){dp[i][j]=a[i]===b[j]?dp[i+1][j+1]+1:Math.max(dp[i+1][j],dp[i][j+1]);}}' +
-        'var out=[];i=0;var j2=0;' +
-        'while(i<n&&j2<m){if(a[i]===b[j2]){out.push({t:"same",v:a[i]});i++;j2++;}' +
-        'else if(dp[i+1][j2]>=dp[i][j2+1]){out.push({t:"del",v:a[i]});i++;}' +
-        'else{out.push({t:"add",v:b[j2]});j2++;}}' +
-        'while(i<n){out.push({t:"del",v:a[i++]});}while(j2<m){out.push({t:"add",v:b[j2++]});}' +
-        'return out;}' +
-        'function renderDiff(index){' +
-        'var v=VERSIONS[index];if(!v)return;' +
-        'document.querySelectorAll(".item").forEach(function(el,idx){el.classList.toggle("active",idx===index);});' +
-        'document.getElementById("verTitle").textContent=v.time+" · "+v.desc;' +
-        'var oldText=htmlToText(v.oldHtml),newText=htmlToText(v.newHtml);' +
-        'var rows=diffLines(oldText,newText);var box=document.getElementById("verDiff");box.innerHTML="";' +
-        'var add=0,del=0,frag=document.createDocumentFragment();' +
-        'rows.forEach(function(r){' +
-        'if(r.v==="" && r.t==="same"){frag.appendChild(document.createTextNode("\n"));return;}' +
-        'var span=document.createElement("span");span.textContent=r.v+"\n";' +
-        'if(r.t==="add"){span.className="add";add++;}else if(r.t==="del"){span.className="del";del++;}' +
-        'frag.appendChild(span);});' +
-        'box.appendChild(frag);' +
-        'document.getElementById("verStat").textContent="新增 "+add+" 行 · 删除 "+del+" 行 · 版本字数 "+newText.replace(/\s/g,"").length;}' +
-        'var listEl=document.getElementById("verList");' +
-        'document.getElementById("verCount").textContent=VERSIONS.length+" 个版本";' +
-        'if(!VERSIONS.length){listEl.innerHTML="<div class=\"empty\">暂无历史记录</div>";}else{' +
-        'VERSIONS.forEach(function(v,index){var el=document.createElement("div");el.className="item";' +
-        'el.innerHTML="<div class=\"t\"><span>"+v.desc+"</span><span>"+v.time.split(" ").pop()+"</span></div>"+'
-        ' "<div class=\"d\">"+v.time+"</div>";' +
-        'el.onclick=function(){renderDiff(index);};listEl.appendChild(el);});' +
-        'renderDiff(0);}' +
-        '<\/script></body></html>';
-
-    openPanelWindow({ name: 'history-versions', html: html, width: 1180, height: 780 });
-}
-window.openHistoryExpandPanel = openHistoryExpandPanel;
-
 
 // 添加历史面板拖动条
 function addHistoryResizeHandle() {

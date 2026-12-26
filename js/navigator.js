@@ -69,21 +69,28 @@
         { icon: 'ℹ️', title: '关于与更新', desc: '版本信息、检查新版本、社区', run: function () { switchMainPage('about'); } }
     ];
 
-    function renderCards(keyword) {
+    function navColors() {
+        var theme = (typeof getPanelTheme === 'function') ? getPanelTheme() : null;
+        var c = (theme && theme.colors) ? theme.colors : { bg: '#f0f2f5', panel: '#ffffff', border: 'rgba(0,0,0,0.08)', text: '#1f2937', textSecondary: '#6b7280', headerBg: 'rgba(0,0,0,0.03)' };
+        return c;
+    }
+
+    function renderCards(keyword, colors) {
         var kw = (keyword || '').trim();
+        var c = colors || navColors();
         var list = ITEMS.filter(function (item) {
             if (!kw) return true;
             return (item.title + item.desc).indexOf(kw) !== -1;
         });
         if (!list.length) {
-            return '<div style="padding:32px; text-align:center; color:#888; font-size:13px;">没找到相关功能</div>';
+            return '<div style="padding:32px; text-align:center; color:' + c.textSecondary + '; font-size:13px;">没找到相关功能</div>';
         }
-        return list.map(function (item, index) {
-            return '<button class="wps-nav-card" data-index="' + ITEMS.indexOf(item) + '" style="display:flex; gap:10px; align-items:flex-start; text-align:left; padding:12px 14px; border-radius:12px; border:1px solid rgba(0,0,0,0.07); background:#fff; cursor:pointer; transition:all .15s;">' +
+        return list.map(function (item) {
+            return '<button class="wps-nav-card" data-index="' + ITEMS.indexOf(item) + '" style="display:flex; gap:10px; align-items:flex-start; text-align:left; padding:12px 14px; border-radius:0; border:1px solid ' + c.border + '; background:' + c.panel + '; cursor:pointer; transition:all .15s;">' +
                 '<span style="font-size:20px; line-height:1.1;">' + item.icon + '</span>' +
                 '<span style="min-width:0;">' +
-                '<span style="display:block; font-size:13.5px; font-weight:600; color:#1f2937; margin-bottom:2px;">' + item.title + '</span>' +
-                '<span style="display:block; font-size:11.5px; color:#6b7280; line-height:1.5;">' + item.desc + '</span>' +
+                '<span style="display:block; font-size:13.5px; font-weight:600; color:' + c.text + '; margin-bottom:2px;">' + item.title + '</span>' +
+                '<span style="display:block; font-size:11.5px; color:' + c.textSecondary + '; line-height:1.5;">' + item.desc + '</span>' +
                 '</span></button>';
         }).join('');
     }
@@ -91,16 +98,17 @@
     function openNavigatorPanel() {
         var existing = document.getElementById('wpsNavigatorModal');
         if (existing) { existing.remove(); return; }
+        var c = navColors();
 
         var html = '<div id="wpsNavigatorModal" style="position:fixed; inset:0; background:rgba(15,23,42,0.38); z-index:100003; display:flex; align-items:flex-start; justify-content:center; padding-top:8vh;">' +
-            '<div style="width:min(860px, 94vw); max-height:80vh; background:#f7f8fa; border-radius:16px; box-shadow:0 28px 70px rgba(15,23,42,0.32); display:flex; flex-direction:column; overflow:hidden;">' +
-            '<div style="display:flex; align-items:center; gap:12px; padding:16px 20px; border-bottom:1px solid rgba(0,0,0,0.08); background:#fff;">' +
-            '<strong style="font-size:15px; white-space:nowrap;">🧭 功能导航</strong>' +
-            '<input id="wpsNavSearch" type="text" placeholder="搜索功能，例如：大纲、备份、排版…" style="flex:1; padding:8px 12px; border-radius:8px; border:1px solid rgba(0,0,0,0.1); font-size:13px; outline:none;">' +
-            '<button id="wpsNavClose" style="background:none; border:none; font-size:18px; cursor:pointer; color:#6b7280;">✕</button>' +
+            '<div style="width:min(860px, 94vw); max-height:80vh; background:' + c.bg + '; border-radius:0; box-shadow:0 28px 70px rgba(15,23,42,0.32); display:flex; flex-direction:column; overflow:hidden; color:' + c.text + '; border:1px solid ' + c.border + ';">' +
+            '<div style="display:flex; align-items:center; gap:12px; padding:16px 20px; border-bottom:1px solid ' + c.border + '; background:' + c.panel + ';">' +
+            '<strong style="font-size:15px; white-space:nowrap; color:' + c.text + ';">🧭 功能导航</strong>' +
+            '<input id="wpsNavSearch" type="text" placeholder="搜索功能，例如：大纲、备份、排版…" style="flex:1; padding:8px 12px; border-radius:0; border:1px solid ' + c.border + '; background:' + c.bg + '; color:' + c.text + '; font-size:13px; outline:none;">' +
+            '<button id="wpsNavClose" style="background:none; border:none; font-size:18px; cursor:pointer; color:' + c.textSecondary + ';">✕</button>' +
             '</div>' +
-            '<div id="wpsNavGrid" style="flex:1; overflow-y:auto; padding:16px 18px; display:grid; grid-template-columns:repeat(auto-fill, minmax(240px, 1fr)); gap:10px;">' + renderCards('') + '</div>' +
-            '<div style="padding:10px 20px; font-size:11.5px; color:#9aa3af; background:#fff; border-top:1px solid rgba(0,0,0,0.06);">点一下卡片就会打开对应面板，并闪一下提示位置</div>' +
+            '<div id="wpsNavGrid" style="flex:1; overflow-y:auto; padding:16px 18px; display:grid; grid-template-columns:repeat(auto-fill, minmax(240px, 1fr)); gap:10px;">' + renderCards('', c) + '</div>' +
+            '<div style="padding:10px 20px; font-size:11.5px; color:' + c.textSecondary + '; background:' + c.panel + '; border-top:1px solid ' + c.border + ';">点一下卡片就会打开对应面板，并闪一下提示位置</div>' +
             '</div></div>';
 
         document.body.insertAdjacentHTML('beforeend', html);
@@ -111,8 +119,8 @@
         function bindCards() {
             var cards = grid.querySelectorAll('.wps-nav-card');
             for (var i = 0; i < cards.length; i++) {
-                cards[i].onmouseenter = function () { this.style.borderColor = 'rgba(42,141,232,0.5)'; this.style.background = '#fff'; this.style.transform = 'translateY(-1px)'; };
-                cards[i].onmouseleave = function () { this.style.borderColor = 'rgba(0,0,0,0.07)'; this.style.transform = 'none'; };
+                cards[i].onmouseenter = function () { this.style.borderColor = 'rgba(42,141,232,0.6)'; this.style.transform = 'translateY(-1px)'; };
+                cards[i].onmouseleave = function () { this.style.borderColor = c.border; this.style.transform = 'none'; };
                 cards[i].onclick = function () {
                     var item = ITEMS[parseInt(this.getAttribute('data-index'), 10)];
                     modal.remove();
@@ -126,7 +134,7 @@
         bindCards();
 
         search.oninput = function () {
-            grid.innerHTML = renderCards(this.value);
+            grid.innerHTML = renderCards(this.value, c);
             bindCards();
         };
         search.focus();

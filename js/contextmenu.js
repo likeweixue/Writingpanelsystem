@@ -98,6 +98,22 @@ function applyMarkColor(colorHex) {
     }
 
     var bg = hexToRgba(colorHex, 0.25);
+    var markerStyle = 'background:' + bg + ';border-left:3px solid ' + colorHex + ';padding:0 4px;border-radius:2px;display:inline;';
+
+    // 关键：选区里已经标过色的地方直接「改色」，而不是再套一层，
+    // 否则旧的黄色底会透出来，看起来就像只有开头变了颜色。
+    var existing = editor.querySelectorAll('.text-marker');
+    var recolored = 0;
+    for (var m = 0; m < existing.length; m++) {
+        var marker = existing[m];
+        try {
+            if (!range.intersectsNode(marker)) continue;
+        } catch (e) { continue; }
+        marker.style.cssText = markerStyle;
+        marker.setAttribute('data-color', colorHex);
+        recolored++;
+    }
+
     // 按文本节点逐段包裹：整段选区都会变色，不会只染开头一小截
     var startContainer = range.startContainer;
     var endContainer = range.endContainer;
@@ -110,6 +126,8 @@ function applyMarkColor(colorHex) {
     while ((node = walker.nextNode())) {
         if (!range.intersectsNode(node)) continue;
         if (!node.nodeValue || !node.nodeValue.length) continue;
+        // 已经被上面的「改色」覆盖到的文字不再重复包裹
+        if (node.parentNode && node.parentNode.closest && node.parentNode.closest('.text-marker')) continue;
         targets.push(node);
     }
 
@@ -126,14 +144,14 @@ function applyMarkColor(colorHex) {
 
         var mark = document.createElement('span');
         mark.className = 'text-marker';
-        mark.style.cssText = 'background:' + bg + ';border-left:3px solid ' + colorHex + ';padding:0 4px;border-radius:2px;display:inline;';
+        mark.style.cssText = markerStyle;
         mark.setAttribute('data-color', colorHex);
         middle.parentNode.insertBefore(mark, middle);
         mark.appendChild(middle);
         wrapped.push(mark);
     });
 
-    if (!wrapped.length) {
+    if (!wrapped.length && !recolored) {
         showContextToast('⚠️ 没有可标记的文字');
         return;
     }

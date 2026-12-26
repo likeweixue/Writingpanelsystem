@@ -1,0 +1,287 @@
+// ========== 章节历史版本（文章正文的修改记录） ==========
+// 与「历史记录」侧栏（操作记录：撤销/排版/保存等）不同，这里保存的是章节正文的多个历史快照，
+// 用于三栏对比：左边版本列表 · 中间该版本内容 · 右边当前（最新）内容。
+
+var ChapterHistory = (function () {
+    var MAX_VERSIONS = 60;
+    var MIN_INTERVAL = 20 * 1000; // 同一章节最快 20 秒存一个版本，避免刷屏
+
+    function storageKey(bookId, chapterId) {
+        return 'chapter_versions_' + (bookId || 'global') + '_' + (chapterId || 'none');
+    }
+
+    function readList(bookId, chapterId) {
+        try {
+            var raw = localStorage.getItem(storageKey(bookId, chapterId));
+            var list = raw ? JSON.parse(raw) : [];
+            return Array.isArray(list) ? list : [];
+        } catch (e) { return []; }
+    }
+
+    function writeList(bookId, chapterId, list) {
+        try {
+            localStorage.setItem(storageKey(bookId, chapterId), JSON.stringify(list));
+        } catch (e) {
+            // 空间不足：砍掉一半旧版本再试一次
+            try {
+                localStorage.setItem(storageKey(bookId, chapterId), JSON.stringify(list.slice(-Math.floor(list.length / 2))));
+            } catch (e2) {
+                console.warn('保存章节历史失败：', e2);
+            }
+        }
+    }
+
+    function hash(text) {
+        var h = 5381;
+        for (var i = 0; i < text.length; i++) h = ((h << 5) + h + text.charCodeAt(i)) & 0xffffffff;
+        return String(h);
+    }
+
+    // 由 saveCurrentChapter 调用：内容有变化才记录
+    function record(bookId, chapterId, html, chapterTitle) {
+        if (!chapterId) return;
+        var content = String(html || '');
+        var list = readList(bookId, chapterId);
+        var last = list[list.length - 1];
+        var digest = hash(content);
+        if (last && last.hash === digest) return;
+        var now = Date.now();
+        if (last && now - last.t < MIN_INTERVAL) {
+            // 间隔太短就更新最后一条，而不是新增
+            last.content = content;
+            last.hash = digest;
+            last.t = now;
+            last.time = new Date().toLocaleString();
+            last.words = plainWords(content);
+            last.title = chapterTitle || last.title;
+            writeList(bookId, chapterId, list);
+            return;
+        }
+        list.push({
+            t: now,
+            time: new Date().toLocaleString(),
+            hash: digest,
+            words: plainWords(content),
+            title: chapterTitle || '',
+            content: content
+        });
+        if (list.length > MAX_VERSIONS) list = list.slice(list.length - MAX_VERSIONS);
+        writeList(bookId, chapterId, list);
+    }
+
+    function plainWords(html) {
+        return String(html || '').replace(/<[^>]*>/g, '').replace(/\s/g, '').length;
+    }
+
+    function htmlToText(html) {
+        var div = document.createElement('div');
+        div.innerHTML = String(html || '');
+        div.querySelectorAll('br').forEach(function (b) { b.replaceWith('\n'); });
+        div.querySelectorAll('p,div,h1,h2,h3,li').forEach(function (el) { el.appendChild(document.createTextNode('\n')); });
+        return (div.textContent || '').replace(/\n{3,}/g, '\n\n').trim();
+    }
+
+    return {
+        readList: readList,
+        record: record,
+        htmlToText: htmlToText,
+        plainWords: plainWords
+    };
+})();
+
+// ---------- 三栏布局 ----------
+function chapterHistoryColumnsHtml(bookId, chapterId, currentHtml) {
+    var versions = ChapterHistory.readList(bookId, chapterId).slice().reverse();
+    var currentText = ChapterHistory.htmlToText(currentHtml);
+    var listHtml = versions.length ? versions.map(function (v, i) {
+        return '<button class="chv-item" data-index="' + i + '" style="display:block;width:100%;text-align:left;padding:9px 10px;margin-bottom:6px;border:none;border-left:3px solid transparent;background:transparent;cursor:pointer;color:inherit;">' +
+            '<div style="display:flex;justify-content:space-between;font-size:12px;font-weight:500;"><span>' + (v.time || '') + '</span><span style="opacity:.7;">' + (v.words || 0) + '字</span></div>' +
+            '<div style="font-size:11px;opacity:.6;margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + (v.title || '') + '</div>' +
+            '</button>';
+    }).join('') : '<div style="padding:18px;font-size:12px;opacity:.6;text-align:center;">还没有历史版本<br>编辑并保存后会自动记录</div>';
+
+    return '<div class="chv-wrap" style="display:flex;gap:0;height:100%;min-height:0;">' +
+        '<div style="width:220px;flex:0 0 220px;border-right:1px solid rgba(0,0,0,0.08);display:flex;flex-direction:column;min-height:0;">' +
+        '<div style="padding:12px 14px;font-weight:600;font-size:13px;border-bottom:1px solid rgba(0,0,0,0.08);">🕘 修改记录（' + versions.length + '）</div>' +
+        '<div class="chv-list" style="flex:1;overflow-y:auto;padding:8px;">' + listHtml + '</div></div>' +
+        '<div style="flex:1;min-width:0;display:flex;flex-direction:column;border-right:1px solid rgba(0,0,0,0.08);min-height:0;">' +
+        '<div class="chv-old-head" style="padding:12px 14px;font-weight:600;font-size:13px;border-bottom:1px solid rgba(0,0,0,0.08);">历史版本</div>' +
+        '<div class="chv-old-body" style="flex:1;overflow-y:auto;padding:16px 18px;font-size:14px;line-height:1.8;white-space:pre-wrap;">' +
+        '<span style="opacity:.55;">左侧选一个版本，这里显示它当时的正文。</span></div></div>' +
+        '<div style="flex:1;min-width:0;display:flex;flex-direction:column;min-height:0;">' +
+        '<div style="padding:12px 14px;font-weight:600;font-size:13px;border-bottom:1px solid rgba(0,0,0,0.08);display:flex;justify-content:space-between;align-items:center;">' +
+        '<span>当前内容</span><span style="font-weight:400;font-size:11.5px;opacity:.6;">' + currentText.replace(/\s/g, '').length + ' 字</span></div>' +
+        '<div class="chv-cur-body" style="flex:1;overflow-y:auto;padding:16px 18px;font-size:14px;line-height:1.8;white-space:pre-wrap;">' + (currentText || '<span style="opacity:.55;">当前章节还没有内容</span>') + '</div>' +
+        '</div></div>';
+}
+
+function bindChapterHistoryColumns(container, bookId, chapterId, currentHtml, allowRestore) {
+    var versions = ChapterHistory.readList(bookId, chapterId).slice().reverse();
+    var items = container.querySelectorAll('.chv-item');
+    var oldHead = container.querySelector('.chv-old-head');
+    var oldBody = container.querySelector('.chv-old-body');
+
+    function select(index) {
+        var v = versions[index];
+        if (!v || !oldBody) return;
+        for (var i = 0; i < items.length; i++) {
+            var on = i === index;
+            items[i].style.background = on ? 'rgba(42,141,232,0.12)' : 'transparent';
+            items[i].style.borderLeftColor = on ? '#2a8de8' : 'transparent';
+        }
+        var text = ChapterHistory.htmlToText(v.content);
+        if (oldHead) {
+            oldHead.innerHTML = '历史版本 · ' + (v.time || '') + ' · ' + (v.words || 0) + ' 字' +
+                (allowRestore ? '<button class="chv-restore" style="float:right;padding:4px 10px;border:none;border-radius:4px;background:#2a8de8;color:#fff;cursor:pointer;font-size:12px;">恢复此版本</button>' : '');
+        }
+        oldBody.textContent = text || '（该版本内容为空）';
+        var restoreBtn = oldBody.parentNode.querySelector('.chv-restore');
+        if (restoreBtn) {
+            restoreBtn.onclick = function () {
+                if (!confirm('用这个版本覆盖当前正文？当前内容会作为新版本保留在列表里。')) return;
+                var editor = document.getElementById('editor');
+                if (editor) {
+                    ChapterHistory.record(bookId, chapterId, editor.innerHTML);
+                    editor.innerHTML = v.content;
+                    if (typeof saveCurrentChapter === 'function') saveCurrentChapter();
+                    if (typeof updateWordCount === 'function') updateWordCount();
+                    wpsToast('已恢复到 ' + (v.time || '所选版本'));
+                    closeChapterHistoryFloat();
+                }
+            };
+        }
+    }
+
+    for (var i = 0; i < items.length; i++) {
+        items[i].onclick = (function (idx) { return function () { select(idx); }; })(i);
+    }
+    if (items.length) select(0);
+}
+
+// ---------- 三种形态 ----------
+function closeChapterHistoryFloat() {
+    var el = document.getElementById('chapterHistoryFloat');
+    if (el) el.remove();
+}
+
+var __chvLastOpenAt = 0;
+
+function openChapterHistoryFloat() {
+    closeChapterHistoryFloat();
+    __chvLastOpenAt = Date.now();
+    var bookId = (typeof currentBookId !== 'undefined') ? currentBookId : null;
+    var chapterId = (typeof currentChapterId !== 'undefined') ? currentChapterId : null;
+    var editor = document.getElementById('editor');
+    var currentHtml = editor ? editor.innerHTML : '';
+
+    var panel = document.createElement('div');
+    panel.id = 'chapterHistoryFloat';
+    panel.style.cssText = 'position:fixed; right:24px; top:96px; bottom:24px; width:min(1080px, 84vw); background:rgba(255,255,255,0.98); color:#1f2937; border-radius:0; box-shadow:0 24px 60px rgba(15,23,42,0.28); z-index:100004; display:flex; flex-direction:column; overflow:hidden; border:1px solid rgba(0,0,0,0.08);';
+    panel.innerHTML =
+        '<div style="display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid rgba(0,0,0,0.08);">' +
+        '<strong style="font-size:14px;">🕘 章节历史</strong>' +
+        '<div style="display:flex;gap:8px;align-items:center;">' +
+        '<button id="chvOpenTab" style="padding:5px 12px;border:1px solid rgba(0,0,0,0.12);background:#fff;border-radius:4px;cursor:pointer;font-size:12px;">标签页打开</button>' +
+        '<button id="chvOpenPanel" style="padding:5px 12px;border:1px solid rgba(0,0,0,0.12);background:#fff;border-radius:4px;cursor:pointer;font-size:12px;">独立面板</button>' +
+        '<button id="chvClose" style="background:none;border:none;font-size:18px;cursor:pointer;color:#6b7280;">✕</button>' +
+        '</div></div>' +
+        '<div style="flex:1;min-height:0;overflow:hidden;">' + chapterHistoryColumnsHtml(bookId, chapterId, currentHtml) + '</div>';
+
+    document.body.appendChild(panel);
+    bindChapterHistoryColumns(panel, bookId, chapterId, currentHtml, true);
+    document.getElementById('chvClose').onclick = closeChapterHistoryFloat;
+    document.getElementById('chvOpenTab').onclick = function () { closeChapterHistoryFloat(); openChapterHistoryTab(); };
+    document.getElementById('chvOpenPanel').onclick = function () { openChapterHistoryWindow(); };
+}
+
+function openChapterHistoryTab() {
+    var tabId = 'chapter-history';
+    var pagesContainer = document.getElementById('pagesContainer');
+    if (!pagesContainer) { openChapterHistoryFloat(); return; }
+    var bookId = (typeof currentBookId !== 'undefined') ? currentBookId : null;
+    var chapterId = (typeof currentChapterId !== 'undefined') ? currentChapterId : null;
+    var editor = document.getElementById('editor');
+    var currentHtml = editor ? editor.innerHTML : '';
+
+    var pageDiv = document.querySelector('.page[data-page="' + tabId + '"]');
+    if (!pageDiv) {
+        pageDiv = document.createElement('div');
+        pageDiv.className = 'page';
+        pageDiv.setAttribute('data-page', tabId);
+        pagesContainer.appendChild(pageDiv);
+    }
+    pageDiv.innerHTML = '<div style="height:100%;display:flex;flex-direction:column;padding:12px 16px;">' +
+        '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">' +
+        '<strong style="font-size:14px;">🕘 章节历史</strong>' +
+        '<button id="chvTabOpenPanel" style="padding:5px 12px;border:1px solid rgba(0,0,0,0.12);background:#fff;border-radius:4px;cursor:pointer;font-size:12px;">独立面板打开</button>' +
+        '</div><div style="flex:1;min-height:0;border:1px solid rgba(0,0,0,0.08);">' + chapterHistoryColumnsHtml(bookId, chapterId, currentHtml) + '</div></div>';
+
+    if (typeof getTabById === 'function' && !getTabById(tabId)) {
+        openTabs.push({ id: tabId, title: '章节历史', type: 'page', pageId: tabId });
+    }
+    if (typeof renderTabs === 'function') renderTabs();
+    if (typeof switchToTab === 'function') switchToTab(tabId);
+    bindChapterHistoryColumns(pageDiv, bookId, chapterId, currentHtml, true);
+    var btn = document.getElementById('chvTabOpenPanel');
+    if (btn) btn.onclick = openChapterHistoryWindow;
+}
+
+function openChapterHistoryWindow() {
+    if (typeof openPanelWindow !== 'function') { wpsToast('当前环境无法打开独立面板', 'error'); return; }
+    var bookId = (typeof currentBookId !== 'undefined') ? currentBookId : null;
+    var chapterId = (typeof currentChapterId !== 'undefined') ? currentChapterId : null;
+    var editor = document.getElementById('editor');
+    var currentHtml = editor ? editor.innerHTML : '';
+    var versions = ChapterHistory.readList(bookId, chapterId).slice().reverse().map(function (v) {
+        return { time: v.time || '', words: v.words || 0, title: v.title || '', text: ChapterHistory.htmlToText(v.content) };
+    });
+    var currentText = ChapterHistory.htmlToText(currentHtml);
+    var theme = (typeof getPanelTheme === 'function') ? getPanelTheme() : null;
+    var c = (theme && theme.colors) ? theme.colors : { bg: '#f0f2f5', panel: '#fff', border: 'rgba(0,0,0,0.08)', text: '#333', textSecondary: '#888' };
+
+    var html = '<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><title>章节历史</title><style>' +
+        'body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:' + c.bg + ';color:' + c.text + ';height:100vh;overflow:hidden;}' +
+        '.wrap{display:flex;height:100vh;}.col{display:flex;flex-direction:column;min-height:0;}' +
+        '.list{width:230px;flex:0 0 230px;border-right:1px solid ' + c.border + ';background:' + c.panel + ';}' +
+        '.list .head,.mid .head,.cur .head{padding:12px 14px;font-weight:600;font-size:13px;border-bottom:1px solid ' + c.border + ';background:' + c.panel + ';}' +
+        '.list .items{flex:1;overflow-y:auto;padding:8px;}' +
+        '.item{display:block;width:100%;text-align:left;padding:9px 10px;margin-bottom:6px;border:0;border-left:3px solid transparent;background:transparent;cursor:pointer;color:inherit;}' +
+        '.item.active{background:rgba(42,141,232,0.12);border-left-color:#2a8de8;}' +
+        '.item .t{display:flex;justify-content:space-between;font-size:12px;font-weight:500;}' +
+        '.mid{flex:1;min-width:0;border-right:1px solid ' + c.border + ';}.cur{flex:1;min-width:0;}' +
+        '.body{flex:1;overflow-y:auto;padding:16px 18px;font-size:14px;line-height:1.8;white-space:pre-wrap;}' +
+        '</style></head><body><div class="wrap">' +
+        '<div class="col list"><div class="head">🕘 修改记录（' + versions.length + '）</div><div class="items" id="items"></div></div>' +
+        '<div class="col mid"><div class="head" id="midHead">历史版本</div><div class="body" id="midBody">左侧选一个版本</div></div>' +
+        '<div class="col cur"><div class="head">当前内容（' + currentText.replace(/\s/g, '').length + ' 字）</div><div class="body">' + escapeHtml(currentText) + '</div></div>' +
+        '</div><script>' +
+        'var V=' + JSON.stringify(versions).replace(/</g, '\\u003c') + ';' +
+        'var listEl=document.getElementById("items");' +
+        'if(!V.length){listEl.innerHTML="<div style=\\"padding:18px;font-size:12px;opacity:.6;text-align:center;\\">还没有历史版本</div>";}' +
+        'V.forEach(function(v,i){var b=document.createElement("button");b.className="item";' +
+        'b.innerHTML="<div class=\\"t\\"><span>"+v.time+"</span><span>"+v.words+"字</span></div>";' +
+        'b.onclick=function(){document.querySelectorAll(".item").forEach(function(x){x.classList.remove("active");});b.classList.add("active");' +
+        'document.getElementById("midHead").textContent="历史版本 · "+v.time+" · "+v.words+" 字";' +
+        'document.getElementById("midBody").textContent=v.text||"（空）";};' +
+        'listEl.appendChild(b);});' +
+        'if(V.length){listEl.firstChild.click();}' +
+        '<\\/script></body></html>';
+
+    openPanelWindow({ name: 'chapter-history', html: html, width: 1180, height: 760 });
+}
+
+// 兜底：如果工具条是动态渲染、上面的 toolSidebarMap 绑定没挂上，这里用事件委托打开
+document.addEventListener('click', function (e) {
+    var item = e.target && e.target.closest ? e.target.closest('.sidebar-tool-item[data-tool="history"]') : null;
+    if (!item) return;
+    if (Date.now() - (window.__chvLastHandledAt || 0) < 500) return; // 已被 toolSidebarMap 处理，避免重复开/关
+    var floatEl = document.getElementById('chapterHistoryFloat');
+    if (floatEl) { floatEl.remove(); return; }
+    openChapterHistoryFloat();
+});
+
+// 入口同时登记到 books.js 的工具映射（存在则优先走那边）
+window.ChapterHistory = ChapterHistory;
+window.openChapterHistoryFloat = openChapterHistoryFloat;
+window.openChapterHistoryTab = openChapterHistoryTab;
+window.openChapterHistoryWindow = openChapterHistoryWindow;
