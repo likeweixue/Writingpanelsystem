@@ -3,6 +3,7 @@
 function handleToolbarAction(action) {
     console.log('点击:', action);
     switch(action) {
+        case 'navigator': if (typeof openNavigatorPanel === 'function') openNavigatorPanel(); break;
         case 'import': importFile(); break;
         case 'importImage': importImage(); break;
         case 'fullscreen': toggleFullscreen(); break;
@@ -430,90 +431,78 @@ function compressAndSaveImage(file, editor, originalRange, insertAtCursor) {
 }
 
 function insertImageIntoEditor(imagePath, originalName, editor, originalRange, insertAtCursor) {
-    // 使用默认名称，不再使用 prompt（Electron 中已禁用）
-    var caption = originalName || '图片';
-    
-    // 如果需要用户输入，可以使用自定义对话框，这里简化处理
-    // 可选：使用一个简单的输入框替代 prompt
-    
-    var imgElement = document.createElement('img');
-    
-    // 处理图片路径
-    if (imagePath.startsWith('data:image')) {
-        imgElement.src = imagePath;
-    } else if (imagePath.startsWith('file://')) {
-        imgElement.src = imagePath;
-    } else if (window.electron && window.electron.platform) {
-        // 在 Electron 中，直接使用 file:// 协议
-        imgElement.src = 'file://' + imagePath;
-    } else {
-        imgElement.src = imagePath;
-    }
-    
-    imgElement.style.maxWidth = '100%';
-    imgElement.style.height = 'auto';
-    imgElement.style.borderRadius = '8px';
-    imgElement.style.margin = '8px 0';
-    imgElement.style.boxShadow = '0 2px 8px rgba(0,0,0,0.1)';
-    imgElement.setAttribute('alt', originalName);
-    
-    var container = document.createElement('div');
-    container.style.margin = '12px 0';
-    container.style.textAlign = 'center';
-    container.appendChild(imgElement);
-    
-    if (caption && caption.trim()) {
-        var captionSpan = document.createElement('div');
-        captionSpan.textContent = caption.trim();
-        captionSpan.style.fontSize = '12px';
-        captionSpan.style.color = '#888';
-        captionSpan.style.marginTop = '4px';
-        container.appendChild(captionSpan);
-    }
-    
-    // 如果没有 editor，从 DOM 获取
     if (!editor) {
         editor = document.getElementById('editor');
-        if (!editor) {
-            alert('未找到编辑器，请先打开一个章节');
-            return;
-        }
     }
-    
+    if (!editor) {
+        wpsToast('未找到编辑器，请先打开一个章节', 'error');
+        return;
+    }
+
+    // 统一成可编辑状态：图片本身 contenteditable=false，外层包一层方便做浮动定位
+    var wrap = document.createElement('span');
+    wrap.className = 'wps-img-wrap';
+    wrap.style.cssText = 'position:relative; display:inline-block; margin:12px 0;';
+    wrap.setAttribute('contenteditable', 'false');
+
+    var imgElement = document.createElement('img');
+    var srcValue = imagePath || '';
+    if (srcValue.startsWith('data:image') || srcValue.startsWith('file://') || srcValue.startsWith('http')) {
+        imgElement.src = srcValue;
+    } else if (window.electron && window.electron.platform) {
+        imgElement.src = 'file://' + srcValue;
+    } else {
+        imgElement.src = srcValue;
+    }
+    imgElement.className = 'wps-editor-img';
+    imgElement.setAttribute('data-float', 'above');
+    imgElement.style.cssText = 'max-width:100%; height:auto; border-radius:8px; margin:0; box-shadow:0 2px 8px rgba(0,0,0,0.12); cursor:pointer;';
+    imgElement.setAttribute('alt', originalName || '图片');
+    wrap.appendChild(imgElement);
+
+    // 插入位置：优先光标处，否则追加到末尾
+    var inserted = false;
     try {
-        if (insertAtCursor && originalRange && originalRange.commonAncestorContainer) {
+        if (insertAtCursor && originalRange && originalRange.commonAncestorContainer && editor.contains(originalRange.commonAncestorContainer)) {
             var insertRange = originalRange.cloneRange();
-            insertRange.insertNode(container);
-            var br = document.createElement('br');
-            insertRange.setStartAfter(container);
-            insertRange.insertNode(br);
-            insertRange.setStartAfter(br);
-            insertRange.collapse(true);
-            var selection = window.getSelection();
-            if (selection && typeof selection.removeAllRanges === 'function') {
-                selection.removeAllRanges();
-                selection.addRange(insertRange);
-            }
-        } else {
-            editor.appendChild(container);
-            editor.appendChild(document.createElement('br'));
-            editor.scrollTop = editor.scrollHeight;
+            insertRange.deleteContents();
+            insertRange.insertNode(wrap);
+            inserted = true;
         }
-    } catch(err) {
-        console.warn('插入图片失败，尝试在末尾插入:', err);
-        editor.appendChild(container);
-        editor.appendChild(document.createElement('br'));
+    } catch (err) {
+        inserted = false;
     }
-    
+    if (!inserted) {
+        editor.appendChild(wrap);
+    }
+
+    // 关键：图片后面补一个空段落并把光标放进去，否则插完图片会「输入不了」
+    var after = document.createElement('p');
+    after.innerHTML = '<br>';
+    if (wrap.parentNode) {
+        wrap.parentNode.insertBefore(after, wrap.nextSibling);
+    } else {
+        editor.appendChild(after);
+    }
+
+    try {
+        var selection = window.getSelection();
+        var caret = document.createRange();
+        caret.setStart(after, 0);
+        caret.collapse(true);
+        selection.removeAllRanges();
+        selection.addRange(caret);
+        editor.focus();
+    } catch (e) {}
+
     if (typeof window.saveCurrentChapter === 'function') {
         window.saveCurrentChapter();
     }
-    
     if (typeof window.updateWordCount === 'function') {
         window.updateWordCount();
     }
-    
-    alert('图片已插入成功！');
+
+    wpsToast('图片已插入：点一下图片可拖角缩放，右上角「⋮」可设浮于文字上方/下方');
 }
 
 function insertImageAsBase64(base64Data, originalName, editor, originalRange, insertAtCursor) {
@@ -1299,7 +1288,7 @@ function openFontPanel() {
                 spaceLines: spaceLinesSelect ? parseInt(spaceLinesSelect.value) : 2
             };
             saveFormatSettingsToLocal(settings);
-            alert('排版设置已保存！');
+            wpsToast('排版设置已保存并生效');
         };
     }
 }
@@ -1695,62 +1684,133 @@ function countTotalChapters(book) {
 function openSeclusionPanel() {
     var panel = document.getElementById('seclusionSlidePanel');
     if (panel) { panel.remove(); return; }
-    
-    // 与字体面板一致：从右侧滑入并覆盖右侧边栏，顶部紧贴主工具栏下沿
+
     var mainToolbar = document.getElementById('mainToolbar');
     var toolbarRect = mainToolbar && mainToolbar.classList.contains('visible')
         ? mainToolbar.getBoundingClientRect() : null;
     var topPos = toolbarRect && toolbarRect.height > 0 ? Math.round(toolbarRect.bottom) : 80;
-    
+
     var html = '<div id="seclusionSlidePanel" style="position: fixed; right: 0; top: ' + topPos + 'px; width: 340px; height: calc(100vh - ' + topPos + 'px); background: var(--panel-bg, rgba(255, 255, 255, 0.95)); backdrop-filter: blur(8px); border-radius: 0px; z-index: 1000; display: flex; flex-direction: column; animation: wpsSlideInRight 0.24s ease-out;">' +
         '<div class="right-slide-panel-header" style="padding: 16px; border-bottom: 1px solid var(--border-color, rgba(0,0,0,0.1)); display: flex; justify-content: space-between; align-items: center;"><h3 style="margin:0;">闭关修炼</h3><button class="right-slide-panel-close" style="background:none; border:none; font-size:20px; cursor:pointer; color: var(--text-color, #333);">✕</button></div>' +
         '<div class="right-slide-panel-content" style="flex:1; overflow-y:auto; padding: 20px;">' +
-        '<label style="display:block; margin-bottom:8px;">目标字数：</label><input type="number" id="seclusionGoal" value="3000" style="width:100%; margin-bottom:16px; padding:8px; border-radius:6px; border:1px solid #ddd;">' +
-        '<label style="display:block; margin-bottom:8px;">自动出关时间（小时）：</label><input type="number" id="seclusionTimeout" value="0" style="width:100%; margin-bottom:16px; padding:8px; border-radius:6px; border:1px solid #ddd;">' +
-        '<div id="seclusionProgress" style="display:none;"><div>进度：<span id="seclusionCurrent">0</span> / <span id="seclusionGoalDisplay">3000</span></div><div style="height:8px; background:#ddd; margin-top:8px; border-radius:4px;"><div id="seclusionProgressFill" style="height:100%; width:0%; background:#007aff; border-radius:4px;"></div></div></div>' +
-        '<button id="startSeclusionBtn" class="btn-primary" style="width:100%; padding:10px; margin-top:12px; background:#9b784e; color:white; border:none; border-radius:8px; cursor:pointer;">开始闭关</button>' +
+        '<label style="display:block; margin-bottom:8px;">🎯 目标字数：</label><input type="number" id="seclusionGoal" value="3000" min="1" style="width:100%; margin-bottom:16px; padding:8px; border-radius:6px; border:1px solid #ddd;">' +
+        '<label style="display:block; margin-bottom:8px;">⏱️ 自动出关时间：</label>' +
+        '<div style="display:flex; gap:8px; margin-bottom:16px;">' +
+        '<input type="number" id="seclusionTimeout" value="60" min="0" style="flex:1; padding:8px; border-radius:6px; border:1px solid #ddd;">' +
+        '<select id="seclusionTimeoutUnit" style="width:96px; padding:8px; border-radius:6px; border:1px solid #ddd;"><option value="minute" selected>分钟</option><option value="hour">小时</option></select>' +
+        '</div>' +
+        '<div style="font-size:12px; color:#888; margin-bottom:16px; line-height:1.6;">💡 闭关 = 全屏专注：软件内不能关闭窗口，先点右下角「结束闭关」才退得出去（任务管理器/关机不受限制）。时间填 0 表示不限时。</div>' +
+        '<button id="startSeclusionBtn" class="btn-primary" style="width:100%; padding:10px; margin-top:4px; background:#9b784e; color:white; border:none; border-radius:8px; cursor:pointer;">开始闭关</button>' +
         '<button id="stopSeclusionBtn" class="btn-danger" style="width:100%; padding:10px; margin-top:8px; background:#dc3545; color:white; border:none; border-radius:8px; cursor:pointer; display:none;">结束闭关</button></div></div>';
-    
+
     document.body.insertAdjacentHTML('beforeend', html);
     var panelEl = document.getElementById('seclusionSlidePanel');
-    panelEl.querySelector('.right-slide-panel-close').onclick = function() { if (seclusionActive) endSeclusion(false); panelEl.remove(); };
-    panelEl.querySelector('#startSeclusionBtn').onclick = function() { startSeclusion(); panelEl.remove(); };
-    panelEl.querySelector('#stopSeclusionBtn').onclick = function() { endSeclusion(false); alert('闭关已结束'); panelEl.remove(); };
+    panelEl.querySelector('.right-slide-panel-close').onclick = function () { panelEl.remove(); };
+    panelEl.querySelector('#startSeclusionBtn').onclick = function () { startSeclusion(); panelEl.remove(); };
+    panelEl.querySelector('#stopSeclusionBtn').onclick = function () { endSeclusion(false); panelEl.remove(); };
 }
 
 var seclusionActive = false, seclusionTimer = null, seclusionCheckInterval = null;
+var seclusionStartWords = 0, seclusionGoalWords = 0, seclusionDeadline = 0;
+
+function seclusionTimestamp() {
+    return Date.now();
+}
 
 function startSeclusion() {
-    var goal = parseInt(document.getElementById('seclusionGoal').value);
-    var timeout = parseInt(document.getElementById('seclusionTimeout').value);
-    if (isNaN(goal) || goal <= 0) { alert('请输入有效目标字数'); return; }
+    var goalInput = document.getElementById('seclusionGoal');
+    var timeoutInput = document.getElementById('seclusionTimeout');
+    var unitSelect = document.getElementById('seclusionTimeoutUnit');
+    var goal = goalInput ? parseInt(goalInput.value, 10) : 3000;
+    var timeoutValue = timeoutInput ? parseFloat(timeoutInput.value) : 0;
+    var unit = unitSelect ? unitSelect.value : 'minute';
+    if (isNaN(goal) || goal <= 0) { wpsToast('请输入有效目标字数', 'error'); return; }
+    if (isNaN(timeoutValue) || timeoutValue < 0) timeoutValue = 0;
+
     seclusionActive = true;
-    var startWords = getCurrentWordCount();
-    document.getElementById('seclusionProgress').style.display = 'block';
-    document.getElementById('seclusionGoalDisplay').innerText = goal;
-    document.getElementById('startSeclusionBtn').style.display = 'none';
-    document.getElementById('stopSeclusionBtn').style.display = 'block';
-    if (timeout > 0) seclusionTimer = setTimeout(function() { if (seclusionActive) { endSeclusion(false); alert('时间到，自动出关！'); } }, timeout * 3600000);
+    seclusionGoalWords = goal;
+    seclusionStartWords = getCurrentWordCount();
+    var timeoutMs = timeoutValue * (unit === 'hour' ? 3600000 : 60000);
+    seclusionDeadline = timeoutMs > 0 ? seclusionTimestamp() + timeoutMs : 0;
+
+    // 全屏 + 软件内禁止退出（主进程拦截 close）
+    if (window.electron && window.electron.setSeclusion) {
+        window.electron.setSeclusion(true);
+    }
+    if (window.electron && window.electron.onSeclusionBlocked) {
+        window.electron.onSeclusionBlocked(function () {
+            wpsToast('闭关中不能关闭窗口，请先点「结束闭关」', 'warn');
+        });
+    }
+
+    renderSeclusionHud();
+
+    if (seclusionTimer) clearTimeout(seclusionTimer);
     if (seclusionCheckInterval) clearInterval(seclusionCheckInterval);
-    seclusionCheckInterval = setInterval(function() {
+    seclusionCheckInterval = setInterval(function () {
         if (!seclusionActive) { clearInterval(seclusionCheckInterval); return; }
-        var current = getCurrentWordCount();
-        var progress = Math.min(100, (current - startWords) / goal * 100);
-        document.getElementById('seclusionCurrent').innerText = current - startWords;
-        document.getElementById('seclusionProgressFill').style.width = progress + '%';
-        if (current - startWords >= goal) { endSeclusion(true); alert('恭喜！完成闭关目标！'); clearInterval(seclusionCheckInterval); }
+        var written = getCurrentWordCount() - seclusionStartWords;
+        var percent = Math.min(100, Math.max(0, written / seclusionGoalWords * 100));
+        var fill = document.getElementById('seclusionHudFill');
+        var countEl = document.getElementById('seclusionHudCount');
+        var leftEl = document.getElementById('seclusionHudLeft');
+        if (fill) fill.style.width = percent + '%';
+        if (countEl) countEl.textContent = written + ' / ' + seclusionGoalWords + ' 字';
+        if (leftEl) {
+            if (seclusionDeadline) {
+                var remain = Math.max(0, seclusionDeadline - seclusionTimestamp());
+                var totalSec = Math.floor(remain / 1000);
+                var hh = Math.floor(totalSec / 3600);
+                var mm = Math.floor((totalSec % 3600) / 60);
+                var ss = totalSec % 60;
+                leftEl.textContent = '剩余 ' + (hh > 0 ? hh + ' 时 ' : '') + mm + ' 分 ' + ss + ' 秒';
+            } else {
+                leftEl.textContent = '不限时';
+            }
+        }
+        if (written >= seclusionGoalWords) {
+            endSeclusion(true);
+            wpsToast('恭喜！闭关目标已完成 ' + written + ' 字');
+        } else if (seclusionDeadline && seclusionTimestamp() >= seclusionDeadline) {
+            endSeclusion(false);
+            wpsToast('时间到，已自动出关');
+        }
     }, 1000);
+
+    wpsToast('闭关开始：全屏专注中，先在右下角点「结束闭关」才能退出');
+}
+
+function renderSeclusionHud() {
+    var old = document.getElementById('seclusionHud');
+    if (old) old.remove();
+    var hud = document.createElement('div');
+    hud.id = 'seclusionHud';
+    hud.style.cssText = 'position:fixed; right:24px; bottom:24px; z-index:100002; width:260px; padding:14px 16px; border-radius:14px; background:rgba(28,28,32,0.92); color:#fff; box-shadow:0 16px 40px rgba(0,0,0,0.35); font-size:12px; backdrop-filter:blur(10px);';
+    hud.innerHTML =
+        '<div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:8px;">' +
+        '<strong style="font-size:13px;">🧘 闭关中</strong><span id="seclusionHudLeft" style="opacity:.75;">不限时</span></div>' +
+        '<div id="seclusionHudCount" style="margin-bottom:8px;">0 / ' + seclusionGoalWords + ' 字</div>' +
+        '<div style="height:6px; background:rgba(255,255,255,0.18); border-radius:999px; overflow:hidden; margin-bottom:12px;">' +
+        '<div id="seclusionHudFill" style="height:100%; width:0%; background:#6fd08c; border-radius:999px; transition:width .3s ease;"></div></div>' +
+        '<button id="seclusionHudStop" style="width:100%; padding:8px; border:none; border-radius:8px; background:#dc3545; color:#fff; cursor:pointer; font-size:12px;">结束闭关</button>';
+    document.body.appendChild(hud);
+    document.getElementById('seclusionHudStop').onclick = function () { endSeclusion(false); };
 }
 
 function endSeclusion(success) {
     seclusionActive = false;
-    if (seclusionTimer) clearTimeout(seclusionTimer);
+    if (seclusionTimer) { clearTimeout(seclusionTimer); seclusionTimer = null; }
+    if (seclusionCheckInterval) { clearInterval(seclusionCheckInterval); seclusionCheckInterval = null; }
+    if (window.electron && window.electron.setSeclusion) window.electron.setSeclusion(false);
+    var hud = document.getElementById('seclusionHud');
+    if (hud) hud.remove();
     var startBtn = document.getElementById('startSeclusionBtn');
     var stopBtn = document.getElementById('stopSeclusionBtn');
     if (startBtn) startBtn.style.display = 'block';
     if (stopBtn) stopBtn.style.display = 'none';
     var progressDiv = document.getElementById('seclusionProgress');
     if (progressDiv) progressDiv.style.display = 'none';
+    if (!success) wpsToast('闭关已结束');
 }
 
 function getCurrentWordCount() {
@@ -2587,3 +2647,22 @@ function syncEditorGridMetrics() {
         document.addEventListener('DOMContentLoaded', function() { applyEditorGridStyle(saved); });
     }
 })();
+
+// ========== 回车自动添加空行（排版设置里开启后生效） ==========
+document.addEventListener('keydown', function(e) {
+    if (e.key !== 'Enter' || e.isComposing) return;
+    if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+    var editor = document.getElementById('editor');
+    if (!editor || document.activeElement !== editor) return;
+    if (typeof loadFormatSettingsFromLocal !== 'function') return;
+    var formatSettings = loadFormatSettingsFromLocal();
+    if (!formatSettings || !formatSettings.autoSpace) return;
+    var blankLines = parseInt(formatSettings.spaceLines, 10);
+    if (!blankLines || blankLines < 1) blankLines = 1;
+    e.preventDefault();
+    var html = '';
+    for (var i = 0; i <= blankLines; i++) html += '<br>';
+    document.execCommand('insertHTML', false, html);
+    if (typeof updateWordCount === 'function') updateWordCount();
+    if (typeof saveCurrentChapter === 'function') saveCurrentChapter();
+});

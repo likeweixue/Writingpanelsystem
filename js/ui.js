@@ -423,6 +423,7 @@ function switchPage(pageId) {
         pageDiv.innerHTML = renderAboutPage();
         pagesContainer.appendChild(pageDiv);
         switchToTab(tabId);
+        setTimeout(function () { if (typeof initAboutUpdateCard === 'function') initAboutUpdateCard(); }, 50);
         return;
     }
 
@@ -465,7 +466,7 @@ function refreshPageTab(pageId) {
 }
 
 function renderAboutPage() {
-    var version = (window.electron && window.electron.appVersion) || '1.15.4';
+    var version = (window.electron && window.electron.appVersion) || '1.15.5';
     return '<div class="about-content" style="padding:40px; max-width:620px; margin:0 auto;">' +
         '<h2 style="font-size:24px; margin-bottom:8px;">写作面板系统 WritingPanelSystem</h2>' +
         '<p style="color:#888; margin-bottom:4px;">免费，开源，自由的写作软件</p>' +
@@ -475,6 +476,14 @@ function renderAboutPage() {
         '<p style="color:#888; margin-bottom:4px;">GitHub: <a href="https://github.com/likeweixue/Writingpanelsystem" target="_blank" rel="noopener" style="color:#007aff; text-decoration:none;">https://github.com/likeweixue/Writingpanelsystem</a></p>' +
         '<p style="color:#888; margin-bottom:4px;">开发者 麻昌生 · DeepSeek · WorkBuddy · Trae</p>' +
         '<p style="color:#888; margin-bottom:20px;">社区 QQ 群 1095036654</p>' +
+        '<div id="updateCard" style="margin-bottom:20px; padding:16px 18px; border-radius:12px; background:rgba(42,141,232,0.06); border:1px solid rgba(42,141,232,0.2);">' +
+        '<div style="display:flex; align-items:center; justify-content:space-between; gap:12px;">' +
+        '<div><div style="font-weight:600; font-size:14px;">🔄 版本更新</div>' +
+        '<div id="updateStatus" style="font-size:12px; color:#6b7280; margin-top:4px;">当前版本 v' + version + '，打开本页会自动检查新版本</div></div>' +
+        '<button id="checkUpdateBtn" style="padding:8px 16px; border:none; border-radius:8px; background:#2a8de8; color:#fff; cursor:pointer; font-size:13px; white-space:nowrap;">检查更新</button>' +
+        '</div>' +
+        '<div id="updateResult" style="display:none; margin-top:12px; font-size:13px;"></div>' +
+        '</div>' +
         '<div style="margin-top:30px; padding-top:20px; border-top:1px solid rgba(0,0,0,0.1);">' +
         '<h3 style="font-size:16px; margin-bottom:8px;">感谢以下作者</h3>' +
         '<p style="font-size:14px; line-height:1.8; color:#555;">风吹屁屁凉，泽墨川，【女频写手】长兮常相忆，读者读者读者读者读者读者读者作者男生，岚音</p>' +
@@ -568,3 +577,175 @@ function moveCompactTreeNode(config, sourceId, targetId) {
     config.save();
     config.render();
 }
+
+
+// ========== 版本检测与更新（无官网，直接用 GitHub Release） ==========
+function compareVersion(a, b) {
+    var pa = String(a || '').replace(/^v/, '').split('.').map(function (n) { return parseInt(n, 10) || 0; });
+    var pb = String(b || '').replace(/^v/, '').split('.').map(function (n) { return parseInt(n, 10) || 0; });
+    for (var i = 0; i < Math.max(pa.length, pb.length); i++) {
+        var x = pa[i] || 0, y = pb[i] || 0;
+        if (x > y) return 1;
+        if (x < y) return -1;
+    }
+    return 0;
+}
+
+function currentAppVersion() {
+    return (window.electron && window.electron.appVersion) || '1.15.5';
+}
+
+function initAboutUpdateCard() {
+    var btn = document.getElementById('checkUpdateBtn');
+    if (!btn) return;
+    btn.onclick = function () { runVersionCheck(true); };
+    if (!(window.electron && window.electron.checkUpdate)) {
+        var status = document.getElementById('updateStatus');
+        if (status) status.textContent = '网页预览模式无法检查更新，请在桌面端使用';
+        btn.disabled = true;
+        btn.style.opacity = '0.5';
+        return;
+    }
+    runVersionCheck(false);
+}
+
+function runVersionCheck(manual) {
+    var status = document.getElementById('updateStatus');
+    var result = document.getElementById('updateResult');
+    var btn = document.getElementById('checkUpdateBtn');
+    if (status) status.textContent = '正在检查更新…';
+    if (btn) { btn.disabled = true; btn.textContent = '检查中…'; }
+
+    window.electron.checkUpdate().then(function (res) {
+        if (btn) { btn.disabled = false; btn.textContent = '检查更新'; }
+        if (!res || !res.success) {
+            if (status) status.textContent = '检查失败：' + ((res && res.error) || '网络异常');
+            return;
+        }
+        var current = currentAppVersion();
+        var newer = compareVersion(res.latest, current) > 0;
+        window.__latestRelease = res;
+
+        if (!newer) {
+            if (status) status.textContent = '当前 v' + current + ' 已是最新版本';
+            if (result) result.style.display = 'none';
+            if (manual) wpsToast('已是最新版本 v' + current);
+            return;
+        }
+
+        if (status) status.textContent = '发现新版本 v' + res.latest + '（当前 v' + current + '）';
+        if (!result) return;
+        result.style.display = 'block';
+        result.innerHTML = '<div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">' +
+            '<span style="color:#1f7a3f; font-weight:600;">发现新版本 v' + res.latest + '</span>' +
+            '<button id="viewUpdateNotesBtn" style="padding:6px 14px; border:1px solid rgba(42,141,232,0.5); background:#fff; color:#2a8de8; border-radius:8px; cursor:pointer; font-size:12.5px;">查看更新说明</button>' +
+            '<button id="downloadUpdateBtn" style="padding:6px 14px; border:none; background:#2a8de8; color:#fff; border-radius:8px; cursor:pointer; font-size:12.5px;">下载并更新</button>' +
+            '</div>' +
+            '<div style="margin-top:8px; font-size:11.5px; color:#6b7280; line-height:1.6;">更新方式：下载安装包后覆盖安装即可，本地书籍与设置保存在本机，会原样保留（无损更新）。</div>';
+
+        var notesBtn = document.getElementById('viewUpdateNotesBtn');
+        if (notesBtn) notesBtn.onclick = function () { openUpdateNotesTab(res); };
+        var dlBtn = document.getElementById('downloadUpdateBtn');
+        if (dlBtn) dlBtn.onclick = function () { downloadLatestUpdate(dlBtn); };
+        if (manual) wpsToast('发现新版本 v' + res.latest);
+    }).catch(function (err) {
+        if (btn) { btn.disabled = false; btn.textContent = '检查更新'; }
+        if (status) status.textContent = '检查失败：' + err.message;
+    });
+}
+
+function markdownLiteToHtml(md) {
+    var text = String(md || '');
+    var esc = text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    esc = esc.replace(/^###### (.*)$/gm, '<h5>$1</h5>')
+        .replace(/^##### (.*)$/gm, '<h5>$1</h5>')
+        .replace(/^#### (.*)$/gm, '<h4>$1</h4>')
+        .replace(/^### (.*)$/gm, '<h3>$1</h3>')
+        .replace(/^## (.*)$/gm, '<h2>$1</h2>')
+        .replace(/^# (.*)$/gm, '<h2>$1</h2>')
+        .replace(/^\s*[-*] (.*)$/gm, '<li>$1</li>')
+        .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+        .replace(/`([^`]+)`/g, '<code>$1</code>')
+        .replace(/\[([^\]]+)\]\((https?:[^)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>')
+        .replace(/(<li>[\s\S]*?<\/li>)/g, '<ul>$1</ul>')
+        .replace(/\n{2,}/g, '</p><p>');
+    return '<p>' + esc + '</p>';
+}
+
+function openUpdateNotesTab(info) {
+    var tabId = 'update-notes';
+    var pagesContainer = document.getElementById('pagesContainer');
+    if (!pagesContainer) return;
+    var pageDiv = document.querySelector('.page[data-page="update-notes"]');
+    if (!pageDiv) {
+        pageDiv = document.createElement('div');
+        pageDiv.className = 'page';
+        pageDiv.setAttribute('data-page', 'update-notes');
+        pagesContainer.appendChild(pageDiv);
+    }
+    pageDiv.innerHTML = '<div style="max-width:760px; margin:0 auto; padding:32px 28px; line-height:1.8;">' +
+        '<h2 style="font-size:22px; margin-bottom:6px;">' + (info.name || ('新版本 v' + info.latest)) + '</h2>' +
+        '<div style="font-size:12.5px; color:#888; margin-bottom:18px;">版本 v' + info.latest + (info.publishedAt ? ' · 发布于 ' + String(info.publishedAt).slice(0, 10) : '') + '</div>' +
+        '<div style="font-size:14.5px;">' + markdownLiteToHtml(info.notes) + '</div>' +
+        '<div style="margin-top:24px; display:flex; gap:12px;">' +
+        '<button id="notesDownloadBtn" style="padding:10px 20px; border:none; border-radius:10px; background:#2a8de8; color:#fff; cursor:pointer; font-size:14px;">下载并更新</button>' +
+        '<a href="' + (info.url || '') + '" target="_blank" rel="noopener" style="padding:10px 20px; border:1px solid rgba(0,0,0,0.12); border-radius:10px; color:#374151; text-decoration:none; font-size:14px;">在 GitHub 查看</a>' +
+        '</div></div>';
+
+    if (!getTabById(tabId)) {
+        openTabs.push({ id: tabId, title: '新版本 v' + info.latest, type: 'page', pageId: tabId });
+    } else {
+        var t = getTabById(tabId);
+        if (t) t.title = '新版本 v' + info.latest;
+    }
+    renderTabs();
+    switchToTab(tabId);
+    var btn = document.getElementById('notesDownloadBtn');
+    if (btn) btn.onclick = function () { downloadLatestUpdate(btn); };
+}
+
+function pickUpdateAsset(info) {
+    var assets = (info && info.assets) || [];
+    var platform = (window.electron && window.electron.platform) || '';
+    function find(re) { for (var i = 0; i < assets.length; i++) { if (re.test(assets[i].name)) return assets[i]; } return null; }
+    if (platform === 'win32') return find(/\.exe$/i);
+    if (platform === 'darwin') {
+        var arm = find(/arm64.*\.dmg$/i) || find(/\.dmg$/i);
+        return arm;
+    }
+    return find(/\.dmg$/i) || find(/\.exe$/i);
+}
+
+function downloadLatestUpdate(btn) {
+    var info = window.__latestRelease;
+    if (!info) { wpsToast('请先检查更新', 'warn'); return; }
+    var asset = pickUpdateAsset(info);
+    if (!asset) { wpsToast('这个版本没有找到适合当前系统的安装包', 'error'); return; }
+    var oldText = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = '下载中…';
+    window.electron.downloadUpdate(asset.url, asset.name).then(function (res) {
+        btn.disabled = false;
+        btn.textContent = oldText;
+        if (res && res.redirect) {
+            window.electron.downloadUpdate(res.redirect, asset.name).then(function (res2) {
+                if (res2 && res2.success) {
+                    wpsToast('安装包已下载，打开即可覆盖安装');
+                    if (window.electron.revealPath) window.electron.revealPath(res2.path);
+                } else {
+                    wpsToast('下载失败：' + ((res2 && res2.error) || '未知错误'), 'error');
+                }
+            });
+            return;
+        }
+        if (res && res.success) {
+            wpsToast('安装包已下载到「下载」文件夹，打开即可覆盖安装');
+            if (window.electron.revealPath) window.electron.revealPath(res.path);
+        } else {
+            wpsToast('下载失败：' + ((res && res.error) || '未知错误'), 'error');
+        }
+    });
+}
+
+window.initAboutUpdateCard = initAboutUpdateCard;
+window.openUpdateNotesTab = openUpdateNotesTab;

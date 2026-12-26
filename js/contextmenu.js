@@ -80,46 +80,77 @@ function getColorFromBg(bgColor) {
 // ========== 标记颜色功能 ==========
 
 function applyMarkColor(colorHex) {
-    var range = getSelectedRange();
-    if (!range) {
-        showContextToast('⚠️ 请先选中文字');
-        return;
-    }
-    
     var editor = document.getElementById('editor');
     if (!editor) return;
-    
     var selection = window.getSelection();
-    var text = selection.toString();
-    if (!text) {
+    if (!selection || selection.rangeCount === 0) {
         showContextToast('⚠️ 请先选中文字');
         return;
     }
-    
+    var range = selection.getRangeAt(0);
+    if (range.collapsed || !selection.toString().trim()) {
+        showContextToast('⚠️ 请先选中文字');
+        return;
+    }
+    if (!editor.contains(range.commonAncestorContainer)) {
+        showContextToast('⚠️ 请在正文里选中文字');
+        return;
+    }
+
     var bg = hexToRgba(colorHex, 0.25);
-    
-    var mark = document.createElement('span');
-    mark.className = 'text-marker';
-    mark.style.cssText = 'background:' + bg + ';border-left:3px solid ' + colorHex + ';padding:0 4px;border-radius:2px;display:inline;';
-    mark.setAttribute('data-color', colorHex);
-    mark.textContent = text;
-    
-    range.deleteContents();
-    range.insertNode(mark);
-    
-    var space = document.createTextNode(' ');
-    range.setStartAfter(mark);
-    range.insertNode(space);
-    
-    range.setStartAfter(space);
-    range.collapse(true);
-    selection.removeAllRanges();
-    selection.addRange(range);
-    
+    // 按文本节点逐段包裹：整段选区都会变色，不会只染开头一小截
+    var startContainer = range.startContainer;
+    var endContainer = range.endContainer;
+    var startOffset = range.startOffset;
+    var endOffset = range.endOffset;
+
+    var walker = document.createTreeWalker(editor, NodeFilter.SHOW_TEXT, null);
+    var targets = [];
+    var node;
+    while ((node = walker.nextNode())) {
+        if (!range.intersectsNode(node)) continue;
+        if (!node.nodeValue || !node.nodeValue.length) continue;
+        targets.push(node);
+    }
+
+    var wrapped = [];
+    targets.forEach(function(textNode) {
+        var from = textNode === startContainer ? startOffset : 0;
+        var to = textNode === endContainer ? endOffset : textNode.nodeValue.length;
+        if (from >= to) return;
+        var middle = textNode;
+        if (from > 0) middle = middle.splitText(from);
+        var middleLength = to - from;
+        if (middleLength < middle.nodeValue.length) middle.splitText(middleLength);
+        if (!middle.nodeValue.length) return;
+
+        var mark = document.createElement('span');
+        mark.className = 'text-marker';
+        mark.style.cssText = 'background:' + bg + ';border-left:3px solid ' + colorHex + ';padding:0 4px;border-radius:2px;display:inline;';
+        mark.setAttribute('data-color', colorHex);
+        middle.parentNode.insertBefore(mark, middle);
+        mark.appendChild(middle);
+        wrapped.push(mark);
+    });
+
+    if (!wrapped.length) {
+        showContextToast('⚠️ 没有可标记的文字');
+        return;
+    }
+
+    // 选中刚标记的整段，方便连续操作
+    try {
+        var newRange = document.createRange();
+        newRange.setStartBefore(wrapped[0]);
+        newRange.setEndAfter(wrapped[wrapped.length - 1]);
+        selection.removeAllRanges();
+        selection.addRange(newRange);
+    } catch (e) {}
+
     if (typeof saveCurrentChapter === 'function') {
         saveCurrentChapter();
     }
-    
+
     showContextToast('✅ 已标记文字');
 }
 

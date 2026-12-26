@@ -21,7 +21,10 @@ var appSettings = {
     backup: {
         autoBackup: true,
         interval: 5, // 分钟
-        path: '' // 备份路径
+        path: '', // 备份路径
+        encrypt: false,   // 备份加密
+        password: '',     // 备份加密密码
+        git: false        // 增量备份（类 git，省空间）
     }
 };
 
@@ -117,6 +120,8 @@ function applyBackupSettings() {
     } else {
         localStorage.removeItem('auto_backup_enabled');
     }
+    // 启动 / 重启自动备份定时器
+    if (typeof restartAutoBackup === 'function') restartAutoBackup();
 }
 
 // ========== 密码验证 ==========
@@ -473,8 +478,9 @@ function renderSecurityTab() {
                         <div style="font-size:11px; color:#888; margin-top:4px;">💡 密码长度至少 4 位</div>
                     </div>
                     <div>
-                        <label style="display:block; font-size:13px; font-weight:500; margin-bottom:4px; color:var(--text-color, #333);">确认密码</label>
-                        <input type="password" id="secPasswordConfirm" value="${sec.password}" placeholder="请再次输入密码..." style="width:100%; padding:8px 12px; border:1px solid var(--border-color, #ddd); border-radius:8px; font-size:14px; background:var(--input-bg, #f8f8f8); color:var(--text-color, #333);">
+                        <label style="display:block; font-size:13px; font-weight:500; margin-bottom:4px; color:var(--text-color, #333);">确认密码（保存时需再次输入）</label>
+                        <input type="password" id="secPasswordConfirm" value="" placeholder="请再次输入密码确认..." style="width:100%; padding:8px 12px; border:1px solid var(--border-color, #ddd); border-radius:8px; font-size:14px; background:var(--input-bg, #f8f8f8); color:var(--text-color, #333);">
+                        <div style="font-size:11px; color:#888; margin-top:4px;">💡 防止手快按错：保存时这里必须再输一次相同的密码</div>
                     </div>
                 </div>
             </div>
@@ -545,11 +551,17 @@ function saveSecuritySettings() {
     // 如果启用密码，验证密码
     if (enabled) {
         if (!password || password.length < 4) {
-            alert('密码至少需要 4 位字符');
+            wpsToast('密码至少需要 4 位字符', 'error');
+            return;
+        }
+        if (!passwordConfirm) {
+            wpsToast('请再输入一次密码确认后再保存', 'warn');
+            var confirmInput = document.getElementById('secPasswordConfirm');
+            if (confirmInput) confirmInput.focus();
             return;
         }
         if (password !== passwordConfirm) {
-            alert('两次输入的密码不一致');
+            wpsToast('两次输入的密码不一致', 'error');
             return;
         }
     }
@@ -568,7 +580,7 @@ function saveSecuritySettings() {
     }
     
     if (enabled && validCount < 2) {
-        alert('启用密码时，至少需要设置 2 个密保问题');
+        wpsToast('启用密码时，至少需要设置 2 个密保问题', 'error');
         return;
     }
     
@@ -578,7 +590,9 @@ function saveSecuritySettings() {
     appSettings.security.questions = questions;
     
     saveAppSettings();
-    alert('✅ 安全设置已保存');
+    var confirmInput = document.getElementById('secPasswordConfirm');
+    if (confirmInput) confirmInput.value = '';
+    wpsToast(enabled ? '安全设置已保存，启动密码已生效' : '安全设置已保存，已关闭启动密码');
 }
 
 // ============================================================
@@ -656,7 +670,7 @@ function bindThemeEvents() {
             var css = document.getElementById('customCssInput').value;
             appSettings.theme.customCss = css;
             saveAppSettings();
-            alert('✅ 主题设置已保存');
+            wpsToast('主题设置已保存并生效');
         };
     }
 }
@@ -679,21 +693,23 @@ function applyTheme(theme) {
 
 function renderBackupTab() {
     var backup = appSettings.backup;
-    
+    var encrypted = !!backup.encrypt;
+    var gitMode = !!backup.git;
+
     return `
-        <div style="max-width:600px;">
+        <div style="max-width:620px;">
             <div style="display:flex; align-items:center; gap:10px; margin-bottom:4px;">
                 <img src="icons/toolbar.svg" width="24" height="24" alt="备份">
                 <h3 style="font-size:18px; margin:0;">备份设置</h3>
             </div>
             <p style="font-size:13px; color:#888; margin-bottom:24px;">配置数据备份，保护你的写作成果</p>
-            
+
             <!-- 自动备份 -->
             <div style="background:rgba(255,255,255,0.6); border-radius:12px; padding:20px; border:1px solid var(--border-color, rgba(0,0,0,0.06)); margin-bottom:20px;">
                 <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:16px;">
                     <div>
                         <div style="font-weight:600; font-size:15px;">🔄 自动备份</div>
-                        <div style="font-size:12px; color:#888;">定期自动备份所有书籍数据</div>
+                        <div style="font-size:12px; color:#888;">按设定间隔自动备份全部书籍与创作资料</div>
                     </div>
                     <label style="position:relative; display:inline-block; width:48px; height:26px;">
                         <input type="checkbox" id="backupAuto" ${backup.autoBackup ? 'checked' : ''} style="opacity:0; width:0; height:0;">
@@ -702,7 +718,7 @@ function renderBackupTab() {
                         </span>
                     </label>
                 </div>
-                
+
                 <div id="backupIntervalDiv" style="${backup.autoBackup ? 'display:block;' : 'display:none;'}">
                     <label style="display:block; font-size:13px; font-weight:500; margin-bottom:4px; color:var(--text-color, #333);">⏱️ 备份间隔</label>
                     <select id="backupInterval" style="width:100%; padding:8px 12px; border:1px solid var(--border-color, #ddd); border-radius:8px; font-size:14px; background:var(--input-bg, #f8f8f8); color:var(--text-color, #333);">
@@ -714,31 +730,71 @@ function renderBackupTab() {
                         <option value="30" ${backup.interval === 30 ? 'selected' : ''}>30 分钟</option>
                         <option value="60" ${backup.interval === 60 ? 'selected' : ''}>60 分钟</option>
                     </select>
-                    <div style="font-size:11px; color:#888; margin-top:4px;">💡 建议设置为 5-10 分钟，避免频繁写入</div>
+                    <div style="font-size:11px; color:#888; margin-top:4px;">💡 每次备份会生成「书名 / 年月日 / 年月日时分秒」目录，一个章节一个 TXT</div>
                 </div>
             </div>
-            
-            <!-- 备份路径 -->
+
+            <!-- 备份位置 -->
             <div style="background:rgba(255,255,255,0.6); border-radius:12px; padding:20px; border:1px solid var(--border-color, rgba(0,0,0,0.06)); margin-bottom:20px;">
                 <div style="font-weight:600; font-size:15px; margin-bottom:12px;">📁 备份位置</div>
                 <div style="display:flex; gap:8px;">
                     <input type="text" id="backupPath" value="${escapeHtml(backup.path)}" placeholder="备份文件夹路径..." style="flex:1; padding:8px 12px; border:1px solid var(--border-color, #ddd); border-radius:8px; font-size:13px; background:var(--input-bg, #f8f8f8); color:var(--text-color, #333);">
                     <button id="browseBackupPath" style="padding:8px 16px; background:#6c757d; color:white; border:none; border-radius:8px; cursor:pointer; font-size:13px; white-space:nowrap;">📂 浏览</button>
+                    <button id="openBackupPath" style="padding:8px 16px; background:#495057; color:white; border:none; border-radius:8px; cursor:pointer; font-size:13px; white-space:nowrap;">打开</button>
                 </div>
-                <div style="font-size:11px; color:#888; margin-top:8px;">💡 点击"浏览"选择备份文件夹，或直接输入路径</div>
+                <div style="font-size:11px; color:#888; margin-top:8px;">💡 备份内容：每本书（分卷/章节 TXT）+ 大纲 / 时间线 / 角色 / 设定 / 笔记 / 词典</div>
             </div>
-            
-            <!-- 手动备份 -->
+
+            <!-- 立即备份 -->
             <div style="background:rgba(255,255,255,0.6); border-radius:12px; padding:20px; border:1px solid var(--border-color, rgba(0,0,0,0.06)); margin-bottom:20px;">
-                <div style="display:flex; align-items:center; justify-content:space-between;">
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:12px;">
                     <div>
                         <div style="font-weight:600; font-size:15px;">📦 立即备份</div>
-                        <div style="font-size:12px; color:#888;">手动执行一次完整备份</div>
+                        <div style="font-size:12px; color:#888;" id="lastBackupTip">手动执行一次完整备份</div>
                     </div>
-                    <button id="manualBackupBtn" style="padding:8px 20px; background:#28a745; color:white; border:none; border-radius:8px; cursor:pointer; font-size:14px;">🔄 立即备份</button>
+                    <button id="manualBackupBtn" style="padding:8px 20px; background:#28a745; color:white; border:none; border-radius:8px; cursor:pointer; font-size:14px; white-space:nowrap;">🔄 立即备份</button>
                 </div>
             </div>
-            
+
+            <!-- 增量备份（类 Git） -->
+            <div style="background:rgba(255,255,255,0.6); border-radius:12px; padding:20px; border:1px solid var(--border-color, rgba(0,0,0,0.06)); margin-bottom:20px;">
+                <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:8px;">
+                    <div>
+                        <div style="font-weight:600; font-size:15px;">🌿 增量备份（类 Git，省空间）</div>
+                        <div style="font-size:12px; color:#888;">只保存改动的内容，并记录每次备份的新增 / 删除行数</div>
+                    </div>
+                    <label style="position:relative; display:inline-block; width:48px; height:26px;">
+                        <input type="checkbox" id="backupGit" ${gitMode ? 'checked' : ''} style="opacity:0; width:0; height:0;">
+                        <span style="position:absolute; cursor:pointer; top:0; left:0; right:0; bottom:0; background:${gitMode ? '#007aff' : '#ccc'}; border-radius:26px; transition:0.3s;">
+                            <span style="position:absolute; content:''; height:20px; width:20px; left:3px; bottom:3px; background:white; border-radius:50%; transition:0.3s; transform:${gitMode ? 'translateX(22px)' : 'none'};"></span>
+                        </span>
+                    </label>
+                </div>
+                <div style="font-size:11px; color:#888; margin-bottom:10px;">💡 开启后每本书只在「当前版本」目录保留最新文本，历史改动按内容去重存放，不会一小时写出几百份副本。默认关闭。</div>
+                <button id="viewBackupLogBtn" style="padding:6px 14px; background:#6c757d; color:white; border:none; border-radius:8px; cursor:pointer; font-size:13px;">查看备份历史</button>
+            </div>
+
+            <!-- 备份加密 -->
+            <div style="background:rgba(255,255,255,0.6); border-radius:12px; padding:20px; border:1px solid var(--border-color, rgba(0,0,0,0.06)); margin-bottom:20px;">
+                <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:8px;">
+                    <div>
+                        <div style="font-weight:600; font-size:15px;">🔒 备份加密</div>
+                        <div style="font-size:12px; color:#888;">把每个 TXT 加密成密文，打开需要密码</div>
+                    </div>
+                    <label style="position:relative; display:inline-block; width:48px; height:26px;">
+                        <input type="checkbox" id="backupEncrypt" ${encrypted ? 'checked' : ''} style="opacity:0; width:0; height:0;">
+                        <span style="position:absolute; cursor:pointer; top:0; left:0; right:0; bottom:0; background:${encrypted ? '#007aff' : '#ccc'}; border-radius:26px; transition:0.3s;">
+                            <span style="position:absolute; content:''; height:20px; width:20px; left:3px; bottom:3px; background:white; border-radius:50%; transition:0.3s; transform:${encrypted ? 'translateX(22px)' : 'none'};"></span>
+                        </span>
+                    </label>
+                </div>
+                <div id="backupPasswordDiv" style="${encrypted ? 'display:block;' : 'display:none;'}">
+                    <input type="password" id="backupPassword" value="${escapeHtml(backup.password || '')}" placeholder="备份加密密码（至少 4 位）" style="width:100%; padding:8px 12px; border:1px solid var(--border-color, #ddd); border-radius:8px; font-size:13px; background:var(--input-bg, #f8f8f8); color:var(--text-color, #333);">
+                    <div style="font-size:11px; color:#888; margin-top:6px;">💡 密码只保存在本机设置里，忘记密码将无法解密备份，请自己记牢</div>
+                </div>
+                <button id="decryptBackupBtn" style="margin-top:10px; padding:6px 14px; background:#6c757d; color:white; border:none; border-radius:8px; cursor:pointer; font-size:13px;">解密某个备份文件夹</button>
+            </div>
+
             <!-- 保存按钮 -->
             <button id="saveBackupBtn" style="width:100%; padding:12px; background:#007aff; color:white; border:none; border-radius:10px; font-size:15px; font-weight:600; cursor:pointer; transition:background 0.2s; display:flex; align-items:center; justify-content:center; gap:8px;">
                 <img src="icons/check.svg" width="18" height="18" alt="保存">
@@ -748,66 +804,254 @@ function renderBackupTab() {
     `;
 }
 
+// 收集大纲 / 时间线 / 角色 / 设定 / 笔记 / 词典（都存在 openwrite_* 键里）
+function collectBackupExtras() {
+    var groups = {
+        '大纲': [],
+        '时间线': [],
+        '角色': [],
+        '设定': [],
+        '笔记': [],
+        '词典': []
+    };
+    var prefixMap = {
+        'openwrite_outline_': '大纲',
+        'openwrite_timeline_': '时间线',
+        'openwrite_character_': '角色',
+        'openwrite_setting_': '设定',
+        'openwrite_note_': '笔记',
+        'openwrite_dictionary_': '词典'
+    };
+    for (var i = 0; i < localStorage.length; i++) {
+        var key = localStorage.key(i);
+        if (!key) continue;
+        var matched = null;
+        for (var p in prefixMap) {
+            if (key.indexOf(p) === 0) { matched = prefixMap[p]; break; }
+        }
+        if (!matched) continue;
+        var raw = localStorage.getItem(key) || '';
+        var content = raw;
+        try { content = JSON.stringify(JSON.parse(raw), null, 2); } catch (e) {}
+        var bookId = key.substring(key.indexOf('_', 8) + 1) || 'global';
+        groups[matched].push({ name: bookId, content: content });
+    }
+    var extras = [];
+    for (var name in groups) {
+        if (groups[name].length) extras.push({ folder: name, files: groups[name] });
+    }
+    return extras;
+}
+
+function backupOptions() {
+    var b = appSettings.backup;
+    return {
+        encrypt: !!b.encrypt,
+        password: b.password || '',
+        git: !!b.git
+    };
+}
+
+// 执行一次备份；mode = 'manual' | 'auto'
+function performBackup(mode) {
+    if (!(window.electron && window.electron.runBackup)) {
+        wpsToast('备份仅在桌面应用中可用', 'error');
+        return Promise.resolve({ success: false });
+    }
+    var path = (appSettings.backup.path || '').trim() || getDefaultBackupPath();
+    appSettings.backup.path = path;
+    var payload = {
+        rootPath: path,
+        books: (typeof books !== 'undefined' && books) ? books : [],
+        extras: collectBackupExtras(),
+        options: backupOptions()
+    };
+    return window.electron.runBackup(payload).then(function (res) {
+        if (!res || !res.success) {
+            wpsToast('备份失败：' + ((res && res.error) || '未知错误'), 'error');
+            return res || { success: false };
+        }
+        var tip = document.getElementById('lastBackupTip');
+        if (tip) {
+            tip.textContent = '上次备份：' + new Date().toLocaleString() + '（' + res.files + ' 个文件' + (res.mode === 'git' ? '，增量' : '') + (res.encrypted ? '，已加密' : '') + '）';
+        }
+        localStorage.setItem('last_backup_time', new Date().toISOString());
+        var statusEl = document.getElementById('backupStatus');
+        if (statusEl) statusEl.textContent = '已备份 ' + new Date().toLocaleTimeString();
+        if (mode === 'manual') {
+            wpsToast('备份完成：' + res.files + ' 个文件');
+        }
+        return res;
+    }).catch(function (err) {
+        wpsToast('备份失败：' + err.message, 'error');
+        return { success: false, error: err.message };
+    });
+}
+
+// 自动备份定时器
+var autoBackupTimer = null;
+function restartAutoBackup() {
+    if (autoBackupTimer) { clearInterval(autoBackupTimer); autoBackupTimer = null; }
+    var b = appSettings.backup;
+    if (!b.autoBackup) return;
+    var ms = Math.max(1, parseInt(b.interval, 10) || 5) * 60 * 1000;
+    autoBackupTimer = setInterval(function () { performBackup('auto'); }, ms);
+}
+
+// 备份历史（增量模式）
+function showBackupLog() {
+    if (!(window.electron && window.electron.readBackupLog)) return;
+    window.electron.readBackupLog(appSettings.backup.path).then(function (res) {
+        var entries = (res && res.entries) || [];
+        var rows = entries.length ? entries.map(function (e) {
+            var add = e.added || 0, del = e.removed || 0;
+            var changes = (e.changes || []).slice(0, 8).map(function (c) {
+                return '<div style="font-size:12px; color:#666; padding:2px 0;">· ' + escapeHtml(c.file) + ' <span style="color:#1f7a3f;">+' + (c.added || 0) + '</span> <span style="color:#c62828;">-' + (c.removed || 0) + '</span></div>';
+            }).join('');
+            return '<div style="padding:10px 12px; border-bottom:1px solid rgba(0,0,0,0.06);">' +
+                '<div style="display:flex; justify-content:space-between; font-size:13px;"><span>' + escapeHtml(e.label || e.time) + '</span>' +
+                '<span><span style="color:#1f7a3f;">+' + add + '</span> / <span style="color:#c62828;">-' + del + '</span></span></div>' +
+                '<div style="font-size:11px; color:#888;">' + (e.files || 0) + ' 个文件' + (e.books ? ' · ' + e.books + ' 本书' : '') + '</div>' +
+                changes + '</div>';
+        }).join('') : '<div style="padding:20px; color:#888; font-size:13px;">还没有增量备份记录。开启「增量备份」并备份一次后，这里会记录每次改动的新增 / 删除行数。</div>';
+
+        var html = '<div id="backupLogModal" style="position:fixed; inset:0; background:rgba(15,23,42,0.4); z-index:100001; display:flex; align-items:center; justify-content:center;">' +
+            '<div style="width:min(620px, 92vw); max-height:78vh; background:#fff; border-radius:14px; box-shadow:0 24px 60px rgba(15,23,42,0.3); display:flex; flex-direction:column; overflow:hidden;">' +
+            '<div style="display:flex; justify-content:space-between; align-items:center; padding:14px 18px; border-bottom:1px solid rgba(0,0,0,0.08);">' +
+            '<strong style="font-size:15px;">备份历史（增量）</strong><button id="backupLogClose" style="background:none;border:none;font-size:18px;cursor:pointer;">✕</button></div>' +
+            '<div style="flex:1; overflow-y:auto;">' + rows + '</div></div></div>';
+        document.body.insertAdjacentHTML('beforeend', html);
+        var modal = document.getElementById('backupLogModal');
+        modal.addEventListener('click', function (e) { if (e.target === modal) modal.remove(); });
+        document.getElementById('backupLogClose').onclick = function () { modal.remove(); };
+    });
+}
+
+function decryptBackupFolderFlow() {
+    if (!(window.electron && window.electron.openDirectoryDialog)) return;
+    window.electron.openDirectoryDialog().then(function (result) {
+        if (!result || !result.filePaths || !result.filePaths[0]) return;
+        var dir = result.filePaths[0];
+        var pwd = prompt('请输入该备份的加密密码：');
+        if (!pwd) return;
+        window.electron.decryptBackupFolder(dir, pwd).then(function (res) {
+            if (res && res.success) {
+                wpsToast('已解密 ' + res.count + ' 个文件到：' + res.path);
+            } else {
+                wpsToast('解密失败：' + ((res && res.error) || '未知错误'), 'error');
+            }
+        });
+    });
+}
+
 function bindBackupEvents() {
     var autoCheckbox = document.getElementById('backupAuto');
     var intervalDiv = document.getElementById('backupIntervalDiv');
-    
+
+    function paintSwitch(input) {
+        if (!input) return;
+        var span = input.nextElementSibling;
+        if (!span) return;
+        span.style.background = input.checked ? '#007aff' : '#ccc';
+        var dot = span.querySelector('span');
+        if (dot) dot.style.transform = input.checked ? 'translateX(22px)' : 'none';
+    }
+
     if (autoCheckbox) {
-        autoCheckbox.onchange = function() {
-            var isChecked = this.checked;
-            intervalDiv.style.display = isChecked ? 'block' : 'none';
-            var span = this.nextElementSibling;
-            if (span) {
-                span.style.background = isChecked ? '#007aff' : '#ccc';
-                var dot = span.querySelector('span');
-                if (dot) {
-                    dot.style.transform = isChecked ? 'translateX(22px)' : 'none';
-                }
-            }
+        autoCheckbox.onchange = function () {
+            intervalDiv.style.display = this.checked ? 'block' : 'none';
+            paintSwitch(this);
         };
     }
-    
-    // 浏览路径（在 Electron 中可用）
+
+    var gitCheckbox = document.getElementById('backupGit');
+    if (gitCheckbox) gitCheckbox.onchange = function () { paintSwitch(this); };
+
+    var encryptCheckbox = document.getElementById('backupEncrypt');
+    if (encryptCheckbox) {
+        encryptCheckbox.onchange = function () {
+            paintSwitch(this);
+            var div = document.getElementById('backupPasswordDiv');
+            if (div) div.style.display = this.checked ? 'block' : 'none';
+        };
+    }
+
     var browseBtn = document.getElementById('browseBackupPath');
     if (browseBtn) {
-        browseBtn.onclick = function() {
+        browseBtn.onclick = function () {
             if (window.electron && window.electron.openDirectoryDialog) {
-                window.electron.openDirectoryDialog().then(function(result) {
+                window.electron.openDirectoryDialog().then(function (result) {
                     if (result && result.filePaths && result.filePaths[0]) {
                         document.getElementById('backupPath').value = result.filePaths[0];
                     }
                 });
             } else {
-                alert('此功能仅在桌面应用中可用，请手动输入路径');
+                wpsToast('浏览器预览模式请手动输入路径', 'warn');
             }
         };
     }
-    
+
+    var openBtn = document.getElementById('openBackupPath');
+    if (openBtn) {
+        openBtn.onclick = function () {
+            var p = (document.getElementById('backupPath').value || '').trim() || getDefaultBackupPath();
+            if (window.electron && window.electron.openBackupFolder) {
+                window.electron.openBackupFolder(p).then(function (res) {
+                    if (!res || !res.success) wpsToast('打开失败：' + ((res && res.error) || '未知错误'), 'error');
+                });
+            } else {
+                wpsToast('浏览器预览模式无法打开文件夹', 'warn');
+            }
+        };
+    }
+
     var manualBtn = document.getElementById('manualBackupBtn');
     if (manualBtn) {
-        manualBtn.onclick = function() {
-            if (typeof performBackup === 'function') {
-                performBackup();
-                alert('✅ 备份已执行');
-            } else {
-                alert('备份功能不可用');
-            }
+        manualBtn.onclick = function () {
+            var btn = this;
+            var oldText = btn.textContent;
+            btn.disabled = true;
+            btn.textContent = '备份中…';
+            // 先把当前路径存进设置，避免立即备份与保存按钮不一致
+            appSettings.backup.path = (document.getElementById('backupPath').value || '').trim() || getDefaultBackupPath();
+            performBackup('manual').then(function () {
+                btn.disabled = false;
+                btn.textContent = oldText;
+            });
         };
     }
-    
+
+    var logBtn = document.getElementById('viewBackupLogBtn');
+    if (logBtn) logBtn.onclick = showBackupLog;
+
+    var decBtn = document.getElementById('decryptBackupBtn');
+    if (decBtn) decBtn.onclick = decryptBackupFolderFlow;
+
     var saveBtn = document.getElementById('saveBackupBtn');
     if (saveBtn) {
-        saveBtn.onclick = function() {
+        saveBtn.onclick = function () {
             var auto = document.getElementById('backupAuto').checked;
             var interval = parseInt(document.getElementById('backupInterval').value) || 5;
-            var path = document.getElementById('backupPath').value.trim() || getDefaultBackupPath();
-            
+            var pathValue = (document.getElementById('backupPath').value || '').trim() || getDefaultBackupPath();
+            var encrypt = document.getElementById('backupEncrypt').checked;
+            var password = (document.getElementById('backupPassword').value || '').trim();
+            var git = document.getElementById('backupGit').checked;
+
+            if (encrypt && password.length < 4) {
+                wpsToast('开启加密时，备份密码至少 4 位', 'error');
+                return;
+            }
+
             appSettings.backup.autoBackup = auto;
             appSettings.backup.interval = interval;
-            appSettings.backup.path = path;
-            
+            appSettings.backup.path = pathValue;
+            appSettings.backup.encrypt = encrypt;
+            appSettings.backup.password = encrypt ? password : '';
+            appSettings.backup.git = git;
+
             saveAppSettings();
-            alert('✅ 备份设置已保存');
+            restartAutoBackup();
+            wpsToast('备份设置已保存' + (auto ? '，每 ' + interval + ' 分钟自动备份' : ''));
         };
     }
 }
@@ -841,6 +1085,8 @@ window.switchSettingsTab = switchSettingsTab;
 window.loadAppSettings = loadAppSettings;
 window.saveAppSettings = saveAppSettings;
 window.appSettings = appSettings;
+window.performBackup = performBackup;
+window.restartAutoBackup = restartAutoBackup;
 
 // ===== 移除自动初始化，让 switchPage 来控制 =====
 // 不再自动渲染设置面板

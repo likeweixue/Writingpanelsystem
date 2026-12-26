@@ -233,8 +233,8 @@ body .tabs-container .tab {
     transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
 }
 
+/* 预选中（hover）不铺背景块（直角方块与圆角标签不协调），只改文字/图标颜色 */
 body .tabs-container .tab:hover {
-    background: var(--wps-tab-hover) !important;
     color: var(--wps-tab-active-text) !important;
 }
 

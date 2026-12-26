@@ -31,6 +31,9 @@
 
     <!-- 一级菜单栏 -->
     <div class="main-toolbar" id="mainToolbar">
+    <button class="toolbar-btn" data-action="navigator" title="功能导航：所有功能一览">
+        <span class="toolbar-icon" data-wps-icon="compass"></span>导航
+    </button>
     <button class="toolbar-btn" data-action="import">
         <span class="toolbar-icon" data-wps-icon="download"></span>导入
     </button>
@@ -179,23 +182,32 @@
     // 说明：以前这里会重写 window.open 强行走 Electron，反而让 window.open 失去返回值、
     //       也让空 URL / file:// 的弹窗更容易被拦。现在统一交给 main.js 的
     //       setWindowOpenHandler 处理 + js/panel-window.js 的 openPanelWindow()。
-    // ========== 静默所有备份提示 ==========
-(function silenceBackup() {
-    var originalAlert = window.alert;
-    window.alert = function(message) {
-        if (message && typeof message === 'string') {
-            var keywords = ['备份', 'backup', '保存成功', '恢复', '已保存'];
-            for (var i = 0; i < keywords.length; i++) {
-                if (message.indexOf(keywords[i]) !== -1) {
-                    console.log('[静默]', message);
-                    return;
-                }
-            }
+    // ========== 全局轻提示（toast）：替代原先被静默掉的 alert 反馈 ==========
+    window.wpsToast = function(message, type) {
+        if (!message) return;
+        var host = document.getElementById('wpsToastHost');
+        if (!host) {
+            host = document.createElement('div');
+            host.id = 'wpsToastHost';
+            host.style.cssText = 'position:fixed; left:50%; bottom:48px; transform:translateX(-50%); z-index:1000000; display:flex; flex-direction:column; gap:10px; align-items:center; pointer-events:none;';
+            document.body.appendChild(host);
         }
-        originalAlert(message);
+        var color = type === 'error' ? '#d93025' : (type === 'warn' ? '#b26a00' : '#1f7a3f');
+        var icon = type === 'error' ? '⚠️' : (type === 'warn' ? '⚠️' : '✅');
+        var toast = document.createElement('div');
+        toast.style.cssText = 'display:flex; align-items:center; gap:8px; max-width:70vw; padding:10px 18px; border-radius:12px; background:rgba(255,255,255,0.97); color:#1f2937; font-size:13px; line-height:1.4; box-shadow:0 10px 30px rgba(15,23,42,0.18); border-left:3px solid ' + color + '; opacity:0; transform:translateY(8px); transition:opacity .18s ease, transform .18s ease;';
+        toast.textContent = icon + ' ' + message;
+        host.appendChild(toast);
+        requestAnimationFrame(function() {
+            toast.style.opacity = '1';
+            toast.style.transform = 'translateY(0)';
+        });
+        setTimeout(function() {
+            toast.style.opacity = '0';
+            toast.style.transform = 'translateY(8px)';
+            setTimeout(function() { toast.remove(); }, 220);
+        }, 2200);
     };
-    console.log('✅ 备份提示已静默');
-})();
 
 // 图片压缩函数
 function compressImage(file, maxWidth, maxHeight, quality, callback) {
@@ -395,6 +407,8 @@ if (coverInput) {
 <script src="js/links.js"></script>
 <script src="js/contextmenu.js"></script>
 <script src="js/app.js"></script>
+<script src="js/editor-image.js"></script>   <!-- 正文图片：缩放 / 浮于文字上方或下方 -->
+<script src="js/navigator.js"></script>      <!-- 导航面板：所有功能一览，点击直达并高亮 -->
 <script src="js/stats.js"></script>
 
 

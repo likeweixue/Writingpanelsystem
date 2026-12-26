@@ -3,10 +3,23 @@ const path = require('path');
 const os = require('os');
 
 contextBridge.exposeInMainWorld('electron', {
-    // 备份相关
-    backupBook: (book) => ipcRenderer.invoke('backup-book', { book }),
-    backupAllBooks: (books) => ipcRenderer.invoke('backup-all-books', { books }),
-    openBackupFolder: () => ipcRenderer.invoke('open-backup-folder'),
+    // 备份（统一入口，目录结构/加密/增量在 backup.js）
+    runBackup: (payload) => ipcRenderer.invoke('run-backup', payload),
+    readBackupLog: (rootPath) => ipcRenderer.invoke('read-backup-log', { rootPath }),
+    decryptBackupFolder: (dirPath, password) => ipcRenderer.invoke('decrypt-backup-folder', { dirPath, password }),
+    openBackupFolder: (dirPath) => ipcRenderer.invoke('open-backup-folder', { dirPath }),
+    openDirectoryDialog: () => ipcRenderer.invoke('open-directory-dialog'),
+
+    // 闭关模式（全屏 + 软件内禁止退出）
+    setSeclusion: (active) => ipcRenderer.invoke('set-seclusion', { active }),
+    onSeclusionBlocked: (callback) => {
+        ipcRenderer.on('seclusion-blocked', () => callback());
+    },
+
+    // 版本检测 / 下载更新
+    checkUpdate: () => ipcRenderer.invoke('check-update'),
+    downloadUpdate: (url, fileName) => ipcRenderer.invoke('download-update', { url, fileName }),
+    revealPath: (target) => ipcRenderer.invoke('reveal-path', { target }),
     
     // 保存图片
     saveImage: (imageData, fileName) => ipcRenderer.invoke('save-image', { imageData, fileName }),

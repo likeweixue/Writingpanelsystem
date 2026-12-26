@@ -5823,3 +5823,17 @@ body.theme-open .book-zoom-control input[type="range"]::-moz-range-thumb {
     background: rgba(255, 255, 255, 0.95);
     border: 1px solid rgba(0, 0, 0, 0.32);
 }
+
+/* ========== 导航面板：点击目标后「亮一下」 ========== */
+@keyframes wpsPanelFlash {
+    0%   { box-shadow: 0 0 0 0 rgba(42, 141, 232, 0.75); }
+    45%  { box-shadow: 0 0 0 6px rgba(42, 141, 232, 0.28); }
+    100% { box-shadow: 0 0 0 0 rgba(42, 141, 232, 0); }
+}
+
+.wps-panel-flash {
+    animation: wpsPanelFlash 1.4s ease-out 1;
+    outline: 2px solid rgba(42, 141, 232, 0.65);
+    outline-offset: -2px;
+    border-radius: 10px;
+}

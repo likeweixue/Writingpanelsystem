@@ -2,11 +2,16 @@ const { app, BrowserWindow, Menu, ipcMain, dialog, shell } = require('electron')
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
+const https = require('https');
+const backupEngine = require('./backup');
 
 let mainWindow;
 let splashWindow;
 
 const isMac = process.platform === 'darwin';
+
+// 闭关模式：开启后主窗口拒绝关闭，直到页面里点「结束闭关」
+let seclusionLock = false;
 
 // 获取文档目录中的备份文件夹
 const documentsPath = path.join(os.homedir(), 'Documents', '写作面板系统备份');
@@ -17,12 +22,6 @@ function ensureBackupDir() {
         fs.mkdirSync(documentsPath, { recursive: true });
         console.log('创建备份目录:', documentsPath);
     }
-}
-
-// 清理文件名中的非法字符
-function sanitizeFileName(name) {
-    if (!name) return '未命名';
-    return name.replace(/[\\/:*?"<>|]/g, '_').replace(/\s+$/g, '');
 }
 
 // 创建启动画面
@@ -48,90 +47,8 @@ function createSplashWindow() {
     // 不再使用 setTimeout 自动关闭，由主窗口 ready-to-show 控制
 }
 
-// 备份单本书籍
-async function backupBook(book) {
-    ensureBackupDir();
-    
-    const today = new Date();
-    const dateStr = `${today.getFullYear()}年${today.getMonth() + 1}月${today.getDate()}日`;
-    const timeStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}_${String(today.getHours()).padStart(2, '0')}-${String(today.getMinutes()).padStart(2, '0')}`;
-    
-    const bookName = sanitizeFileName(book.title);
-    const bookFolder = path.join(documentsPath, bookName);
-    const dateFolder = path.join(bookFolder, dateStr);
-    const timeFolder = path.join(dateFolder, timeStr);
-    
-    if (!fs.existsSync(timeFolder)) {
-        fs.mkdirSync(timeFolder, { recursive: true });
-    }
-    
-    let chapterCount = 0;
-    let totalWords = 0;
-    
-    if (book.volumes && book.volumes.length > 0) {
-        for (let v = 0; v < book.volumes.length; v++) {
-            const vol = book.volumes[v];
-            const volName = sanitizeFileName(vol.name);
-            const volFolder = path.join(timeFolder, volName);
-            if (!fs.existsSync(volFolder)) {
-                fs.mkdirSync(volFolder, { recursive: true });
-            }
-            
-            if (vol.chapters && vol.chapters.length > 0) {
-                for (let c = 0; c < vol.chapters.length; c++) {
-                    const ch = vol.chapters[c];
-                    const chName = sanitizeFileName(ch.title);
-                    const fileName = `${chName}.txt`;
-                    const filePath = path.join(volFolder, fileName);
-                    const content = ch.content ? ch.content.replace(/<[^>]*>/g, '') : '';
-                    const words = content.length;
-                    totalWords += words;
-                    chapterCount++;
-                    
-                    const header = `【${book.title}】${vol.name} - ${ch.title}\n`;
-                    const timeHeader = `备份时间：${new Date().toLocaleString()}\n字数：${words}\n${'='.repeat(50)}\n\n`;
-                    const fullContent = header + timeHeader + content;
-                    
-                    fs.writeFileSync(filePath, fullContent, 'utf8');
-                }
-            }
-        }
-    }
-    
-    const infoPath = path.join(timeFolder, '_book_info.json');
-    fs.writeFileSync(infoPath, JSON.stringify({
-        title: book.title,
-        desc: book.desc || '',
-        backupTime: new Date().toISOString(),
-        backupTimeStr: new Date().toLocaleString(),
-        totalChapters: chapterCount,
-        totalWords: totalWords,
-        volumes: book.volumes ? book.volumes.map(v => ({ 
-            name: v.name, 
-            chapters: v.chapters ? v.chapters.map(c => ({ 
-                title: c.title, 
-                words: c.content ? c.content.replace(/<[^>]*>/g, '').length : 0 
-            })) : [] 
-        })) : []
-    }, null, 2), 'utf8');
-    
-    return { success: true, path: timeFolder, chapterCount: chapterCount, totalWords: totalWords };
-}
-
-// 备份所有书籍
-async function backupAllBooks(books) {
-    ensureBackupDir();
-    const results = [];
-    for (let i = 0; i < books.length; i++) {
-        try {
-            const result = await backupBook(books[i]);
-            results.push({ bookName: books[i].title, success: true, ...result });
-        } catch (err) {
-            results.push({ bookName: books[i].title, success: false, error: err.message });
-        }
-    }
-    return results;
-}
+// 备份逻辑在 backup.js（主进程模块）里实现：目录结构 / 加密 / 增量去重
+// 详见 backup.js 顶部注释
 
 function createWindow() {
     // 先显示启动画面
@@ -310,6 +227,15 @@ function createWindow() {
             mainWindow = null;
         });
 
+        // 闭关模式：拦下关闭操作（任务管理器/关机不拦，用户明确说不用那么高级）
+        mainWindow.on('close', (e) => {
+            if (seclusionLock) {
+                e.preventDefault();
+                if (!mainWindow.isDestroyed()) mainWindow.focus();
+                mainWindow.webContents.send('seclusion-blocked');
+            }
+        });
+
         // ===== 无边框窗口：把最大化状态同步给页面里的窗口按钮（切换还原图标）=====
         const bindMaximizedState = (win) => {
             const send = (maximized) => {
@@ -351,20 +277,142 @@ ipcMain.handle('window-is-maximized', (event) => {
     return !!(win && win.isMaximized());
 });
 
-ipcMain.handle('backup-book', async (event, { book }) => {
-    return await backupBook(book);
+// ===== 备份：统一入口（备份目录结构 / 加密 / 增量去重都在 backup.js） =====
+ipcMain.handle('run-backup', async (event, payload) => {
+    try {
+        const result = backupEngine.runBackup(payload || {});
+        return result;
+    } catch (err) {
+        console.error('备份失败:', err);
+        return { success: false, error: err.message };
+    }
 });
 
-ipcMain.handle('backup-all-books', async (event, { books }) => {
-    return await backupAllBooks(books);
+ipcMain.handle('read-backup-log', async (event, { rootPath }) => {
+    try {
+        return { success: true, entries: backupEngine.readBackupLog(rootPath || documentsPath) };
+    } catch (err) {
+        return { success: false, error: err.message, entries: [] };
+    }
 });
 
-ipcMain.handle('open-backup-folder', async () => {
-    if (fs.existsSync(documentsPath)) {
-        shell.openPath(documentsPath);
+ipcMain.handle('decrypt-backup-folder', async (event, { dirPath, password }) => {
+    try {
+        return backupEngine.decryptDirectory(dirPath, password);
+    } catch (err) {
+        return { success: false, error: err.message };
+    }
+});
+
+ipcMain.handle('open-backup-folder', async (event, { dirPath } = {}) => {
+    const target = dirPath && String(dirPath).trim() ? String(dirPath).trim() : documentsPath;
+    try {
+        if (!fs.existsSync(target)) fs.mkdirSync(target, { recursive: true });
+        const errMsg = await shell.openPath(target);
+        if (errMsg) return { success: false, error: errMsg };
+        return { success: true, path: target };
+    } catch (err) {
+        return { success: false, error: err.message };
+    }
+});
+
+// 目录选择（备份路径用）
+ipcMain.handle('open-directory-dialog', async () => {
+    const result = await dialog.showOpenDialog(mainWindow, {
+        title: '选择备份文件夹',
+        properties: ['openDirectory', 'createDirectory']
+    });
+    return result;
+});
+
+// 闭关模式：全屏锁定 / 退出锁
+ipcMain.handle('set-seclusion', async (event, { active } = {}) => {
+    const win = BrowserWindow.fromWebContents(event.sender);
+    seclusionLock = !!active;
+    if (win && !win.isDestroyed()) {
+        win.setFullScreen(!!active);
+        if (active) {
+            win.setAlwaysOnTop(false);
+            win.focus();
+        }
+    }
+    return { success: true, active: seclusionLock };
+});
+
+// ===== 版本检测：读取 GitHub 最新 Release =====
+function githubJson(url) {
+    return new Promise((resolve, reject) => {
+        const req = https.get(url, {
+            headers: {
+                'User-Agent': 'WritingPanelSystem-Updater',
+                'Accept': 'application/vnd.github+json'
+            }
+        }, (res) => {
+            let data = '';
+            res.on('data', (chunk) => { data += chunk; });
+            res.on('end', () => {
+                try { resolve(JSON.parse(data)); }
+                catch (e) { reject(new Error('解析版本信息失败')); }
+            });
+        });
+        req.on('error', reject);
+        req.setTimeout(15000, () => { req.destroy(new Error('连接 GitHub 超时')); });
+    });
+}
+
+ipcMain.handle('check-update', async () => {
+    try {
+        const info = await githubJson('https://api.github.com/repos/likeweixue/Writingpanelsystem/releases/latest');
+        if (!info || !info.tag_name) return { success: false, error: '未获取到版本信息' };
+        return {
+            success: true,
+            latest: String(info.tag_name).replace(/^v/, ''),
+            name: info.name || info.tag_name,
+            notes: info.body || '',
+            url: info.html_url || '',
+            publishedAt: info.published_at || '',
+            assets: (info.assets || []).map((a) => ({ name: a.name, size: a.size, url: a.browser_download_url }))
+        };
+    } catch (err) {
+        return { success: false, error: err.message };
+    }
+});
+
+// 下载指定安装包到「下载」目录，并返回路径（安装交给用户点击，避免静默覆盖）
+ipcMain.handle('download-update', async (event, { url, fileName }) => {
+    return new Promise((resolve) => {
+        try {
+            const dir = app.getPath('downloads');
+            const target = path.join(dir, String(fileName || 'WritingPanelSystem-update.exe').replace(/[\\/:*?"<>|]/g, '_'));
+            const file = fs.createWriteStream(target);
+            const req = https.get(url, {
+                headers: { 'User-Agent': 'WritingPanelSystem-Updater', 'Accept': 'application/octet-stream' }
+            }, (res) => {
+                if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
+                    file.close();
+                    fs.unlink(target, () => {});
+                    resolve({ success: false, error: '需要跟随重定向', redirect: res.headers.location });
+                    return;
+                }
+                res.pipe(file);
+                file.on('finish', () => file.close(() => resolve({ success: true, path: target })));
+            });
+            req.on('error', (err) => { file.destroy(); resolve({ success: false, error: err.message }); });
+            req.setTimeout(60000, () => { req.destroy(new Error('下载超时')); });
+        } catch (err) {
+            resolve({ success: false, error: err.message });
+        }
+    });
+});
+
+// 在文件管理器中定位文件
+ipcMain.handle('reveal-path', async (event, { target }) => {
+    try {
+        if (!target) return { success: false };
+        shell.showItemInFolder(target);
         return { success: true };
-    } else {
-        return { success: false, error: '备份文件夹不存在' };
+    } catch (err) {
+        return { success: false, error: err.message };
     }
 });
 
