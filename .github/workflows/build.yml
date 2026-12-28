@@ -124,7 +124,9 @@ jobs:
     # 仅当推送标签时发布；手动触发不发布。
     # macOS 托管 runner 常因容量不足排队后被取消，故只要有 Windows 产物就先发布，
     # macOS 成功后再次发布会把 dmg 补上去（upload 用 --clobber 覆盖）。
+    # 注意：必须带 always()，否则依赖作业被取消时 GitHub 会默认按 success() 直接跳过本作业。
     if: >-
+      always() &&
       startsWith(github.ref, 'refs/tags/') &&
       needs.build-windows.result == 'success'
     steps:
