@@ -126,9 +126,109 @@
         console.error('[PanelWindow] ' + msg);
     }
 
+    // ===== 应用内整页面板（与「双开」的独立面板一致，不再弹系统窗口） =====
+    var TOOL_META = {
+        outline: { title: '大纲', tool: 'outline', type: 'outline' },
+        characters: { title: '角色', tool: 'characters', type: 'characters' },
+        setting: { title: '设定', tool: 'setting', type: 'setting' },
+        timeline: { title: '时间线', tool: 'timeline', type: 'timeline' },
+        relation: { title: '关系图', tool: 'relation', type: 'relation' },
+        whiteboard: { title: '无边记', tool: 'whiteboard', type: 'whiteboard' },
+        notes: { title: '笔记', tool: 'notes', type: 'notes' },
+        namegen: { title: '起名', tool: 'namegen', type: 'namegen' },
+        dictionary: { title: '词典', tool: 'dictionary', type: 'dictionary' },
+        painter: { title: '画师', tool: 'painter', type: 'painter' },
+        'chapter-history': { title: '章节历史', tool: 'history', type: 'chapterHistory' }
+    };
+
+    function openAsInAppPage(name, html) {
+        var pagesContainer = document.getElementById('pagesContainer');
+        if (!pagesContainer || typeof openTabs === 'undefined' || typeof switchToTab !== 'function') return false;
+
+        var meta = TOOL_META[name] || { title: name, tool: name, type: name };
+        var tabId = 'tool_full_' + name;
+        var pageDiv = document.querySelector('.page[data-page="' + tabId + '"]');
+        if (!pageDiv) {
+            pageDiv = document.createElement('div');
+            pageDiv.className = 'page';
+            pageDiv.setAttribute('data-page', tabId);
+            pagesContainer.appendChild(pageDiv);
+        }
+
+        var theme = (typeof getPanelTheme === 'function') ? getPanelTheme() : null;
+        var c = (theme && theme.colors) ? theme.colors : { panel: '#fff', border: 'rgba(0,0,0,0.08)', text: '#333' };
+        var btnStyle = 'padding:5px 12px;border:1px solid ' + c.border + ';background:' + c.panel + ';color:' + c.text + ';border-radius:4px;cursor:pointer;font-size:12px;';
+
+        pageDiv.style.padding = '0';
+        pageDiv.innerHTML =
+            '<div style="height:100%;display:flex;flex-direction:column;">' +
+            '<div style="display:flex;align-items:center;justify-content:space-between;padding:8px 14px;border-bottom:1px solid ' + c.border + ';flex-shrink:0;">' +
+            '<strong style="font-size:14px;color:' + c.text + ';">' + (meta.title || name) + '</strong>' +
+            '<div style="display:flex;gap:8px;">' +
+            '<button class="wps-full-collapse" title="折叠为侧栏小窗" style="' + btnStyle + '">折叠</button>' +
+            '<button class="wps-full-close" title="关闭" style="' + btnStyle + '">✕</button>' +
+            '</div></div>' +
+            '<div class="wps-full-body" style="flex:1;min-height:0;"></div>' +
+            '</div>';
+
+        var iframe = document.createElement('iframe');
+        iframe.style.cssText = 'width:100%;height:100%;border:0;display:block;background:transparent;';
+        iframe.setAttribute('title', meta.title || name);
+        // 面板里的保存依赖 window.opener + postMessage，同源 iframe 里手动接上桥
+        iframe.addEventListener('load', function () {
+            try {
+                var win = iframe.contentWindow;
+                if (!win) return;
+                try { win.opener = window; } catch (e) {}
+                if (win.WPSPanel) {
+                    win.WPSPanel.notify = function (tool, data) {
+                        window.postMessage({
+                            source: 'wps-panel',
+                            type: 'data-changed',
+                            tool: tool,
+                            data: data,
+                            bookId: (typeof currentBookId !== 'undefined' ? currentBookId : 'global'),
+                            at: Date.now()
+                        }, '*');
+                        return true;
+                    };
+                }
+            } catch (e) {
+                console.warn('[PanelWindow] 面板桥接失败：', e);
+            }
+        });
+        pageDiv.querySelector('.wps-full-body').appendChild(iframe);
+        iframe.srcdoc = html;
+
+        var tab = (typeof getTabById === 'function') ? getTabById(tabId) : null;
+        if (!tab) {
+            openTabs.push({ id: tabId, title: meta.title || name, type: meta.type || name, pageId: tabId });
+        } else {
+            tab.title = meta.title || name;
+            tab.type = meta.type || name;
+        }
+        if (typeof renderTabs === 'function') renderTabs();
+        switchToTab(tabId);
+
+        var collapseBtn = pageDiv.querySelector('.wps-full-collapse');
+        if (collapseBtn) {
+            collapseBtn.onclick = function () {
+                if (typeof closeTab === 'function') closeTab(tabId);
+                setTimeout(function () {
+                    if (typeof openToolSidebar === 'function') openToolSidebar(meta.tool);
+                }, 60);
+            };
+        }
+        var closeBtn = pageDiv.querySelector('.wps-full-close');
+        if (closeBtn) {
+            closeBtn.onclick = function () { if (typeof closeTab === 'function') closeTab(tabId); };
+        }
+        return true;
+    }
+
     /**
      * 统一入口
-     * @param {Object} opts { html, name, width, height }
+     * @param {Object} opts { html, name, width, height, inApp }
      * @returns {Promise<boolean>}
      */
     function openPanelWindow(opts) {
@@ -142,6 +242,11 @@
         // （Electron 会把面板写到用户数据目录，不补 base 的话 icons/*.svg 会 404）
         if (global.WPS && typeof global.WPS.enhancePanelHtml === 'function') {
             html = global.WPS.enhancePanelHtml(html);
+        }
+
+        // 首选：应用内整页打开（和「双开」的独立面板一致），不再弹系统窗口
+        if (opts.inApp !== false && openAsInAppPage(name, html)) {
+            return Promise.resolve(true);
         }
 
         var promise;
