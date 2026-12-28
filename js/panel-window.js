@@ -141,7 +141,83 @@
         'chapter-history': { title: '章节历史', tool: 'history', type: 'chapterHistory' }
     };
 
-    function openAsInAppPage(name, html) {
+    // 「独立面板」= 双开同款的应用内浮窗：可拖动、可关闭，不是标签页、也不是系统窗口
+    function openAsFloatingWindow(name, html) {
+        if (!document.getElementById('pagesContainer')) return false;
+
+        var meta = TOOL_META[name] || { title: name, tool: name, type: name };
+        var winId = 'toolFloatWin_' + name;
+        var old = document.getElementById(winId);
+        if (old) old.remove();
+
+        var win = document.createElement('div');
+        win.id = winId;
+        win.className = 'dual-float-window wps-tool-float';
+        win.setAttribute('data-tool', name);
+        win.innerHTML =
+            '<div class="dual-float-header">' +
+            '<span class="dual-float-title">' + (meta.title || name) + '</span>' +
+            '<div style="display:flex;gap:4px;align-items:center;">' +
+            '<button type="button" class="wps-float-to-tab" title="在标签页中打开" style="background:none;border:none;cursor:pointer;font-size:13px;padding:2px 8px;border-radius:4px;">▤</button>' +
+            '<button type="button" class="dual-float-close" title="关闭">✕</button>' +
+            '</div></div>' +
+            '<div class="dual-float-content" style="display:flex;flex-direction:column;">' +
+            '<iframe class="wps-float-frame" style="flex:1;width:100%;min-height:0;border:0;display:block;background:transparent;"></iframe>' +
+            '</div>';
+
+        document.body.appendChild(win);
+
+        var iframe = win.querySelector('.wps-float-frame');
+        iframe.setAttribute('title', meta.title || name);
+        // 面板里的保存依赖 window.opener + postMessage，同源 iframe 里手动接上桥
+        iframe.addEventListener('load', function () {
+            try {
+                var childWin = iframe.contentWindow;
+                if (!childWin) return;
+                try { childWin.opener = window; } catch (e) {}
+                if (childWin.WPSPanel) {
+                    childWin.WPSPanel.notify = function (tool, data) {
+                        window.postMessage({
+                            source: 'wps-panel',
+                            type: 'data-changed',
+                            tool: tool,
+                            data: data,
+                            bookId: (typeof currentBookId !== 'undefined' ? currentBookId : 'global'),
+                            at: Date.now()
+                        }, '*');
+                        return true;
+                    };
+                }
+            } catch (e) {
+                console.warn('[PanelWindow] 面板桥接失败：', e);
+            }
+        });
+        iframe.srcdoc = html;
+
+        var closeBtn = win.querySelector('.dual-float-close');
+        if (closeBtn) closeBtn.onclick = function () { win.remove(); };
+
+        // 「在标签页中打开」：把浮窗内容转成整页标签
+        var toTabBtn = win.querySelector('.wps-float-to-tab');
+        if (toTabBtn) {
+            toTabBtn.onclick = function () {
+                var htmlCopy = html;
+                win.remove();
+                openAsTabPage(name, htmlCopy);
+            };
+        }
+
+        // 复用双开的拖动逻辑（books.js 里的全局函数）
+        if (typeof makeDualFloatDraggable === 'function') {
+            makeDualFloatDraggable(win);
+        } else {
+            win.querySelector('.dual-float-header').style.cursor = 'move';
+        }
+        return true;
+    }
+
+    // 标签页形态（所有工具共用）
+    function openAsTabPage(name, html) {
         var pagesContainer = document.getElementById('pagesContainer');
         if (!pagesContainer || typeof openTabs === 'undefined' || typeof switchToTab !== 'function') return false;
 
@@ -174,14 +250,13 @@
         var iframe = document.createElement('iframe');
         iframe.style.cssText = 'width:100%;height:100%;border:0;display:block;background:transparent;';
         iframe.setAttribute('title', meta.title || name);
-        // 面板里的保存依赖 window.opener + postMessage，同源 iframe 里手动接上桥
         iframe.addEventListener('load', function () {
             try {
-                var win = iframe.contentWindow;
-                if (!win) return;
-                try { win.opener = window; } catch (e) {}
-                if (win.WPSPanel) {
-                    win.WPSPanel.notify = function (tool, data) {
+                var childWin = iframe.contentWindow;
+                if (!childWin) return;
+                try { childWin.opener = window; } catch (e) {}
+                if (childWin.WPSPanel) {
+                    childWin.WPSPanel.notify = function (tool, data) {
                         window.postMessage({
                             source: 'wps-panel',
                             type: 'data-changed',
@@ -244,9 +319,10 @@
             html = global.WPS.enhancePanelHtml(html);
         }
 
-        // 首选：应用内整页打开（和「双开」的独立面板一致），不再弹系统窗口
-        if (opts.inApp !== false && openAsInAppPage(name, html)) {
-            return Promise.resolve(true);
+        // 首选应用内打开：opts.tab = true 走标签页，否则走「双开」同款可拖动浮窗
+        if (opts.inApp !== false) {
+            var opened = opts.tab ? openAsTabPage(name, html) : openAsFloatingWindow(name, html);
+            if (opened) return Promise.resolve(true);
         }
 
         var promise;

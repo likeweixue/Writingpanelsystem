@@ -5429,6 +5429,24 @@ body #viewModeBtn .wps-icon {
     user-select: none;
 }
 
+/* 工具「独立面板」：与双开同款浮窗，尺寸更大一些（应用内可拖动，不弹系统窗口） */
+.wps-tool-float {
+    width: min(1280px, 92vw) !important;
+    height: 82vh !important;
+    top: 8vh !important;
+    border-radius: 10px !important;
+    z-index: 99998 !important;
+}
+
+.wps-tool-float .dual-float-header {
+    padding: 8px 14px !important;
+}
+
+.wps-tool-float .dual-float-content {
+    display: flex;
+    flex-direction: column;
+}
+
 /* 章节栏顶部：两个按钮平分宽度、左右分布 */
 .chapters-header .top-actions {
     display: flex !important;
