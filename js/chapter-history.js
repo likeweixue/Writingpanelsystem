@@ -222,6 +222,11 @@ function openChapterHistoryTab() {
     var editor = document.getElementById('editor');
     var currentHtml = editor ? editor.innerHTML : '';
 
+    // 跟随主题取色，按钮与边框不再写死白底
+    var theme = (typeof getPanelTheme === 'function') ? getPanelTheme() : null;
+    var c = (theme && theme.colors) ? theme.colors : { bg: '#f0f2f5', panel: '#fff', border: 'rgba(0,0,0,0.08)', text: '#333', textSecondary: '#888' };
+    var btnStyle = 'padding:5px 12px;border:1px solid ' + c.border + ';background:' + c.panel + ';color:' + c.text + ';border-radius:4px;cursor:pointer;font-size:12px;';
+
     var pageDiv = document.querySelector('.page[data-page="' + tabId + '"]');
     if (!pageDiv) {
         pageDiv = document.createElement('div');
@@ -229,20 +234,38 @@ function openChapterHistoryTab() {
         pageDiv.setAttribute('data-page', tabId);
         pagesContainer.appendChild(pageDiv);
     }
-    pageDiv.innerHTML = '<div style="height:100%;display:flex;flex-direction:column;padding:12px 16px;">' +
-        '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">' +
+    pageDiv.innerHTML = '<div style="height:100%;display:flex;flex-direction:column;padding:12px 16px;color:' + c.text + ';">' +
+        '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;gap:8px;">' +
         '<strong style="font-size:14px;">🕘 章节历史</strong>' +
-        '<button id="chvTabOpenPanel" style="padding:5px 12px;border:1px solid rgba(0,0,0,0.12);background:#fff;border-radius:4px;cursor:pointer;font-size:12px;">独立面板打开</button>' +
-        '</div><div style="flex:1;min-height:0;border:1px solid rgba(0,0,0,0.08);">' + chapterHistoryColumnsHtml(bookId, chapterId, currentHtml) + '</div></div>';
+        '<div style="display:flex;gap:8px;">' +
+        '<button id="chvTabCollapseBtn" title="折叠为侧栏小窗" style="' + btnStyle + '">折叠</button>' +
+        '<button id="chvTabOpenPanel" title="独立面板打开" style="' + btnStyle + '">独立面板打开</button>' +
+        '</div>' +
+        '</div><div style="flex:1;min-height:0;border:1px solid ' + c.border + ';background:' + c.panel + ';">' + chapterHistoryColumnsHtml(bookId, chapterId, currentHtml) + '</div></div>';
 
-    if (typeof getTabById === 'function' && !getTabById(tabId)) {
-        openTabs.push({ id: tabId, title: '章节历史', type: 'page', pageId: tabId });
+    // 工作区类型：打开该标签页时隐藏左侧菜单栏（与双开一致）
+    var tab = (typeof getTabById === 'function') ? getTabById(tabId) : null;
+    if (!tab) {
+        openTabs.push({ id: tabId, title: '章节历史', type: 'chapterHistory', pageId: tabId });
+    } else {
+        tab.type = 'chapterHistory';
+        tab.pageId = tabId;
     }
     if (typeof renderTabs === 'function') renderTabs();
     if (typeof switchToTab === 'function') switchToTab(tabId);
     bindChapterHistoryColumns(pageDiv, bookId, chapterId, currentHtml, true);
-    var btn = document.getElementById('chvTabOpenPanel');
-    if (btn) btn.onclick = openChapterHistoryWindow;
+
+    var openPanelBtn = document.getElementById('chvTabOpenPanel');
+    if (openPanelBtn) openPanelBtn.onclick = openChapterHistoryWindow;
+    var collapseBtn = document.getElementById('chvTabCollapseBtn');
+    if (collapseBtn) {
+        collapseBtn.onclick = function () {
+            if (typeof closeTab === 'function') closeTab(tabId);
+            setTimeout(function () {
+                if (typeof openToolSidebar === 'function') openToolSidebar('history');
+            }, 60);
+        };
+    }
 }
 
 function openChapterHistoryWindow() {

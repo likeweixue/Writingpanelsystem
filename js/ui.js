@@ -7,7 +7,7 @@ var TOOL_TYPE_ICONS = {
 };
 
 var WORKSPACE_TYPES = ['book', 'dual', 'character', 'characters', 'dictionary', 'namegen', 'note', 'notes', 'outline',
-    'relation', 'setting', 'timeline', 'whiteboard', 'dialogue', 'painter'];
+    'relation', 'setting', 'timeline', 'whiteboard', 'dialogue', 'painter', 'chapterHistory'];
 
 var PAGE_META = {
     stats: { title: '数据', icon: 'chart-no-axes-column' },
