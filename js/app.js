@@ -62,6 +62,18 @@ function loadAllData() {
     cleanupLegacyEmojiPrefix();
     var savedTheme = localStorage.getItem('app_theme');
     if (savedTheme) applyTheme(savedTheme);
+    // 自定义背景在启动时也要恢复，否则要等用户点一次「主题」才会出现
+    restoreCustomBackground();
+}
+
+function restoreCustomBackground() {
+    var image = localStorage.getItem('custom_bg_image');
+    if (!image) return;
+    var opacity = parseInt(localStorage.getItem('custom_bg_opacity') || '30', 10);
+    if (isNaN(opacity)) opacity = 30;
+    if (typeof applyCustomBackground === 'function') {
+        applyCustomBackground(image, opacity);
+    }
 }
 
 // 清理旧数据里大纲/笔记/设定内容开头的 ✍️ 标记

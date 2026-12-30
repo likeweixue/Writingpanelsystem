@@ -12,6 +12,7 @@ var WORKSPACE_TYPES = ['book', 'dual', 'character', 'characters', 'dictionary', 
 var PAGE_META = {
     stats: { title: '数据', icon: 'chart-no-axes-column' },
     settings: { title: '设置', icon: 'settings' },
+    outside: { title: '外面', icon: 'globe' },
     about: { title: '关于', icon: 'info' },
     jianghu: { title: '江湖', icon: 'compass' },
     xuefu: { title: '学府', icon: 'graduation-cap' }
@@ -427,6 +428,17 @@ function switchPage(pageId) {
         return;
     }
 
+    if (pageId === 'outside') {
+        pageDiv.style.padding = '0';
+        pageDiv.innerHTML = '<div id="outsideContainer" style="height:100%; overflow:auto;"></div>';
+        pagesContainer.appendChild(pageDiv);
+        switchToTab(tabId);
+        setTimeout(function () {
+            if (typeof renderOutsidePage === 'function') renderOutsidePage();
+        }, 30);
+        return;
+    }
+
     if (pageId === 'jianghu') {
         pageDiv.innerHTML = '<div id="jianghuContainer" style="height:100%; overflow:auto;"></div>';
         pagesContainer.appendChild(pageDiv);
@@ -465,8 +477,102 @@ function refreshPageTab(pageId) {
     }
 }
 
+// ========== 外面：写作软件 / 输入法 / 文学论坛 导航 ==========
+var OUTSIDE_LINKS = [
+    {
+        title: '写作软件',
+        icon: 'pen-line',
+        desc: '同类的码字工具，挑一个顺手的',
+        items: [
+            { name: '锦鲤写作', url: 'https://zhouji.online/#write' },
+            { name: '云云写作', url: 'https://gitee.com/YYMDXW/cute-write-out/releases' },
+            { name: '大神码字', url: 'http://www.dashenmazi.com/dashenmazi.html' },
+            { name: 'white-write', url: 'https://gitee.com/yaogedahuoji/white-write' },
+            { name: '写作天下', url: 'https://web.writerfly.cn' },
+            { name: '纹钰笔墨阁', url: 'https://gitee.com/kuwen820/wenyu' },
+            { name: '我要（51）码字', url: 'https://www.51mazi.com' },
+            { name: '笔落写作', url: 'https://www.pendown.cn' },
+            { name: '好好码字', url: 'https://haohaomazi.com' },
+            { name: '小密圈写作', url: 'https://gitee.com/jeasonchen/small-dense-circle-writing' },
+            { name: '橙瓜码字', url: 'https://mz.chenggua.com' },
+            { name: '作家助手', url: 'https://mz.chenggua.com' }
+        ]
+    },
+    {
+        title: '输入法',
+        icon: 'keyboard',
+        desc: '写小说顺手的中文输入法',
+        items: [
+            { name: '手心输入法', url: 'https://www.xinshuru.com' },
+            { name: '微信输入法', url: 'https://z.weixin.qq.com' },
+            { name: '豆包输入法', url: 'https://shurufa.doubao.com' },
+            { name: '水杉输入法', url: 'https://msime.app' },
+            { name: '清风输入法', url: 'https://windinput.com' },
+            { name: '影子输入法', url: 'https://github.com/Gental-King/-' },
+            { name: '万象拼音', url: 'https://github.com/amzxyz/rime-wanxiang' },
+            { name: '雾凇拼音', url: 'https://github.com/iDvel/rime-ice' },
+            { name: '青简输入法', url: 'https://qingjian.app' },
+            { name: '知意输入法', url: 'https://github.com/dd1000001000/zhiyi_ime' },
+            { name: '云朵输入法', url: 'https://github.com/WhiteCloud-OuO/CloudInputMethodEditor' }
+        ]
+    },
+    {
+        title: '文学论坛',
+        icon: 'messages-square',
+        desc: '找同好、聊写作、蹲征文',
+        items: [
+            { name: '龙的天空', url: 'https://www.lkong.com' },
+            { name: '云深不知处', url: 'https://bbs.ysbzc.cn' },
+            { name: '百花深处', url: 'https://www.baihua365.com' },
+            { name: '百合会', url: 'https://bbs.yamibo.com' },
+            { name: '东篱雅苑', url: 'https://dlbbs.com' },
+            { name: '慕雪阁', url: 'https://muxuege.org' },
+            { name: '水云间', url: 'https://www.ishuiyunjian.com' },
+            { name: '晋江文学城', url: 'https://bbs.jjwxc.net' },
+            { name: '花开忘忧', url: 'http://fengruhua.cn' },
+            { name: '转角论坛', url: 'http://bbs.zjiao.net' },
+            { name: '阡陌居', url: 'https://www.1000qm.vip' },
+            { name: '书香门第', url: 'http://www.txtnovel.vip' },
+            { name: '河洛网', url: 'https://www.horou.com' }
+        ]
+    }
+];
+
+function renderOutsidePage() {
+    var container = document.getElementById('outsideContainer');
+    if (!container) return;
+
+    var html = '<div style="padding:26px 30px 40px; max-width:1080px; margin:0 auto;">' +
+        '<h2 style="font-size:20px; margin-bottom:6px;">外面</h2>' +
+        '<p style="font-size:12.5px; opacity:.6; margin-bottom:22px;">写作软件、输入法与文学论坛，点击任意一项会用系统浏览器打开。</p>';
+
+    OUTSIDE_LINKS.forEach(function (group) {
+        html += '<div style="margin-bottom:26px;">' +
+            '<div style="display:flex; align-items:baseline; gap:10px; margin-bottom:12px;">' +
+            '<h3 style="font-size:15px; margin:0;">' + group.title + '</h3>' +
+            '<span style="font-size:12px; opacity:.55;">' + group.desc + '</span>' +
+            '</div>' +
+            '<div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(210px, 1fr)); gap:10px;">';
+
+        group.items.forEach(function (item) {
+            var host = String(item.url).replace(/^https?:\/\//, '').replace(/\/.*$/, '');
+            html += '<a class="outside-link" href="' + item.url + '" target="_blank" rel="noopener noreferrer" ' +
+                'style="display:block; padding:12px 14px; border-radius:10px; text-decoration:none; color:inherit; ' +
+                'background:var(--panel-bg, rgba(255,255,255,0.55)); border:1px solid var(--border-color, rgba(0,0,0,0.08)); transition:transform .15s ease, box-shadow .15s ease;">' +
+                '<div style="font-size:13.5px; font-weight:600;">' + item.name + '</div>' +
+                '<div style="font-size:11.5px; opacity:.55; margin-top:4px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">' + host + '</div>' +
+                '</a>';
+        });
+
+        html += '</div></div>';
+    });
+
+    html += '</div>';
+    container.innerHTML = html;
+}
+
 function renderAboutPage() {
-    var version = (window.electron && window.electron.appVersion) || '1.15.5';
+    var version = (window.electron && window.electron.appVersion) || '1.15.6';
     return '<div class="about-content" style="padding:40px; max-width:620px; margin:0 auto;">' +
         '<h2 style="font-size:24px; margin-bottom:8px;">写作面板系统 WritingPanelSystem</h2>' +
         '<p style="color:#888; margin-bottom:4px;">免费，开源，自由的写作软件</p>' +
@@ -592,7 +698,7 @@ function compareVersion(a, b) {
 }
 
 function currentAppVersion() {
-    return (window.electron && window.electron.appVersion) || '1.15.5';
+    return (window.electron && window.electron.appVersion) || '1.15.6';
 }
 
 function initAboutUpdateCard() {

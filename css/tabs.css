@@ -186,8 +186,8 @@ body .app-container > .titlebar > .tabs-container {
     flex-shrink: 0 !important;
     height: 42px !important;
     min-height: 42px !important;
-    /* 左右留出 14px：活动标签有 12px 的反圆弧（tab-flare: left/right -12px），不留白会被裁掉 */
-    padding: 8px 14px 0 14px !important;
+    /* 左右留出 16px：活动标签有 14px 的反圆弧（tab-flare: left/right -14px），不留白会被裁掉 */
+    padding: 8px 16px 0 16px !important;
     margin: 0 !important;
     gap: 2px !important;
     background: var(--wps-tabstrip-bg) !important;
@@ -1025,29 +1025,29 @@ body .tabs-container .tab.active {
     box-shadow: 0 -1px 2px var(--wps-tab-shadow) !important;
 }
 
-/* 底部两个向外翻的反圆弧：对齐 Chrome 标签页比例 W=12 H=12 C1=0.70 C2=0.05 */
+/* 底部两个向外翻的反圆弧：标签与正文之间平滑过渡（“把两侧背景的角磨圆”） */
 body .tabs-container .tab-flare {
     position: absolute;
     bottom: 0;
-    width: 12px;
-    height: 12px;
+    width: 14px;
+    height: 14px;
     display: block;
     pointer-events: none;
     z-index: 5;
 }
 
 body .tabs-container .tab-flare-left {
-    left: -12px;
+    left: -14px;
     background: var(--wps-tab-active) !important;
-    -webkit-clip-path: path("M 12 0 C 12 8.4, 0.6 12, 0 12 L 12 12 Z");
-    clip-path: path("M 12 0 C 12 8.4, 0.6 12, 0 12 L 12 12 Z");
+    -webkit-clip-path: path("M 14 0 C 14 9.8, 3.9 14, 0 14 L 14 14 Z");
+    clip-path: path("M 14 0 C 14 9.8, 3.9 14, 0 14 L 14 14 Z");
 }
 
 body .tabs-container .tab-flare-right {
-    right: -12px;
+    right: -14px;
     background: var(--wps-tab-active) !important;
-    -webkit-clip-path: path("M 0 0 C 0 8.4, 11.4 12, 12 12 L 0 12 Z");
-    clip-path: path("M 0 0 C 0 8.4, 11.4 12, 12 12 L 0 12 Z");
+    -webkit-clip-path: path("M 0 0 C 0 9.8, 10.1 14, 14 14 L 0 14 Z");
+    clip-path: path("M 0 0 C 0 9.8, 10.1 14, 14 14 L 0 14 Z");
 }
 
 /* 统计页卡片跟随主题色 */
@@ -1168,9 +1168,11 @@ body.has-custom-bg #statsContainer [style*="background: #e8e8e8"] {
 body.has-custom-bg {
     --text-color: #ffffff !important;
     --border-color: rgba(255, 255, 255, 0.18) !important;
-    --wps-tabstrip-bg: rgba(12, 16, 24, 0.38);
+    --wps-tabstrip-bg: rgba(12, 16, 24, 0.42);
     --wps-tabstrip-border: rgba(255, 255, 255, 0.16);
     --wps-tab-hover: rgba(255, 255, 255, 0.14);
+    /* 活动标签的底色由 toolbar.js 的 applyCustomBackground 用「同一张背景图」补齐，
+       这里只保留兜底色，避免没注入样式时标签变成纯白块 */
     --wps-tab-active: rgba(255, 255, 255, 0.26);
     --wps-tab-text: rgba(255, 255, 255, 0.8);
     --wps-tab-active-text: #ffffff;
@@ -1188,6 +1190,24 @@ body.has-custom-bg {
     --book-spine-text: #e0e0e0;
     --wps-accent: #ffffff;
     --wps-accent-soft: rgba(255, 255, 255, 0.16);
+}
+
+/* 暗色主题 + 自定义背景：正文偏暗，活动标签背景由 applyCustomBackground 注入，这里只兜底 */
+body.has-custom-bg.theme-dark {
+    --wps-tab-active: rgba(26, 26, 46, 0.92);
+    --wps-tab-close-hover: rgba(255, 255, 255, 0.18);
+}
+
+/* 外面页：链接卡片跟随深色 / 自定义背景 */
+body.theme-dark .outside-link,
+body.has-custom-bg .outside-link {
+    background: rgba(255, 255, 255, 0.08) !important;
+    border-color: rgba(255, 255, 255, 0.14) !important;
+}
+
+.outside-link:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.12);
 }
 
 /* 自定义背景时页面正文使用白色文字（卡片/输入框已有独立深色底） */
@@ -1512,10 +1532,13 @@ body #insertLinkConfirmBtn:hover {
     background: var(--wps-btn-primary-hover, #b08a4f) !important;
 }
 
-/* 主题预设按钮：胶囊样式 */
+/* 主题预设按钮：胶囊样式（五个按钮要在一排里排开，字号与内边距压小） */
 body .theme-preset-btn {
     border-radius: 999px !important;
-    padding: 8px 18px !important;
+    padding: 4px 8px !important;
+    font-size: 11px !important;
+    line-height: 1.4 !important;
+    white-space: nowrap !important;
     border: 1px solid var(--border-color, rgba(0, 0, 0, 0.12)) !important;
     transition: transform 0.12s ease, box-shadow 0.12s ease;
 }
@@ -1601,4 +1624,23 @@ body #findReplaceFloatWin input[type="checkbox"]:checked::after {
     border-left: 1.6px solid #ffffff;
     border-bottom: 1.6px solid #ffffff;
     transform: rotate(-45deg) translate(0.5px, -0.5px);
+}
+
+/* ============================================================
+   打开过的（非活动）标签页不再铺半透明底色
+   style.css 里给自定义背景的标签设了 rgba(255,255,255,0.15) + blur(10px)，
+   Open 主题又用带 id 的选择器加了胶囊白底，会在图片背景上切出若隐若现的色块。
+   ============================================================ */
+
+body.has-custom-bg .tabs-container .tab:not(.active) {
+    background: transparent !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    box-shadow: none !important;
+}
+
+body.theme-open #tabsContainer .tab:not(.active),
+body.theme-open .tabs-container .tab:not(.active) {
+    background: transparent !important;
+    box-shadow: none !important;
 }

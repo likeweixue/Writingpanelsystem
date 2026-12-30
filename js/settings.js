@@ -685,6 +685,8 @@ function applyTheme(theme) {
     localStorage.setItem('app_theme', theme);
     // 重新应用自定义 CSS
     applyCustomCss(appSettings.theme.customCss);
+    // 主题底色变了，自定义背景的标签页贴图要跟着重算
+    if (typeof restoreCustomBackground === 'function') restoreCustomBackground();
 }
 
 // ============================================================
@@ -868,6 +870,7 @@ function performBackup(mode) {
     };
     return window.electron.runBackup(payload).then(function (res) {
         if (!res || !res.success) {
+            if (typeof updateBackupStatus === 'function') updateBackupStatus('备份失败', false);
             wpsToast('备份失败：' + ((res && res.error) || '未知错误'), 'error');
             return res || { success: false };
         }
@@ -876,13 +879,15 @@ function performBackup(mode) {
             tip.textContent = '上次备份：' + new Date().toLocaleString() + '（' + res.files + ' 个文件' + (res.mode === 'git' ? '，增量' : '') + (res.encrypted ? '，已加密' : '') + '）';
         }
         localStorage.setItem('last_backup_time', new Date().toISOString());
-        var statusEl = document.getElementById('backupStatus');
-        if (statusEl) statusEl.textContent = '已备份 ' + new Date().toLocaleTimeString();
+        if (typeof updateBackupStatus === 'function') {
+            updateBackupStatus('已备份 ' + new Date().toLocaleTimeString(), true);
+        }
         if (mode === 'manual') {
             wpsToast('备份完成：' + res.files + ' 个文件');
         }
         return res;
     }).catch(function (err) {
+        if (typeof updateBackupStatus === 'function') updateBackupStatus('备份失败', false);
         wpsToast('备份失败：' + err.message, 'error');
         return { success: false, error: err.message };
     });

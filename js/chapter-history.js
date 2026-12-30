@@ -101,15 +101,15 @@ function chapterHistoryColumnsHtml(bookId, chapterId, currentHtml) {
     }).join('') : '<div style="padding:18px;font-size:12px;opacity:.6;text-align:center;">还没有历史版本<br>编辑并保存后会自动记录</div>';
 
     return '<div class="chv-wrap" style="display:flex;gap:0;height:100%;min-height:0;">' +
-        '<div style="width:220px;flex:0 0 220px;border-right:1px solid rgba(0,0,0,0.08);display:flex;flex-direction:column;min-height:0;">' +
-        '<div style="padding:12px 14px;font-weight:600;font-size:13px;border-bottom:1px solid rgba(0,0,0,0.08);">🕘 修改记录（' + versions.length + '）</div>' +
+        '<div style="width:220px;flex:0 0 220px;border-right:1px solid var(--border-color, rgba(0,0,0,0.08));display:flex;flex-direction:column;min-height:0;">' +
+        '<div style="padding:12px 14px;font-weight:600;font-size:13px;border-bottom:1px solid var(--border-color, rgba(0,0,0,0.08));">🕘 修改记录（' + versions.length + '）</div>' +
         '<div class="chv-list" style="flex:1;overflow-y:auto;padding:8px;">' + listHtml + '</div></div>' +
-        '<div style="flex:1;min-width:0;display:flex;flex-direction:column;border-right:1px solid rgba(0,0,0,0.08);min-height:0;">' +
-        '<div class="chv-old-head" style="padding:12px 14px;font-weight:600;font-size:13px;border-bottom:1px solid rgba(0,0,0,0.08);">历史版本</div>' +
+        '<div style="flex:1;min-width:0;display:flex;flex-direction:column;border-right:1px solid var(--border-color, rgba(0,0,0,0.08));min-height:0;">' +
+        '<div class="chv-old-head" style="padding:12px 14px;font-weight:600;font-size:13px;border-bottom:1px solid var(--border-color, rgba(0,0,0,0.08));">历史版本</div>' +
         '<div class="chv-old-body" style="flex:1;overflow-y:auto;padding:16px 18px;font-size:14px;line-height:1.8;white-space:pre-wrap;">' +
         '<span style="opacity:.55;">左侧选一个版本，这里显示它当时的正文。</span></div></div>' +
         '<div style="flex:1;min-width:0;display:flex;flex-direction:column;min-height:0;">' +
-        '<div style="padding:12px 14px;font-weight:600;font-size:13px;border-bottom:1px solid rgba(0,0,0,0.08);display:flex;justify-content:space-between;align-items:center;">' +
+        '<div style="padding:12px 14px;font-weight:600;font-size:13px;border-bottom:1px solid var(--border-color, rgba(0,0,0,0.08));display:flex;justify-content:space-between;align-items:center;">' +
         '<span>当前内容</span><span style="font-weight:400;font-size:11.5px;opacity:.6;">' + currentText.replace(/\s/g, '').length + ' 字</span></div>' +
         '<div class="chv-cur-body" style="flex:1;overflow-y:auto;padding:16px 18px;font-size:14px;line-height:1.8;white-space:pre-wrap;">' + (currentText || '<span style="opacity:.55;">当前章节还没有内容</span>') + '</div>' +
         '</div></div>';
@@ -126,13 +126,13 @@ function bindChapterHistoryColumns(container, bookId, chapterId, currentHtml, al
         if (!v || !oldBody) return;
         for (var i = 0; i < items.length; i++) {
             var on = i === index;
-            items[i].style.background = on ? 'rgba(42,141,232,0.12)' : 'transparent';
-            items[i].style.borderLeftColor = on ? '#2a8de8' : 'transparent';
+            items[i].style.background = on ? 'var(--wps-accent-soft, rgba(42,141,232,0.12))' : 'transparent';
+            items[i].style.borderLeftColor = on ? 'var(--wps-accent, #2a8de8)' : 'transparent';
         }
         var text = ChapterHistory.htmlToText(v.content);
         if (oldHead) {
             oldHead.innerHTML = '历史版本 · ' + (v.time || '') + ' · ' + (v.words || 0) + ' 字' +
-                (allowRestore ? '<button class="chv-restore" style="float:right;padding:4px 10px;border:none;border-radius:4px;background:#2a8de8;color:#fff;cursor:pointer;font-size:12px;">恢复此版本</button>' : '');
+                (allowRestore ? '<button class="chv-restore" style="float:right;padding:4px 10px;border:none;border-radius:4px;background:var(--wps-accent, #2a8de8);color:#fff;cursor:pointer;font-size:12px;">恢复此版本</button>' : '');
         }
         oldBody.textContent = text || '（该版本内容为空）';
         var restoreBtn = oldBody.parentNode.querySelector('.chv-restore');
@@ -170,10 +170,10 @@ function renderChapterHistoryCompactPanel() {
     return '<div style="display:flex;flex-direction:column;height:100%;width:100%;">' +
         '<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 14px;border-bottom:1px solid var(--border-color, rgba(0,0,0,0.08));flex-shrink:0;">' +
         '<span style="font-weight:600;font-size:14px;">历史</span>' +
-        '<div style="display:flex;gap:4px;">' +
-        '<button id="chvCompactTabBtn" title="在标签页中打开" style="background:none;border:none;cursor:pointer;font-size:13px;padding:2px 8px;border-radius:4px;display:inline-flex;align-items:center;">▤</button>' +
-        '<button id="chvCompactExpandBtn" title="独立面板（新窗口打开）" style="background:none;border:none;cursor:pointer;font-size:14px;padding:2px 8px;border-radius:4px;">⤢</button>' +
-        '<button id="chvCompactCloseBtn" title="关闭面板" style="background:none;border:none;cursor:pointer;font-size:14px;padding:2px 8px;border-radius:4px;">✕</button>' +
+        '<div style="display:flex;gap:2px;">' +
+        '<button id="chvCompactTabBtn" class="wps-panel-btn" title="在标签页中打开">▤</button>' +
+        '<button id="chvCompactExpandBtn" class="wps-panel-btn" title="独立面板（新窗口打开）">⤢</button>' +
+        '<button id="chvCompactCloseBtn" class="wps-panel-btn" title="关闭面板">✕</button>' +
         '</div></div>' +
         '<div style="flex:1;min-height:0;overflow:hidden;">' +
         chapterHistoryColumnsHtml(bookId, chapterId, currentHtml) +
@@ -225,7 +225,9 @@ function openChapterHistoryTab() {
     // 跟随主题取色，按钮与边框不再写死白底
     var theme = (typeof getPanelTheme === 'function') ? getPanelTheme() : null;
     var c = (theme && theme.colors) ? theme.colors : { bg: '#f0f2f5', panel: '#fff', border: 'rgba(0,0,0,0.08)', text: '#333', textSecondary: '#888' };
-    var btnStyle = 'padding:5px 12px;border:1px solid ' + c.border + ';background:' + c.panel + ';color:' + c.text + ';border-radius:4px;cursor:pointer;font-size:12px;';
+    var icon = function (name, fallback) {
+        return (typeof WPS !== 'undefined' && WPS.icon) ? WPS.icon(name) : fallback;
+    };
 
     var pageDiv = document.querySelector('.page[data-page="' + tabId + '"]');
     if (!pageDiv) {
@@ -237,9 +239,10 @@ function openChapterHistoryTab() {
     pageDiv.innerHTML = '<div style="height:100%;display:flex;flex-direction:column;padding:12px 16px;color:' + c.text + ';">' +
         '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;gap:8px;">' +
         '<strong style="font-size:14px;">🕘 章节历史</strong>' +
-        '<div style="display:flex;gap:8px;">' +
-        '<button id="chvTabCollapseBtn" title="折叠为侧栏小窗" style="' + btnStyle + '">折叠</button>' +
-        '<button id="chvTabOpenPanel" title="独立面板打开" style="' + btnStyle + '">独立面板打开</button>' +
+        '<div style="display:flex;gap:2px;">' +
+        '<button id="chvTabCollapseBtn" class="wps-panel-btn" title="折叠为侧栏小窗">' + icon('panel-right', '▤') + '</button>' +
+        '<button id="chvTabOpenPanel" class="wps-panel-btn" title="独立面板打开">' + icon('maximize-2', '⤢') + '</button>' +
+        '<button id="chvTabCloseBtn" class="wps-panel-btn" title="关闭">' + icon('x', '✕') + '</button>' +
         '</div>' +
         '</div><div style="flex:1;min-height:0;border:1px solid ' + c.border + ';background:' + c.panel + ';">' + chapterHistoryColumnsHtml(bookId, chapterId, currentHtml) + '</div></div>';
 
@@ -266,6 +269,10 @@ function openChapterHistoryTab() {
             }, 60);
         };
     }
+    var closeBtn = document.getElementById('chvTabCloseBtn');
+    if (closeBtn) {
+        closeBtn.onclick = function () { if (typeof closeTab === 'function') closeTab(tabId); };
+    }
 }
 
 function openChapterHistoryWindow() {
@@ -279,19 +286,20 @@ function openChapterHistoryWindow() {
     });
     var currentText = ChapterHistory.htmlToText(currentHtml);
     var theme = (typeof getPanelTheme === 'function') ? getPanelTheme() : null;
-    var c = (theme && theme.colors) ? theme.colors : { bg: '#f0f2f5', panel: '#fff', border: 'rgba(0,0,0,0.08)', text: '#333', textSecondary: '#888' };
+    var c = (theme && theme.colors) ? theme.colors : { bg: '#f0f2f5', panel: '#fff', border: 'rgba(0,0,0,0.08)', text: '#333', textSecondary: '#888', headerBg: 'rgba(0,0,0,0.03)', accent: '#2a8de8', accentSoft: 'rgba(42,141,232,0.12)' };
 
     var html = '<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><title>章节历史</title><style>' +
         'body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:' + c.bg + ';color:' + c.text + ';height:100vh;overflow:hidden;}' +
-        '.wrap{display:flex;height:100vh;}.col{display:flex;flex-direction:column;min-height:0;}' +
-        '.list{width:230px;flex:0 0 230px;border-right:1px solid ' + c.border + ';background:' + c.panel + ';}' +
-        '.list .head,.mid .head,.cur .head{padding:12px 14px;font-weight:600;font-size:13px;border-bottom:1px solid ' + c.border + ';background:' + c.panel + ';}' +
+        '.wrap{display:flex;height:100vh;}.col{display:flex;flex-direction:column;min-height:0;background:' + c.panel + ';}' +
+        '.list{width:230px;flex:0 0 230px;border-right:1px solid ' + c.border + ';}' +
+        '.list .head,.mid .head,.cur .head{padding:12px 14px;font-weight:600;font-size:13px;border-bottom:1px solid ' + c.border + ';background:' + c.headerBg + ';}' +
         '.list .items{flex:1;overflow-y:auto;padding:8px;}' +
         '.item{display:block;width:100%;text-align:left;padding:9px 10px;margin-bottom:6px;border:0;border-left:3px solid transparent;background:transparent;cursor:pointer;color:inherit;}' +
-        '.item.active{background:rgba(42,141,232,0.12);border-left-color:#2a8de8;}' +
+        '.item.active{background:' + c.accentSoft + ';border-left-color:' + c.accent + ';}' +
         '.item .t{display:flex;justify-content:space-between;font-size:12px;font-weight:500;}' +
         '.mid{flex:1;min-width:0;border-right:1px solid ' + c.border + ';}.cur{flex:1;min-width:0;}' +
-        '.body{flex:1;overflow-y:auto;padding:16px 18px;font-size:14px;line-height:1.8;white-space:pre-wrap;}' +
+        '.body{flex:1;overflow-y:auto;padding:16px 18px;font-size:14px;line-height:1.8;white-space:pre-wrap;background:' + c.bg + ';}' +
+        '::-webkit-scrollbar{width:8px;height:8px;}::-webkit-scrollbar-thumb{background:' + c.border + ';border-radius:4px;}' +
         '</style></head><body><div class="wrap">' +
         '<div class="col list"><div class="head">🕘 修改记录（' + versions.length + '）</div><div class="items" id="items"></div></div>' +
         '<div class="col mid"><div class="head" id="midHead">历史版本</div><div class="body" id="midBody">左侧选一个版本</div></div>' +

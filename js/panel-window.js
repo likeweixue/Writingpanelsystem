@@ -20,14 +20,19 @@
 (function (global) {
     'use strict';
 
+    // 面板头部按钮统一用图标：取不到图标运行时再退回字符
+    function panelIcon(name, fallback) {
+        return (global.WPS && typeof global.WPS.icon === 'function') ? global.WPS.icon(name) : fallback;
+    }
+
     // ===================== 主题色（全项目唯一一份） =====================
 
     var THEME_COLORS = {
-        'default': { bg: '#f0f2f5', panel: 'rgba(255,255,255,0.95)', border: 'rgba(0,0,0,0.08)', text: '#333', textSecondary: '#888', headerBg: 'rgba(0,0,0,0.03)' },
-        'eye':     { bg: '#e8f0e5', panel: 'rgba(200,219,197,0.95)', border: 'rgba(44,62,47,0.12)', text: '#2c3e2f', textSecondary: '#5a7a5a', headerBg: 'rgba(44,62,47,0.06)' },
-        'warm':    { bg: '#f5efe5', panel: 'rgba(223,213,189,0.95)', border: 'rgba(74,59,44,0.12)', text: '#4a3b2c', textSecondary: '#8a7a6a', headerBg: 'rgba(74,59,44,0.06)' },
-        'dark':    { bg: '#1a1a2e', panel: 'rgba(30,30,46,0.95)', border: 'rgba(255,255,255,0.08)', text: '#e0e0e0', textSecondary: '#8888aa', headerBg: 'rgba(255,255,255,0.05)' },
-        'open':    { bg: '#f0f2f5', panel: 'rgba(255,255,255,0.2)',  border: 'rgba(255,255,255,0.1)',  text: '#333', textSecondary: '#888', headerBg: 'rgba(255,255,255,0.08)' }
+        'default': { bg: '#f0f2f5', panel: 'rgba(255,255,255,0.95)', border: 'rgba(0,0,0,0.08)', text: '#333', textSecondary: '#888', headerBg: 'rgba(0,0,0,0.03)', accent: '#2a8de8', accentSoft: 'rgba(42,141,232,0.12)' },
+        'eye':     { bg: '#e8f0e5', panel: 'rgba(200,219,197,0.95)', border: 'rgba(44,62,47,0.12)', text: '#2c3e2f', textSecondary: '#5a7a5a', headerBg: 'rgba(44,62,47,0.06)', accent: '#4d8a57', accentSoft: 'rgba(77,138,87,0.14)' },
+        'warm':    { bg: '#f5efe5', panel: 'rgba(223,213,189,0.95)', border: 'rgba(74,59,44,0.12)', text: '#4a3b2c', textSecondary: '#8a7a6a', headerBg: 'rgba(74,59,44,0.06)', accent: '#8a6a3a', accentSoft: 'rgba(138,106,58,0.14)' },
+        'dark':    { bg: '#1a1a2e', panel: 'rgba(30,30,46,0.95)', border: 'rgba(255,255,255,0.08)', text: '#e0e0e0', textSecondary: '#8888aa', headerBg: 'rgba(255,255,255,0.05)', accent: '#7aa2f7', accentSoft: 'rgba(122,162,247,0.18)' },
+        'open':    { bg: '#f0f2f5', panel: 'rgba(255,255,255,0.2)',  border: 'rgba(255,255,255,0.1)',  text: '#333', textSecondary: '#888', headerBg: 'rgba(255,255,255,0.08)', accent: '#2a8de8', accentSoft: 'rgba(42,141,232,0.12)' }
     };
 
     function safeStorageGet(key, fallback) {
@@ -157,9 +162,10 @@
         win.innerHTML =
             '<div class="dual-float-header">' +
             '<span class="dual-float-title">' + (meta.title || name) + '</span>' +
-            '<div style="display:flex;gap:4px;align-items:center;">' +
-            '<button type="button" class="wps-float-to-tab" title="在标签页中打开" style="background:none;border:none;cursor:pointer;font-size:13px;padding:2px 8px;border-radius:4px;">▤</button>' +
-            '<button type="button" class="dual-float-close" title="关闭">✕</button>' +
+            '<div style="display:flex;gap:2px;align-items:center;">' +
+            '<button type="button" class="wps-panel-btn wps-float-to-tab" title="在标签页中打开">' + panelIcon('layout-panel-left', '▤') + '</button>' +
+            '<button type="button" class="wps-panel-btn wps-float-to-sidebar" title="折叠为侧栏小窗">' + panelIcon('panel-right', '▥') + '</button>' +
+            '<button type="button" class="wps-panel-btn dual-float-close" title="关闭">' + panelIcon('x', '✕') + '</button>' +
             '</div></div>' +
             '<div class="dual-float-content" style="display:flex;flex-direction:column;">' +
             '<iframe class="wps-float-frame" style="flex:1;width:100%;min-height:0;border:0;display:block;background:transparent;"></iframe>' +
@@ -207,6 +213,18 @@
             };
         }
 
+        // 「折叠为侧栏小窗」：收起浮窗，回到右侧栏面板
+        var toSidebarBtn = win.querySelector('.wps-float-to-sidebar');
+        if (toSidebarBtn) {
+            toSidebarBtn.onclick = function () {
+                win.remove();
+                var sidePanel = document.getElementById('floatingToolPanel');
+                if (!sidePanel || sidePanel.getAttribute('data-tool') !== meta.tool) {
+                    if (typeof openToolSidebar === 'function') openToolSidebar(meta.tool);
+                }
+            };
+        }
+
         // 复用双开的拖动逻辑（books.js 里的全局函数）
         if (typeof makeDualFloatDraggable === 'function') {
             makeDualFloatDraggable(win);
@@ -233,16 +251,16 @@
 
         var theme = (typeof getPanelTheme === 'function') ? getPanelTheme() : null;
         var c = (theme && theme.colors) ? theme.colors : { panel: '#fff', border: 'rgba(0,0,0,0.08)', text: '#333' };
-        var btnStyle = 'padding:5px 12px;border:1px solid ' + c.border + ';background:' + c.panel + ';color:' + c.text + ';border-radius:4px;cursor:pointer;font-size:12px;';
 
         pageDiv.style.padding = '0';
         pageDiv.innerHTML =
             '<div style="height:100%;display:flex;flex-direction:column;">' +
             '<div style="display:flex;align-items:center;justify-content:space-between;padding:8px 14px;border-bottom:1px solid ' + c.border + ';flex-shrink:0;">' +
             '<strong style="font-size:14px;color:' + c.text + ';">' + (meta.title || name) + '</strong>' +
-            '<div style="display:flex;gap:8px;">' +
-            '<button class="wps-full-collapse" title="折叠为侧栏小窗" style="' + btnStyle + '">折叠</button>' +
-            '<button class="wps-full-close" title="关闭" style="' + btnStyle + '">✕</button>' +
+            '<div style="display:flex;gap:2px;">' +
+            '<button class="wps-panel-btn wps-full-collapse" title="折叠为侧栏小窗">' + panelIcon('panel-right', '▤') + '</button>' +
+            '<button class="wps-panel-btn wps-full-float" title="独立面板打开">' + panelIcon('maximize-2', '⤢') + '</button>' +
+            '<button class="wps-panel-btn wps-full-close" title="关闭">' + panelIcon('x', '✕') + '</button>' +
             '</div></div>' +
             '<div class="wps-full-body" style="flex:1;min-height:0;"></div>' +
             '</div>';
@@ -297,6 +315,14 @@
         var closeBtn = pageDiv.querySelector('.wps-full-close');
         if (closeBtn) {
             closeBtn.onclick = function () { if (typeof closeTab === 'function') closeTab(tabId); };
+        }
+        var floatBtn = pageDiv.querySelector('.wps-full-float');
+        if (floatBtn) {
+            floatBtn.onclick = function () {
+                var htmlCopy = html;
+                if (typeof closeTab === 'function') closeTab(tabId);
+                setTimeout(function () { openAsFloatingWindow(name, htmlCopy); }, 60);
+            };
         }
         return true;
     }

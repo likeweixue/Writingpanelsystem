@@ -5387,7 +5387,8 @@ body #viewModeBtn .wps-icon {
     overflow: hidden;
     background: var(--panel-bg, #fff);
     border: 1px solid rgba(0, 0, 0, 0.12);
-    border-radius: 8px;
+    /* 独立面板统一直角（双开 / 画师 / 各工具） */
+    border-radius: 0;
     box-shadow: 0 16px 48px rgba(0, 0, 0, 0.25);
 }
 
@@ -5434,8 +5435,15 @@ body #viewModeBtn .wps-icon {
     width: min(1280px, 92vw) !important;
     height: 82vh !important;
     top: 8vh !important;
-    border-radius: 10px !important;
+    /* 独立面板统一直角 */
+    border-radius: 0 !important;
     z-index: 99998 !important;
+}
+
+/* 面板里的 iframe 内容同样保持直角 */
+.wps-tool-float .dual-float-content,
+.wps-tool-float .wps-float-frame {
+    border-radius: 0 !important;
 }
 
 .wps-tool-float .dual-float-header {
@@ -5445,6 +5453,62 @@ body #viewModeBtn .wps-icon {
 .wps-tool-float .dual-float-content {
     display: flex;
     flex-direction: column;
+}
+
+/* ========== 面板头部动作按钮 ==========
+   侧栏小窗 / 标签页 / 独立面板三种形态共用同一套图标按钮：
+   纯图标、无边框、26×26、悬停浅底，避免三处各写一套样式。
+   ids 后缀匹配：TabBtn（在标签页中打开）、ExpandBtn（独立面板）、CloseBtn（关闭） */
+:is(#floatingToolPanel, .tool-panel-page) :is([id$="TabBtn"], [id$="ExpandBtn"], [id$="CloseBtn"]),
+.dual-float-window .dual-float-close,
+.dual-float-window .wps-float-to-tab,
+.tool-panel-page .wps-panel-btn,
+.wps-panel-btn {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    width: 26px !important;
+    min-width: 26px !important;
+    height: 26px !important;
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: 6px !important;
+    background: transparent !important;
+    color: inherit !important;
+    font-size: 14px !important;
+    font-weight: 400 !important;
+    line-height: 1 !important;
+    cursor: pointer;
+    opacity: 0.78;
+    transition: background 0.15s ease, opacity 0.15s ease;
+}
+
+:is(#floatingToolPanel, .tool-panel-page) :is([id$="TabBtn"], [id$="ExpandBtn"], [id$="CloseBtn"]):hover,
+.dual-float-window .dual-float-close:hover,
+.dual-float-window .wps-float-to-tab:hover,
+.tool-panel-page .wps-panel-btn:hover,
+.wps-panel-btn:hover {
+    background: rgba(0, 0, 0, 0.07) !important;
+    opacity: 1;
+}
+
+body.theme-dark :is(#floatingToolPanel, .tool-panel-page) :is([id$="TabBtn"], [id$="ExpandBtn"], [id$="CloseBtn"]):hover,
+body.theme-dark .dual-float-window .dual-float-close:hover,
+body.theme-dark .dual-float-window .wps-float-to-tab:hover,
+body.theme-dark .wps-panel-btn:hover,
+body.has-custom-bg :is(#floatingToolPanel, .tool-panel-page) :is([id$="TabBtn"], [id$="ExpandBtn"], [id$="CloseBtn"]):hover,
+body.has-custom-bg .dual-float-window .dual-float-close:hover,
+body.has-custom-bg .dual-float-window .wps-float-to-tab:hover,
+body.has-custom-bg .wps-panel-btn:hover {
+    background: rgba(255, 255, 255, 0.16) !important;
+}
+
+:is(#floatingToolPanel, .tool-panel-page) :is([id$="TabBtn"], [id$="ExpandBtn"], [id$="CloseBtn"]) .wps-icon,
+.dual-float-window .dual-float-close .wps-icon,
+.dual-float-window .wps-float-to-tab .wps-icon,
+.wps-panel-btn .wps-icon {
+    width: 15px;
+    height: 15px;
 }
 
 /* 章节栏顶部：两个按钮平分宽度、左右分布 */

@@ -885,12 +885,12 @@ function openThemePanel() {
         '<div class="right-slide-panel-header" style="padding: 16px; border-bottom: 1px solid var(--border-color, rgba(0,0,0,0.1)); display: flex; justify-content: space-between; align-items: center;"><h3 style="margin:0;">主题设置</h3><button class="right-slide-panel-close" style="background:none; border:none; font-size:20px; cursor:pointer; color: var(--text-color, #333);">✕</button></div>' +
         '<div class="right-slide-panel-content" style="flex:1; overflow-y:auto; padding: 20px;">' +
         '<h5 style="margin-bottom:12px;">🎨 预设主题</h5>' +
-        '<div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:24px;">' +
-        '<button data-theme="default" class="theme-preset-btn" style="padding:8px 16px; border-radius:8px; background:#f0f0f0; border:none; cursor:pointer;">默认白</button>' +
-        '<button data-theme="eye" class="theme-preset-btn" style="padding:8px 16px; border-radius:8px; background:#C8DBC5; border:none; cursor:pointer;">护眼绿</button>' +
-        '<button data-theme="warm" class="theme-preset-btn" style="padding:8px 16px; border-radius:8px; background:#DFD5BD; border:none; cursor:pointer;">经典黄</button>' +
-        '<button data-theme="dark" class="theme-preset-btn" style="padding:8px 16px; border-radius:8px; background:#1e1e2e; color:white; border:none; cursor:pointer;">暗夜黑</button>' +
-        '<button data-theme="open" class="theme-preset-btn" style="padding:8px 16px; border-radius:8px; background:#f5f5f7; border:none; cursor:pointer;">Open圆润</button>' +
+        '<div style="display:flex; gap:6px; flex-wrap:nowrap; margin-bottom:24px;">' +
+        '<button data-theme="default" class="theme-preset-btn" style="flex:1 1 auto; min-width:0; padding:4px 6px; border-radius:999px; background:#f0f0f0; border:none; cursor:pointer; font-size:11px; white-space:nowrap;">默认白</button>' +
+        '<button data-theme="eye" class="theme-preset-btn" style="flex:1 1 auto; min-width:0; padding:4px 6px; border-radius:999px; background:#C8DBC5; border:none; cursor:pointer; font-size:11px; white-space:nowrap;">护眼绿</button>' +
+        '<button data-theme="warm" class="theme-preset-btn" style="flex:1 1 auto; min-width:0; padding:4px 6px; border-radius:999px; background:#DFD5BD; border:none; cursor:pointer; font-size:11px; white-space:nowrap;">经典黄</button>' +
+        '<button data-theme="dark" class="theme-preset-btn" style="flex:1 1 auto; min-width:0; padding:4px 6px; border-radius:999px; background:#1e1e2e; color:white; border:none; cursor:pointer; font-size:11px; white-space:nowrap;">暗夜黑</button>' +
+        '<button data-theme="open" class="theme-preset-btn" style="flex:1 1 auto; min-width:0; padding:4px 6px; border-radius:999px; background:#f5f5f7; border:none; cursor:pointer; font-size:11px; white-space:nowrap;">Open圆润</button>' +
         '</div>' +
         '<div style="height:1px; background:var(--border-color, #eee); margin:16px 0;"></div>' +
         '<h5 style="margin-bottom:12px;">网格线</h5>' +
@@ -1022,11 +1022,46 @@ function compressImageForBg(file, maxWidth, maxHeight, quality, callback) {
 function applyCustomBackground(imageUrl, opacity) {
     var oldStyle = document.getElementById('custom-bg-style');
     if (oldStyle) oldStyle.remove();
+
+    // 活动标签页 + 左右反圆弧也铺同一张背景图（固定定位，裁切与 body::before 完全一致），
+    // 这样标签和下方正文就是同一块“纸”，不会出现深浅错位。
+    var bodyBg = '#f0f2f5';
+    try {
+        var computed = window.getComputedStyle(document.body).backgroundColor || '';
+        if (computed && computed !== 'transparent' && computed !== 'rgba(0, 0, 0, 0)') bodyBg = computed;
+    } catch (e) { /* 取不到就用默认底色 */ }
+    var veilAlpha = Math.max(0, Math.min(1, 1 - (Number(opacity) || 0) / 100));
+    var veil = 'rgba(' + hexOrRgbToRgbaChannels(bodyBg) + ',' + veilAlpha + ')';
+
     var style = document.createElement('style');
     style.id = 'custom-bg-style';
-    style.textContent = 'body::before { content: ""; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background-image: url(' + JSON.stringify(imageUrl) + '); background-size: cover; background-position: center; background-attachment: fixed; opacity: ' + (opacity/100) + '; z-index: -1; pointer-events: none; } .app-container, .main-wrapper, .page, .sidebar-menu, .main-content, .book-detail-page, .detail-chapters, .detail-editor { background: transparent !important; }';
+    style.textContent =
+        'body::before { content: ""; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background-image: url(' + JSON.stringify(imageUrl) + '); background-size: cover; background-position: center; background-attachment: fixed; opacity: ' + (opacity / 100) + '; z-index: -1; pointer-events: none; } ' +
+        '.app-container, .main-wrapper, .page, .sidebar-menu, .main-content, .book-detail-page, .detail-chapters, .detail-editor { background: transparent !important; }' +
+        'body.has-custom-bg #tabsContainer .tab.active, body.has-custom-bg #tabsContainer .tab-flare {' +
+        '  background-color: transparent !important;' +
+        '  background-image: linear-gradient(' + veil + ', ' + veil + '), url(' + JSON.stringify(imageUrl) + ') !important;' +
+        '  background-size: cover, cover !important;' +
+        '  background-position: center, center !important;' +
+        '  background-attachment: fixed, fixed !important;' +
+        '  background-repeat: no-repeat, no-repeat !important;' +
+        '}';
     document.head.appendChild(style);
     document.body.classList.add('has-custom-bg');
+}
+
+// 把 #rrggbb / rgb() 统一转成 "r,g,b"，供 rgba() 拼接
+function hexOrRgbToRgbaChannels(color) {
+    var value = String(color || '').trim();
+    var match = value.match(/^rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)/i);
+    if (match) return match[1] + ',' + match[2] + ',' + match[3];
+    if (value.charAt(0) === '#') {
+        var hex = value.slice(1);
+        if (hex.length === 3) hex = hex.charAt(0) + hex.charAt(0) + hex.charAt(1) + hex.charAt(1) + hex.charAt(2) + hex.charAt(2);
+        var num = parseInt(hex, 16);
+        if (!isNaN(num)) return ((num >> 16) & 255) + ',' + ((num >> 8) & 255) + ',' + (num & 255);
+    }
+    return '240,242,245';
 }
 
 function clearCustomBackground() {

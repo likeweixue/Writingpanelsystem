@@ -891,10 +891,17 @@ function openDualFloatingWindow(bookId, volId, chId) {
     var win = document.createElement('div');
     win.id = 'dualFloatingWin';
     win.className = 'dual-float-window';
+    var dualIcon = function (name, fallback) {
+        return (typeof WPS !== 'undefined' && WPS.icon) ? WPS.icon(name) : fallback;
+    };
     win.innerHTML =
         '<div class="dual-float-header">' +
         '<span class="dual-float-title">双开 · ' + escapeHtml(book.title || '') + '</span>' +
-        '<button type="button" class="dual-float-close" title="关闭">✕</button>' +
+        '<div style="display:flex;gap:2px;align-items:center;">' +
+        '<button type="button" class="wps-panel-btn dual-float-to-tab" title="在标签页中打开">' + dualIcon('layout-panel-left', '▤') + '</button>' +
+        '<button type="button" class="wps-panel-btn dual-float-to-sidebar" title="折叠为侧栏小窗">' + dualIcon('panel-right', '▥') + '</button>' +
+        '<button type="button" class="wps-panel-btn dual-float-close" title="关闭">' + dualIcon('x', '✕') + '</button>' +
+        '</div>' +
         '</div>' +
         '<div class="dual-float-content">' +
         '<div class="dual-reader">' +
@@ -913,6 +920,26 @@ function openDualFloatingWindow(bookId, volId, chId) {
     var closeBtn = win.querySelector('.dual-float-close');
     if (closeBtn) closeBtn.onclick = function() { win.remove(); };
 
+    // 浮窗内浏览到的分卷 / 章节（renderDualReader 会写在 data-* 上）
+    var currentTarget = function () {
+        return {
+            volId: win.getAttribute('data-vol-id') || volId,
+            chId: win.getAttribute('data-chapter-id') || chId
+        };
+    };
+    var toTabBtn = win.querySelector('.dual-float-to-tab');
+    if (toTabBtn) toTabBtn.onclick = function() {
+        var t = currentTarget();
+        win.remove();
+        openDualReaderTab(book.id, t.volId, t.chId);
+    };
+    var toSideBtn = win.querySelector('.dual-float-to-sidebar');
+    if (toSideBtn) toSideBtn.onclick = function() {
+        var t = currentTarget();
+        win.remove();
+        openDualSidebar(t.volId, t.chId);
+    };
+
     renderDualReader(win, bookId, volId, chId);
     makeDualFloatDraggable(win);
 }
@@ -926,7 +953,7 @@ function makeDualFloatDraggable(win) {
     var dragging = false, startX = 0, startY = 0, startLeft = 0, startTop = 0;
 
     header.addEventListener('mousedown', function(e) {
-        if (e.target.closest && e.target.closest('.dual-float-close')) return;
+        if (e.target.closest && e.target.closest('.dual-float-header button')) return;
         var rect = win.getBoundingClientRect();
         // 首次拖动前把居中定位换算成 left/top，避免跳一下
         win.style.transform = 'none';
@@ -1032,10 +1059,10 @@ function renderBookEditor(bookId) {
 '<span>' +
 '<span id="currentTime">--:--:--</span>' +
 '</span>' +
-'<span>' +
-'<img src="icons/check1.svg" width="14" height="14" alt="备份" style="vertical-align:middle; margin-right:2px;">' +
+'<span style="position:relative;display:inline-flex;align-items:center;">' +
 '<span id="backupStatus">备份待命</span>' +
-        '</div>' +
+'<span id="backupStatusDot" class="status-dot is-unsaved" title="未备份"></span>' +
+'</span>' +
         '</div>' +
         '</div>' +  // 结束 detail-editor
         // 在 renderBookEditor 函数中，找到右侧边栏部分
@@ -2769,19 +2796,27 @@ function updateTimeDisplay() {
     }
 }
 
+// 备份状态：右上角小圆点（红色闪烁=有改动没备份，绿色常亮=已备份）
+function setBackupDotState(notBackedUp) {
+    var dot = document.getElementById('backupStatusDot');
+    if (!dot) return;
+    if (notBackedUp) {
+        dot.classList.add('is-unsaved');
+        dot.title = '未备份';
+    } else {
+        dot.classList.remove('is-unsaved');
+        dot.title = '已备份';
+    }
+}
+
 // 更新备份状态显示
 function updateBackupStatus(message, isSuccess) {
     var backupSpan = document.getElementById('backupStatus');
     if (backupSpan) {
-        backupSpan.textContent = message || (isSuccess ? '✅ 备份成功' : '⚠️ 备份失败');
+        backupSpan.textContent = message || (isSuccess ? '已备份' : '备份失败');
         backupSpan.style.color = isSuccess ? '#28a745' : '#dc3545';
-        setTimeout(function() {
-            if (backupSpan) {
-                backupSpan.textContent = ' 备份待命';
-                backupSpan.style.color = '';
-            }
-        }, 3000);
     }
+    setBackupDotState(!isSuccess);
 }
 
 // 更新保存状态显示
@@ -2797,22 +2832,6 @@ function updateSaveStatus(message, isAuto) {
                 }
             }, 2000);
         }
-    }
-}
-
-// 模拟自动备份（每30秒检查一次）
-var lastBackupTime = Date.now();
-function checkAutoBackup() {
-    var now = Date.now();
-    var backupSpan = document.getElementById('backupStatus');
-    if (backupSpan && (now - lastBackupTime) >= 30000) { // 30秒
-        lastBackupTime = now;
-        // 模拟备份
-        updateBackupStatus('📦 自动备份中...', true);
-        // 实际备份逻辑可以在这里添加
-        setTimeout(function() {
-            updateBackupStatus('✅ 自动备份成功', true);
-        }, 500);
     }
 }
 
@@ -2832,6 +2851,8 @@ function markUnsaved() {
         saveSpan.style.color = '#ff9800';
     }
     setSaveDotState(true);
+    // 有新改动，说明当前内容还没进备份，圆点转红闪烁
+    setBackupDotState(true);
 }
 
 // 状态栏右键的上方小圆点：绿灯常亮=已保存，红灯闪烁=未保存
@@ -2876,9 +2897,10 @@ if (originalSaveCurrentChapter) {
 function startStatusBarTimers() {
     // 每秒更新时间
     setInterval(updateTimeDisplay, 1000);
-    // 每10秒检查自动备份
-    setInterval(checkAutoBackup, 10000);
-    
+
+    // 备份圆点：上次备份过就是绿的，从没备份过就是红的
+    setBackupDotState(!localStorage.getItem('last_backup_time'));
+
     // 监听编辑器输入事件，标记未保存
     var editor = document.getElementById('editor');
     if (editor) {

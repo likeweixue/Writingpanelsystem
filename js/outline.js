@@ -803,6 +803,19 @@ function updateNodeCount() {
 // ========== 通用侧边栏打开函数 ==========
 
 function openToolSidebar(tool) {
+    // 再点一次同一个工具 = 收起面板（和右侧 X 等效）
+    var currentPanel = document.getElementById('floatingToolPanel');
+    if (currentPanel && tool && currentPanel.getAttribute('data-tool') === tool) {
+        currentPanel.remove();
+        var rightBar = document.getElementById('rightSidebar');
+        if (rightBar) {
+            rightBar.style.width = '60px';
+            rightBar.style.minWidth = '60px';
+        }
+        if (typeof updateSidebarVisibility === 'function') updateSidebarVisibility();
+        return;
+    }
+
     // 该工具若已经以标签页方式打开，直接切回那个标签页
     if (tool) {
         var tabPage = document.querySelector('.page[data-page="tool_' + tool + '"]');
@@ -1014,8 +1027,8 @@ function bindFloatingPanelTabButton(panel, tool) {
     var btn = document.createElement('button');
     btn.type = 'button';
     btn.id = 'floatingPanelToTabBtn';
+    btn.className = 'wps-panel-btn';
     btn.title = '在标签页中打开';
-    btn.style.cssText = 'background:none;border:none;cursor:pointer;font-size:13px;padding:2px 8px;border-radius:4px;display:inline-flex;align-items:center;';
     btn.innerHTML = (typeof WPS !== 'undefined' && WPS.icon) ? WPS.icon('layout-panel-left') : '▤';
     btn.onclick = function(e) {
         e.stopPropagation();
@@ -1055,6 +1068,20 @@ function moveFloatingPanelToTab(tool, panel) {
     if (closeBtn) {
         closeBtn.onclick = function() {
             if (typeof closeTab === 'function') closeTab(tabId);
+        };
+    }
+
+    // 已经在这个标签页里了，头部第一个按钮改成「折叠为侧栏小窗」
+    var toTabBtn = panel.querySelector('#floatingPanelToTabBtn');
+    if (toTabBtn) {
+        toTabBtn.id = 'floatingPanelToSidebarBtn';
+        toTabBtn.title = '折叠为侧栏小窗';
+        toTabBtn.innerHTML = (typeof WPS !== 'undefined' && WPS.icon) ? WPS.icon('panel-right') : '▥';
+        toTabBtn.onclick = function() {
+            if (typeof closeTab === 'function') closeTab(tabId);
+            setTimeout(function() {
+                if (typeof openToolSidebar === 'function') openToolSidebar(tool);
+            }, 60);
         };
     }
 
