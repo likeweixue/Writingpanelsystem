@@ -424,7 +424,7 @@ function switchPage(pageId) {
         pageDiv.innerHTML = renderAboutPage();
         pagesContainer.appendChild(pageDiv);
         switchToTab(tabId);
-        setTimeout(function () { if (typeof initAboutUpdateCard === 'function') initAboutUpdateCard(); }, 50);
+        setTimeout(function () { if (typeof initAboutPage === 'function') initAboutPage(); }, 50);
         return;
     }
 
@@ -572,16 +572,36 @@ function renderOutsidePage() {
 }
 
 function renderAboutPage() {
-    var version = (window.electron && window.electron.appVersion) || '1.15.6';
-    return '<div class="about-content" style="padding:40px; max-width:620px; margin:0 auto;">' +
-        '<h2 style="font-size:24px; margin-bottom:8px;">写作面板系统 WritingPanelSystem</h2>' +
-        '<p style="color:#888; margin-bottom:4px;">免费，开源，自由的写作软件</p>' +
-        '<p style="color:#888; margin-bottom:4px;">软件官网 WritingPanelSystem.com</p>' +
-        '<p style="color:#888; margin-bottom:4px;">官网地址 <a href="https://wpsoffice.org" target="_blank" rel="noopener" style="color:#007aff; text-decoration:none;">wpsoffice.org</a></p>' +
-        '<p style="color:#888; margin-bottom:4px;">版本 v ' + version + ' 正式版</p>' +
-        '<p style="color:#888; margin-bottom:4px;">GitHub: <a href="https://github.com/likeweixue/Writingpanelsystem" target="_blank" rel="noopener" style="color:#007aff; text-decoration:none;">https://github.com/likeweixue/Writingpanelsystem</a></p>' +
-        '<p style="color:#888; margin-bottom:4px;">开发者 麻昌生 · DeepSeek · WorkBuddy · Trae</p>' +
-        '<p style="color:#888; margin-bottom:20px;">社区 QQ 群 1095036654</p>' +
+    var itemStyle = 'display:flex; align-items:center; gap:8px; padding:6px 14px; border-radius:0; cursor:pointer; transition:all 0.2s;';
+    return '<div style="display:flex; flex-direction:column; height:100%; padding-top:10px;">' +
+        '<div class="settings-tabbar" style="display:flex; align-items:center; gap:4px; padding:4px 8px; border-bottom:1px solid var(--border-color, rgba(0,0,0,0.06)); flex-shrink:0; overflow-x:auto;">' +
+        '<div class="settings-menu-item active" data-about-tab="intro" style="' + itemStyle + '">' +
+        '<span style="font-size:14px;">📘</span><span style="font-size:13.5px; font-weight:500;">介绍</span></div>' +
+        '<div class="settings-menu-item" data-about-tab="message" style="' + itemStyle + '">' +
+        '<span style="font-size:14px;">💬</span><span style="font-size:13.5px; font-weight:500;">寄语</span></div>' +
+        '<div class="settings-menu-item" data-about-tab="thanks" style="' + itemStyle + '">' +
+        '<span style="font-size:14px;">❤️</span><span style="font-size:13.5px; font-weight:500;">感谢</span></div>' +
+        '</div>' +
+        '<div id="aboutContent" class="about-content" style="flex:1; overflow-y:auto; padding:32px 40px; max-width:none; margin:0; background:transparent; border-radius:0; text-align:left;"></div>' +
+        '</div>';
+}
+
+function renderAboutIntro() {
+    var version = (window.electron && window.electron.appVersion) || '1.15.7';
+    var cardStyle = 'background:rgba(255,255,255,0.6); border-radius:12px; padding:20px; border:1px solid var(--border-color, rgba(0,0,0,0.06)); margin-bottom:20px;';
+    var lineStyle = 'color:#888; margin-bottom:6px; font-size:13px;';
+    return '<div style="max-width:600px; margin:0 auto; text-align:left;">' +
+        '<div style="display:flex; align-items:center; gap:10px; margin-bottom:4px;">' +
+        '<h3 style="font-size:18px; margin:0;">写作面板系统 WritingPanelSystem</h3></div>' +
+        '<p style="font-size:13px; color:#888; margin-bottom:24px;">免费、开源、自由的写作软件</p>' +
+        '<div style="' + cardStyle + '">' +
+        '<p style="' + lineStyle + '">版本 v' + version + ' 正式版</p>' +
+        '<p style="' + lineStyle + '">软件官网 WritingPanelSystem.com</p>' +
+        '<p style="' + lineStyle + '">官网地址 <a href="https://wpsoffice.org" target="_blank" rel="noopener" style="color:#007aff; text-decoration:none;">wpsoffice.org</a></p>' +
+        '<p style="' + lineStyle + '">GitHub: <a href="https://github.com/likeweixue/Writingpanelsystem" target="_blank" rel="noopener" style="color:#007aff; text-decoration:none;">likeweixue/Writingpanelsystem</a></p>' +
+        '<p style="' + lineStyle + '">开发者 麻昌生 · DeepSeek · WorkBuddy · Trae</p>' +
+        '<p style="color:#888; margin:0; font-size:13px;">社区 QQ 群 1095036654</p>' +
+        '</div>' +
         '<div id="updateCard" style="margin-bottom:20px; padding:16px 18px; border-radius:12px; background:rgba(42,141,232,0.06); border:1px solid rgba(42,141,232,0.2);">' +
         '<div style="display:flex; align-items:center; justify-content:space-between; gap:12px;">' +
         '<div><div style="font-weight:600; font-size:14px;">🔄 版本更新</div>' +
@@ -590,14 +610,57 @@ function renderAboutPage() {
         '</div>' +
         '<div id="updateResult" style="display:none; margin-top:12px; font-size:13px;"></div>' +
         '</div>' +
-        '<div style="margin-top:30px; padding-top:20px; border-top:1px solid rgba(0,0,0,0.1);">' +
-        '<h3 style="font-size:16px; margin-bottom:8px;">感谢以下作者</h3>' +
-        '<p style="font-size:14px; line-height:1.8; color:#555;">风吹屁屁凉，泽墨川，【女频写手】长兮常相忆，读者读者读者读者读者读者读者作者男生，岚音</p>' +
+        '</div>';
+}
+
+function renderAboutMessage() {
+    var cardStyle = 'background:rgba(255,255,255,0.6); border-radius:12px; padding:20px; border:1px solid var(--border-color, rgba(0,0,0,0.06)); margin-bottom:20px;';
+    return '<div style="max-width:600px; margin:0 auto; text-align:left;">' +
+        '<div style="display:flex; align-items:center; gap:10px; margin-bottom:4px;">' +
+        '<h3 style="font-size:18px; margin:0;">写作面板系统寄语</h3></div>' +
+        '<p style="font-size:13px; color:#888; margin-bottom:24px;">开始书写故事吧</p>' +
+        '<div style="' + cardStyle + '">' +
+        '<p style="font-size:14px; line-height:1.9; color:#555; margin:0;">这里借用马克·扎克伯格（Facebook 创始人）的话：想法一开始并不是完美的，没有人一开始就会，都是在做的过程中不断遇到与解决问题，我们要做的是迈出第一步——所以，开始书写故事吧！</p>' +
         '</div>' +
-        '<div style="margin-top:20px; padding-top:20px; border-top:1px solid rgba(0,0,0,0.1);">' +
-        '<h3 style="font-size:16px; margin-bottom:8px;">写作面板系统寄语</h3>' +
-        '<p style="font-size:14px; line-height:1.8; text-align:left; color:#555;">这里借用马克·扎克伯格（Facebook 创始人）的话，想法一开始并不是完美的，没有人一开始就会，都是在做的过程中不断遇到与解决问题，我们要做的是迈出第一步，所以，开始书写故事吧！</p>' +
-        '</div></div>';
+        '</div>';
+}
+
+function renderAboutThanks() {
+    var cardStyle = 'background:rgba(255,255,255,0.6); border-radius:12px; padding:20px; border:1px solid var(--border-color, rgba(0,0,0,0.06)); margin-bottom:20px;';
+    return '<div style="max-width:600px; margin:0 auto; text-align:left;">' +
+        '<div style="display:flex; align-items:center; gap:10px; margin-bottom:4px;">' +
+        '<h3 style="font-size:18px; margin:0;">感谢名单</h3></div>' +
+        '<p style="font-size:13px; color:#888; margin-bottom:24px;">感谢以下作者对本项目的支持</p>' +
+        '<div style="' + cardStyle + '">' +
+        '<p style="font-size:14px; line-height:1.9; color:#555; margin:0;">风吹屁屁凉，泽墨川，【女频写手】长兮常相忆，读者读者读者读者读者读者读者作者男生，岚音</p>' +
+        '</div>' +
+        '</div>';
+}
+
+function switchAboutTab(tab) {
+    var items = document.querySelectorAll('[data-about-tab]');
+    for (var i = 0; i < items.length; i++) {
+        if (items[i].getAttribute('data-about-tab') === tab) items[i].classList.add('active');
+        else items[i].classList.remove('active');
+    }
+    var box = document.getElementById('aboutContent');
+    if (!box) return;
+    if (tab === 'message') {
+        box.innerHTML = renderAboutMessage();
+    } else if (tab === 'thanks') {
+        box.innerHTML = renderAboutThanks();
+    } else {
+        box.innerHTML = renderAboutIntro();
+        if (typeof initAboutUpdateCard === 'function') initAboutUpdateCard();
+    }
+}
+
+function initAboutPage() {
+    var items = document.querySelectorAll('[data-about-tab]');
+    for (var i = 0; i < items.length; i++) {
+        items[i].onclick = function () { switchAboutTab(this.getAttribute('data-about-tab')); };
+    }
+    switchAboutTab('intro');
 }
 
 // ========== 紧凑面板拖拽（大纲 / 时间线 / 角色 / 设定 / 笔记 / 词典 / 关系图共用） ==========
@@ -698,7 +761,7 @@ function compareVersion(a, b) {
 }
 
 function currentAppVersion() {
-    return (window.electron && window.electron.appVersion) || '1.15.6';
+    return (window.electron && window.electron.appVersion) || '1.15.7';
 }
 
 function initAboutUpdateCard() {

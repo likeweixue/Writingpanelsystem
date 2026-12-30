@@ -1644,3 +1644,52 @@ body.theme-open .tabs-container .tab:not(.active) {
     background: transparent !important;
     box-shadow: none !important;
 }
+
+/* ============================================================
+   设置页：顶部横向菜单（灰底条 + 选中项白底卡片）
+   ============================================================ */
+
+body .settings-tabbar {
+    background: var(--wps-tabstrip-bg, rgba(0, 0, 0, 0.04));
+    scrollbar-width: none;
+}
+
+body .settings-tabbar::-webkit-scrollbar {
+    height: 0;
+    display: none;
+}
+
+body .settings-menu-item {
+    color: var(--wps-tab-text, #444444);
+    border-radius: 0 !important;
+    opacity: 0.72;
+    white-space: nowrap;
+    user-select: none;
+}
+
+body .settings-menu-item:hover {
+    background: var(--wps-tab-hover, rgba(0, 0, 0, 0.05));
+    color: var(--wps-tab-active-text, #1f2937);
+    opacity: 1;
+}
+
+body .settings-menu-item.active {
+    background: var(--wps-tab-active, #ffffff) !important;
+    color: var(--wps-tab-active-text, #1f2937) !important;
+    opacity: 1;
+    box-shadow: 0 1px 3px var(--wps-tab-shadow, rgba(0, 0, 0, 0.12));
+}
+
+body .settings-menu-item.active span {
+    font-weight: 600 !important;
+}
+
+body.theme-dark .settings-menu-item:hover {
+    background: var(--wps-tab-hover, rgba(255, 255, 255, 0.08));
+}
+
+/* 暗色主题的旧蓝色高亮规则同样是白底卡片：统一用主题变量 */
+body.theme-dark #settingsContainer .settings-menu-item.active {
+    background: var(--wps-tab-active, #1e1e2e) !important;
+    color: var(--wps-tab-active-text, #f1f5f9) !important;
+}

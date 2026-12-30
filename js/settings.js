@@ -314,36 +314,29 @@ function renderSettingsPage() {
     
     try {
         var html = `
-            <div style="display:flex; height:100%; min-height:400px; width:100%; background:var(--panel-bg, rgba(255,255,255,0.95));">
-<div class="settings-side-menu" style="width:200px; min-width:160px; max-width:240px; background:rgba(0,0,0,0.02); border-right:1px solid var(--border-color, rgba(0,0,0,0.06)); display:flex; flex-direction:column; flex-shrink:0; overflow-y:auto; padding:16px 0;">
-    <div style="padding:0 16px 12px 16px;">
-        <div style="font-size:16px; font-weight:700; color:var(--text-color, #333);">⚙️ 设置</div>
-        <div style="font-size:11px; color:#888; margin-top:2px;">个性化配置</div>
-    </div>
-    
-    <div style="padding:12px 0;">
-        <div class="settings-menu-item active" data-tab="security" style="display:flex; align-items:center; gap:10px; padding:10px 16px; cursor:pointer; transition:all 0.2s; border-right:3px solid #007aff; background:rgba(0,122,255,0.06);">
-            <img src="icons/Fingerprint.svg" width="20" height="20" style="flex-shrink:0;" alt="安全">
-            <span style="font-size:14px; font-weight:500;">安全</span>
-        </div>
-        <div class="settings-menu-item" data-tab="theme" style="display:flex; align-items:center; gap:10px; padding:10px 16px; cursor:pointer; transition:all 0.2s; border-right:3px solid transparent;">
-            <img src="icons/topic.svg" width="20" height="20" style="flex-shrink:0;" alt="主题">
-            <span style="font-size:14px; font-weight:500;">主题</span>
-        </div>
-        <div class="settings-menu-item" data-tab="backup" style="display:flex; align-items:center; gap:10px; padding:10px 16px; cursor:pointer; transition:all 0.2s; border-right:3px solid transparent;">
-            <img src="icons/toolbar.svg" width="20" height="20" style="flex-shrink:0;" alt="备份">
-            <span style="font-size:14px; font-weight:500;">备份</span>
-        </div>
-    </div>
-    
+            <div style="display:flex; flex-direction:column; height:100%; min-height:400px; width:100%; padding-top:10px; background:var(--panel-bg, rgba(255,255,255,0.95));">
+                <!-- ===== 顶部横向菜单：灰底条，选中项白底 ===== -->
+                <div class="settings-tabbar" style="display:flex; align-items:center; gap:4px; padding:4px 8px; border-bottom:1px solid var(--border-color, rgba(0,0,0,0.06)); flex-shrink:0; overflow-x:auto;">
+                    <div class="settings-menu-item active" data-tab="security" style="display:flex; align-items:center; gap:8px; padding:6px 14px; border-radius:0; cursor:pointer; transition:all 0.2s;">
+                        <img src="icons/Fingerprint.svg" width="18" height="18" style="flex-shrink:0;" alt="安全">
+                        <span style="font-size:13.5px; font-weight:500;">安全</span>
+                    </div>
+                    <div class="settings-menu-item" data-tab="theme" style="display:flex; align-items:center; gap:8px; padding:6px 14px; border-radius:0; cursor:pointer; transition:all 0.2s;">
+                        <img src="icons/topic.svg" width="18" height="18" style="flex-shrink:0;" alt="主题">
+                        <span style="font-size:13.5px; font-weight:500;">主题</span>
+                    </div>
+                    <div class="settings-menu-item" data-tab="backup" style="display:flex; align-items:center; gap:8px; padding:6px 14px; border-radius:0; cursor:pointer; transition:all 0.2s;">
+                        <img src="icons/toolbar.svg" width="18" height="18" style="flex-shrink:0;" alt="备份">
+                        <span style="font-size:13.5px; font-weight:500;">备份</span>
+                    </div>
                 </div>
-                
-                <!-- ===== 右侧内容区 ===== -->
+
+                <!-- ===== 下方内容区 ===== -->
                 <div id="settingsContent" style="flex:1; overflow-y:auto; padding:24px 32px;">
                     <!-- 由 JavaScript 动态渲染 -->
                     <div style="padding:40px; text-align:center; color:#888;">加载中...</div>
                 </div>
-                
+
             </div>
         `;
         
@@ -381,17 +374,14 @@ function renderSettingsPage() {
 function switchSettingsTab(tab) {
     console.log('🔄 switchSettingsTab 被调用, tab:', tab);
     
-    // 更新菜单高亮
+    // 更新菜单高亮（底色由 CSS 控制：灰底条上的白底卡片）
     var menuItems = document.querySelectorAll('.settings-menu-item');
     for (var i = 0; i < menuItems.length; i++) {
         var item = menuItems[i];
-        item.classList.remove('active');
-        item.style.background = '';
-        item.style.borderRightColor = 'transparent';
         if (item.getAttribute('data-tab') === tab) {
             item.classList.add('active');
-            item.style.background = 'rgba(0,122,255,0.06)';
-            item.style.borderRightColor = '#007aff';
+        } else {
+            item.classList.remove('active');
         }
     }
     
@@ -446,7 +436,7 @@ function renderSecurityTab() {
     }
     
     return `
-        <div style="max-width:600px;">
+        <div style="max-width:600px; margin:0 auto;">
             <div style="display:flex; align-items:center; gap:10px; margin-bottom:4px;">
                 <img src="icons/Fingerprint.svg" width="24" height="24" alt="安全">
                 <h3 style="font-size:18px; margin:0;">安全设置</h3>
@@ -601,9 +591,13 @@ function saveSecuritySettings() {
 
 function renderThemeTab() {
     var customCss = appSettings.theme.customCss || '';
+    var cur = getCurrentTheme();
+    var chip = 'padding:7px 14px; border-radius:8px; cursor:pointer; font-size:13px; transition:all 0.2s; border:1px solid ';
+    var on = 'var(--wps-accent, #007aff)';
+    var off = 'var(--border-color, #ddd)';
     
     return `
-        <div style="max-width:700px;">
+        <div style="max-width:600px; margin:0 auto;">
             <div style="display:flex; align-items:center; gap:10px; margin-bottom:4px;">
                 <img src="icons/topic.svg" width="24" height="24" alt="主题">
                 <h3 style="font-size:18px; margin:0;">主题设置</h3>
@@ -612,13 +606,13 @@ function renderThemeTab() {
             
             <!-- 预设主题快速切换 -->
             <div style="background:rgba(255,255,255,0.6); border-radius:12px; padding:20px; border:1px solid var(--border-color, rgba(0,0,0,0.06)); margin-bottom:20px;">
-                <div style="font-weight:600; font-size:15px; margin-bottom:12px;">🎯 快速切换主题</div>
-                <div style="display:flex; gap:10px; flex-wrap:wrap;">
-                    <button class="theme-quick-btn" data-theme="default" style="padding:8px 18px; border:2px solid ${getCurrentTheme() === 'default' ? '#007aff' : '#ddd'}; border-radius:8px; cursor:pointer; background:#f5f5f5; color:#333; transition:all 0.2s;">🌞 默认</button>
-                    <button class="theme-quick-btn" data-theme="eye" style="padding:8px 18px; border:2px solid ${getCurrentTheme() === 'eye' ? '#007aff' : '#ddd'}; border-radius:8px; cursor:pointer; background:#d4e6d1; color:#2c3e2f; transition:all 0.2s;">🌿 护眼绿</button>
-                    <button class="theme-quick-btn" data-theme="warm" style="padding:8px 18px; border:2px solid ${getCurrentTheme() === 'warm' ? '#007aff' : '#ddd'}; border-radius:8px; cursor:pointer; background:#efe5cd; color:#4a3b2c; transition:all 0.2s;">📜 经典黄</button>
-                    <button class="theme-quick-btn" data-theme="dark" style="padding:8px 18px; border:2px solid ${getCurrentTheme() === 'dark' ? '#007aff' : '#ddd'}; border-radius:8px; cursor:pointer; background:#2a2a3a; color:#e0e0e0; transition:all 0.2s;">🌙 暗夜黑</button>
-                    <button class="theme-quick-btn" data-theme="open" style="padding:8px 18px; border:2px solid ${getCurrentTheme() === 'open' ? '#007aff' : '#ddd'}; border-radius:8px; cursor:pointer; background:#f5f5f7; color:#333; transition:all 0.2s;">🪟 Open圆润</button>
+                <div style="font-weight:600; font-size:15px; margin-bottom:12px;">快速切换主题</div>
+                <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                    <button class="theme-quick-btn" data-theme="default" style="${chip}${cur === 'default' ? on : off}; background:#f5f5f5; color:#333;">🌞 默认白</button>
+                    <button class="theme-quick-btn" data-theme="eye" style="${chip}${cur === 'eye' ? on : off}; background:#d4e6d1; color:#2c3e2f;">🌿 护眼绿</button>
+                    <button class="theme-quick-btn" data-theme="warm" style="${chip}${cur === 'warm' ? on : off}; background:#efe5cd; color:#4a3b2c;">📜 经典黄</button>
+                    <button class="theme-quick-btn" data-theme="dark" style="${chip}${cur === 'dark' ? on : off}; background:#2a2a3a; color:#e0e0e0;">🌙 暗夜黑</button>
+                    <button class="theme-quick-btn" data-theme="open" style="${chip}${cur === 'open' ? on : off}; background:#f5f5f7; color:#333;">🪟 Open圆润</button>
                 </div>
             </div>
             
@@ -699,7 +693,7 @@ function renderBackupTab() {
     var gitMode = !!backup.git;
 
     return `
-        <div style="max-width:620px;">
+        <div style="max-width:600px; margin:0 auto;">
             <div style="display:flex; align-items:center; gap:10px; margin-bottom:4px;">
                 <img src="icons/toolbar.svg" width="24" height="24" alt="备份">
                 <h3 style="font-size:18px; margin:0;">备份设置</h3>
