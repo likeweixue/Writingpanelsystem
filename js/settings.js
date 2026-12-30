@@ -25,6 +25,31 @@ var appSettings = {
         encrypt: false,   // 备份加密
         password: '',     // 备份加密密码
         git: false        // 增量备份（类 git，省空间）
+    },
+    // 界面显示（关掉的元素直接用 CSS 隐藏，布局自适应）
+    ui: {
+        menuBooks: true,
+        menuStats: true,
+        menuOutside: true,
+        menuAbout: true,
+        toolbar: true,      // 写作界面工具栏（导出 / 主题 / 字体那栏）
+        leftSidebar: true,  // 左侧章节栏
+        rightSidebar: true  // 右侧大纲栏
+    },
+    // 邮箱（SMTP 发信，可用于找回密码 / 定时收取备份）
+    mail: {
+        enabled: false,
+        host: '',
+        port: 465,
+        secure: true,
+        user: '',
+        pass: '',
+        senderName: '',
+        receive: '',
+        rescue: false,       // 允许在锁屏用邮箱验证码解锁
+        backupMail: false,   // 定时把备份发到邮箱
+        backupInterval: 24,  // 小时
+        lastMailTime: ''
     }
 };
 
@@ -89,6 +114,26 @@ function applySettings() {
     applyPasswordProtection();
     // 应用备份设置
     applyBackupSettings();
+    // 应用界面显示开关
+    applyUiVisibility();
+    // 应用邮箱定时备份
+    if (typeof restartMailBackup === 'function') restartMailBackup();
+}
+
+// 把「界面」里的开关落到 body 类上，实际显隐由 css/tabs.css 里的 !important 规则控制
+function applyUiVisibility() {
+    if (!document.body) return;
+    var ui = appSettings.ui || {};
+    var body = document.body;
+    body.classList.toggle('wps-hide-toolbar', ui.toolbar === false);
+    body.classList.toggle('wps-hide-left', ui.leftSidebar === false);
+    body.classList.toggle('wps-hide-right', ui.rightSidebar === false);
+    var menus = ['books', 'stats', 'outside', 'about'];
+    for (var i = 0; i < menus.length; i++) {
+        var page = menus[i];
+        var key = 'menu' + page.charAt(0).toUpperCase() + page.slice(1);
+        body.classList.toggle('wps-hide-menu-' + page, ui[key] === false);
+    }
 }
 
 function applyCustomCss(css) {
@@ -134,6 +179,8 @@ function verifyPassword(input) {
 
 // 启动锁屏：遮罩不可取消，密码错误或取消/关闭都停留在锁屏，验证通过才移除
 var wpsLockOverlay = null;
+// 锁屏邮箱验证码：只放内存，刷新即失效
+var passwordResetCode = { code: '', exp: 0 };
 
 function showLockScreen() {
     if (!appSettings.security.enabled || !appSettings.security.password) return;
@@ -142,6 +189,9 @@ function showLockScreen() {
     var questions = (appSettings.security.questions || []).filter(function(q) {
         return q && q.question && q.answer;
     });
+
+    // 邮箱找回：必须开启邮箱功能、打开找回开关，并且 SMTP 配置齐全
+    var mailCanRescue = !!(appSettings.mail && appSettings.mail.enabled && appSettings.mail.rescue && mailReady());
 
     var overlay = document.createElement('div');
     overlay.id = 'wpsLockScreen';
@@ -160,7 +210,6 @@ function showLockScreen() {
         '<div style="font-size:12px;color:#aaa;margin-top:26px;">免费 · 开源 · 自由的写作软件</div>' +
         '</div>' +
         '<div class="wps-lock-form" style="flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;padding:40px;overflow-y:auto;scrollbar-width:none;">' +
-        '<div style="font-size:26px;margin-bottom:10px;">🔒</div>' +
         '<h2 style="font-size:18px;margin:0 0 6px;">欢迎回来</h2>' +
         '<p style="font-size:12px;color:#888;margin:0 0 20px;">请输入启动密码后继续使用</p>' +
         '<input type="password" id="wpsLockPassword" autocomplete="off" placeholder="请输入密码" style="width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid #ddd;border-radius:6px;font-size:14px;outline:none;">' +
@@ -168,6 +217,8 @@ function showLockScreen() {
         '<button id="wpsLockSubmit" style="width:100%;padding:10px;border:none;border-radius:6px;background:#007aff;color:#fff;font-size:14px;cursor:pointer;">确定</button>' +
         (questions.length ? '<button id="wpsLockForgot" type="button" style="margin-top:12px;border:none;background:none;color:#007aff;font-size:12px;cursor:pointer;">忘记密码？使用密保问题</button>' : '') +
         '<div id="wpsLockQuestions" style="display:none;margin-top:16px;text-align:left;"></div>' +
+        (mailCanRescue ? '<button id="wpsLockMailBtn" type="button" style="margin-top:6px;border:none;background:none;color:#007aff;font-size:12px;cursor:pointer;">忘记密码？用邮箱验证码解锁</button>' : '') +
+        '<div id="wpsLockMailBox" style="display:none;margin-top:12px;text-align:left;"></div>' +
         '</div>' +
         '</div>';
     document.body.appendChild(overlay);
@@ -246,6 +297,46 @@ function showLockScreen() {
         };
     }
 
+    // 邮箱验证码找回：把 6 位码发到收件邮箱，10 分钟内有效
+    var mailBtn = overlay.querySelector('#wpsLockMailBtn');
+    var mailBox = overlay.querySelector('#wpsLockMailBox');
+    if (mailBtn && mailBox) {
+        mailBtn.onclick = function() {
+            if (mailBox.style.display === 'block') {
+                mailBox.style.display = 'none';
+                return;
+            }
+            mailBox.style.display = 'block';
+            var code = String(Math.floor(100000 + Math.random() * 900000));
+            passwordResetCode = { code: code, exp: Date.now() + 10 * 60 * 1000 };
+            mailBox.innerHTML =
+                '<div id="wpsLockMailTip" style="font-size:12px;color:#888;margin-bottom:6px;">正在发送验证码到 ' + escAttr(appSettings.mail.receive) + '…</div>' +
+                '<input type="text" id="wpsLockMailCode" inputmode="numeric" maxlength="6" placeholder="请输入 6 位验证码" style="width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid #ddd;border-radius:6px;font-size:13px;">' +
+                '<button id="wpsLockMailVerify" type="button" style="width:100%;margin-top:8px;padding:8px;border:none;border-radius:6px;background:#28a745;color:#fff;font-size:13px;cursor:pointer;">验证并进入</button>';
+            var tip = mailBox.querySelector('#wpsLockMailTip');
+            sendMailViaElectron({
+                subject: '写作面板系统 · 解锁验证码',
+                text: '你正在解锁「写作面板系统」，验证码：' + code + '\n10 分钟内有效。\n如果不是你本人操作，请忽略这封邮件。'
+            }).then(function(res) {
+                if (res && res.success) tip.textContent = '验证码已发送到 ' + appSettings.mail.receive + '，10 分钟内有效';
+                else tip.textContent = '发送失败：' + ((res && res.error) || '未知错误');
+            });
+            mailBox.querySelector('#wpsLockMailVerify').onclick = function() {
+                var value = (mailBox.querySelector('#wpsLockMailCode').value || '').trim();
+                if (!passwordResetCode.code || Date.now() > passwordResetCode.exp) {
+                    errorEl.textContent = '验证码已过期，请重新获取';
+                    return;
+                }
+                if (value !== passwordResetCode.code) {
+                    errorEl.textContent = '验证码不正确';
+                    return;
+                }
+                passwordResetCode = { code: '', exp: 0 };
+                unlock();
+            };
+        };
+    }
+
     setTimeout(function() { try { input.focus(); } catch (e) {} }, 0);
 }
 
@@ -266,22 +357,12 @@ function verifySecurityAnswers(answers) {
 
 
 function renderSettingsPage() {
-    console.log('🔧 renderSettingsPage 被调用');
-    
     // 防止重复渲染
-    if (settingsInitialized) {
-        console.log('⚠️ 设置面板已初始化，跳过重复渲染');
-        return;
-    }
-    
+    if (settingsInitialized) return;
+
     var container = document.getElementById('settingsContainer');
-    if (!container) {
-        console.warn('❌ settingsContainer 不存在');
-        return;
-    }
-    
-    console.log('✅ settingsContainer 找到:', container);
-    
+    if (!container) return;
+
     // ===== 设置父容器高度 =====
     var parentPage = container.closest('.page');
     if (parentPage) {
@@ -294,106 +375,82 @@ function renderSettingsPage() {
         parentPage.style.bottom = '0';
         parentPage.style.overflow = 'hidden';
         parentPage.style.padding = '0';
-        console.log('✅ 父容器 .page 高度已设置');
     }
-    
+
     // 确保容器有高度
     container.style.height = '100%';
     container.style.minHeight = '400px';
     container.style.display = 'block';
-    container.style.overflow = 'auto';
+    container.style.overflow = 'hidden';
     container.style.position = 'relative';
     container.style.background = 'var(--panel-bg, rgba(255,255,255,0.95))';
-    
+
     // 加载设置数据
     loadAppSettings();
-    console.log('📦 设置数据已加载:', appSettings);
-    
+
     // 清空容器
     container.innerHTML = '';
-    
+
     try {
-        var html = `
-            <div style="display:flex; flex-direction:column; height:100%; min-height:400px; width:100%; padding-top:10px; background:var(--panel-bg, rgba(255,255,255,0.95));">
-                <!-- ===== 顶部横向菜单：灰底条，选中项白底 ===== -->
-                <div class="settings-tabbar" style="display:flex; align-items:center; gap:4px; padding:4px 8px; border-bottom:1px solid var(--border-color, rgba(0,0,0,0.06)); flex-shrink:0; overflow-x:auto;">
-                    <div class="settings-menu-item active" data-tab="security" style="display:flex; align-items:center; gap:8px; padding:6px 14px; border-radius:0; cursor:pointer; transition:all 0.2s;">
-                        <img src="icons/Fingerprint.svg" width="18" height="18" style="flex-shrink:0;" alt="安全">
-                        <span style="font-size:13.5px; font-weight:500;">安全</span>
-                    </div>
-                    <div class="settings-menu-item" data-tab="theme" style="display:flex; align-items:center; gap:8px; padding:6px 14px; border-radius:0; cursor:pointer; transition:all 0.2s;">
-                        <img src="icons/topic.svg" width="18" height="18" style="flex-shrink:0;" alt="主题">
-                        <span style="font-size:13.5px; font-weight:500;">主题</span>
-                    </div>
-                    <div class="settings-menu-item" data-tab="backup" style="display:flex; align-items:center; gap:8px; padding:6px 14px; border-radius:0; cursor:pointer; transition:all 0.2s;">
-                        <img src="icons/toolbar.svg" width="18" height="18" style="flex-shrink:0;" alt="备份">
-                        <span style="font-size:13.5px; font-weight:500;">备份</span>
-                    </div>
-                </div>
+        var tabItem = 'display:flex; align-items:center; gap:8px; padding:6px 14px; cursor:pointer;';
+        container.innerHTML =
+            '<div style="display:flex; flex-direction:column; height:100%; min-height:400px; width:100%;">' +
+                '<!-- 顶部横向菜单：灰底条，选中项白底（与 Wordpowered 后台一致） -->' +
+                '<div class="settings-tabbar" style="display:flex; align-items:center; gap:4px; padding:4px 8px; border-bottom:1px solid var(--wps-card-border, rgba(0,0,0,0.06)); flex-shrink:0; overflow-x:auto;">' +
+                    '<div class="settings-menu-item active" data-tab="security" style="' + tabItem + '">' +
+                        '<img src="icons/Fingerprint.svg" width="18" height="18" style="flex-shrink:0;" alt="安全">' +
+                        '<span style="font-size:13.5px; font-weight:500;">安全</span></div>' +
+                    '<div class="settings-menu-item" data-tab="theme" style="' + tabItem + '">' +
+                        '<img src="icons/topic.svg" width="18" height="18" style="flex-shrink:0;" alt="主题">' +
+                        '<span style="font-size:13.5px; font-weight:500;">主题</span></div>' +
+                    '<div class="settings-menu-item" data-tab="backup" style="' + tabItem + '">' +
+                        '<img src="icons/toolbar.svg" width="18" height="18" style="flex-shrink:0;" alt="备份">' +
+                        '<span style="font-size:13.5px; font-weight:500;">备份</span></div>' +
+                    '<div class="settings-menu-item" data-tab="ui" style="' + tabItem + '">' +
+                        '<img src="icons/layout.svg" width="18" height="18" style="flex-shrink:0;" alt="界面">' +
+                        '<span style="font-size:13.5px; font-weight:500;">界面</span></div>' +
+                    '<div class="settings-menu-item" data-tab="mail" style="' + tabItem + '">' +
+                        '<img src="icons/mail.svg" width="18" height="18" style="flex-shrink:0;" alt="邮箱">' +
+                        '<span style="font-size:13.5px; font-weight:500;">邮箱</span></div>' +
+                '</div>' +
+                '<!-- 下方内容区：由 JavaScript 渲染卡片 -->' +
+                '<div id="settingsContent" style="flex:1; min-height:0; overflow-y:auto;">' +
+                    '<div class="wps-sheet wps-sheet-wide"><div class="wps-card"><p class="wps-paragraph">加载中…</p></div></div>' +
+                '</div>' +
+            '</div>';
 
-                <!-- ===== 下方内容区 ===== -->
-                <div id="settingsContent" style="flex:1; overflow-y:auto; padding:24px 32px;">
-                    <!-- 由 JavaScript 动态渲染 -->
-                    <div style="padding:40px; text-align:center; color:#888;">加载中...</div>
-                </div>
-
-            </div>
-        `;
-        
-        container.innerHTML = html;
-        console.log('✅ HTML 已设置');
-        
         // 绑定菜单切换事件
         var menuItems = container.querySelectorAll('.settings-menu-item');
-        console.log('📋 找到菜单项:', menuItems.length);
         for (var i = 0; i < menuItems.length; i++) {
-            menuItems[i].onclick = function() {
-                var tab = this.getAttribute('data-tab');
-                console.log('🔀 切换到:', tab);
-                switchSettingsTab(tab);
+            menuItems[i].onclick = function () {
+                switchSettingsTab(this.getAttribute('data-tab'));
             };
         }
-        
-        // 标记已初始化
+
         settingsInitialized = true;
-        
+
         // 默认显示安全设置
-        console.log('📌 默认显示安全设置');
         switchSettingsTab('security');
-        
     } catch(e) {
-        console.error('❌ renderSettingsPage 错误:', e);
+        console.error('renderSettingsPage 错误:', e);
         container.innerHTML = '<div style="padding:40px; text-align:center; color:#dc3545;">设置面板加载失败: ' + e.message + '</div>';
     }
 }
 
 // ========== 切换设置标签页 ==========
 
-// ========== 切换设置标签页 ==========
-
 function switchSettingsTab(tab) {
-    console.log('🔄 switchSettingsTab 被调用, tab:', tab);
-    
     // 更新菜单高亮（底色由 CSS 控制：灰底条上的白底卡片）
-    var menuItems = document.querySelectorAll('.settings-menu-item');
+    var menuItems = document.querySelectorAll('#settingsContainer .settings-menu-item');
     for (var i = 0; i < menuItems.length; i++) {
         var item = menuItems[i];
-        if (item.getAttribute('data-tab') === tab) {
-            item.classList.add('active');
-        } else {
-            item.classList.remove('active');
-        }
+        if (item.getAttribute('data-tab') === tab) item.classList.add('active');
+        else item.classList.remove('active');
     }
-    
-    // 渲染对应内容
+
     var content = document.getElementById('settingsContent');
-    if (!content) {
-        console.warn('❌ settingsContent 不存在');
-        return;
-    }
-    
-    console.log('✅ settingsContent 找到，开始渲染:', tab);
-    
+    if (!content) return;
+
     switch(tab) {
         case 'security':
             content.innerHTML = renderSecurityTab();
@@ -407,11 +464,17 @@ function switchSettingsTab(tab) {
             content.innerHTML = renderBackupTab();
             bindBackupEvents();
             break;
+        case 'ui':
+            content.innerHTML = renderUiTab();
+            bindUiEvents();
+            break;
+        case 'mail':
+            content.innerHTML = renderMailTab();
+            bindMailEvents();
+            break;
         default:
-            content.innerHTML = '<div style="padding:40px; text-align:center; color:#888;">页面建设中</div>';
+            content.innerHTML = '<div class="wps-sheet wps-sheet-wide"><div class="wps-card"><p class="wps-paragraph">页面建设中</p></div></div>';
     }
-    
-    console.log('✅ 标签页渲染完成:', tab);
 }
 
 // ============================================================
@@ -420,78 +483,65 @@ function switchSettingsTab(tab) {
 
 function renderSecurityTab() {
     var sec = appSettings.security;
-    
-    // 生成密保问题输入框
+
+    // 生成密保问题输入框（问题 / 答案 两列）
     var questionsHtml = '';
     var questionLabels = ['密保问题 1', '密保问题 2', '密保问题 3'];
     for (var i = 0; i < 3; i++) {
         var q = sec.questions[i] || { question: '', answer: '' };
-        questionsHtml += `
-            <div style="margin-bottom:12px; padding:12px 16px; background:rgba(0,0,0,0.02); border-radius:8px; border:1px solid var(--border-color, rgba(0,0,0,0.04));">
-                <div style="font-size:12px; color:#888; margin-bottom:4px;">${questionLabels[i]}</div>
-                <input type="text" class="sec-question" data-index="${i}" value="${escapeHtml(q.question)}" placeholder="请输入密保问题..." style="width:100%; padding:6px 10px; border:1px solid var(--border-color, #ddd); border-radius:6px; font-size:13px; background:var(--input-bg, #f8f8f8); color:var(--text-color, #333); margin-bottom:6px;">
-                <input type="text" class="sec-answer" data-index="${i}" value="${escapeHtml(q.answer)}" placeholder="请输入答案..." style="width:100%; padding:6px 10px; border:1px solid var(--border-color, #ddd); border-radius:6px; font-size:13px; background:var(--input-bg, #f8f8f8); color:var(--text-color, #333);">
-            </div>
-        `;
+        questionsHtml +=
+            '<div class="wps-field-row">' +
+                '<div class="wps-field">' +
+                    '<label>' + questionLabels[i] + '</label>' +
+                    '<input type="text" class="sec-question" data-index="' + i + '" value="' + escapeHtml(q.question) + '" placeholder="请输入密保问题…">' +
+                '</div>' +
+                '<div class="wps-field">' +
+                    '<label>答案 ' + (i + 1) + '</label>' +
+                    '<input type="text" class="sec-answer" data-index="' + i + '" value="' + escapeHtml(q.answer) + '" placeholder="请输入答案…">' +
+                '</div>' +
+            '</div>';
     }
-    
+
     return `
-        <div style="max-width:600px; margin:0 auto;">
-            <div style="display:flex; align-items:center; gap:10px; margin-bottom:4px;">
-                <img src="icons/Fingerprint.svg" width="24" height="24" alt="安全">
-                <h3 style="font-size:18px; margin:0;">安全设置</h3>
-            </div>
-            <p style="font-size:13px; color:#888; margin-bottom:24px;">设置启动密码和密保问题，保护你的写作数据</p>
-            
-            <!-- 密码开关 -->
-            <div style="background:rgba(255,255,255,0.6); border-radius:12px; padding:20px; border:1px solid var(--border-color, rgba(0,0,0,0.06)); margin-bottom:20px;">
-                <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:16px;">
-                    <div style="display:flex; align-items:center; gap:10px;">
-                        <img src="icons/Fingerprint.svg" width="22" height="22" alt="启动密码">
-                        <div>
-                            <div style="font-weight:600; font-size:15px;">启动密码</div>
-                            <div style="font-size:12px; color:#888;">开启后每次打开软件都需要输入密码</div>
-                        </div>
+        <div class="wps-sheet wps-sheet-wide">
+            <div class="wps-card">
+                <div class="wps-card-head">安全<span class="wps-card-head-note">启动密码与密保问题，保护你的写作数据</span></div>
+
+                <div class="wps-switch-row">
+                    <div class="wps-switch-text">
+                        <strong>启用启动密码</strong>
+                        <span>开启后每次打开软件都需要输入密码</span>
                     </div>
-                    <label style="position:relative; display:inline-block; width:48px; height:26px;">
-                        <input type="checkbox" id="secEnabled" ${sec.enabled ? 'checked' : ''} style="opacity:0; width:0; height:0;">
-                        <span style="position:absolute; cursor:pointer; top:0; left:0; right:0; bottom:0; background:${sec.enabled ? '#007aff' : '#ccc'}; border-radius:26px; transition:0.3s;">
-                            <span style="position:absolute; content:''; height:20px; width:20px; left:3px; bottom:3px; background:white; border-radius:50%; transition:0.3s; transform:${sec.enabled ? 'translateX(22px)' : 'none'};"></span>
-                        </span>
+                    <label class="wps-switch">
+                        <input type="checkbox" id="secEnabled" ${sec.enabled ? 'checked' : ''}>
+                        <span class="wps-switch-track"></span>
                     </label>
                 </div>
-                
-                <div id="passwordSettingsDiv" style="${sec.enabled ? 'display:block;' : 'display:none;'}">
-                    <div style="margin-bottom:12px;">
-                        <label style="display:block; font-size:13px; font-weight:500; margin-bottom:4px; color:var(--text-color, #333);">设置密码</label>
-                        <input type="password" id="secPassword" value="${sec.password}" placeholder="请输入密码..." style="width:100%; padding:8px 12px; border:1px solid var(--border-color, #ddd); border-radius:8px; font-size:14px; background:var(--input-bg, #f8f8f8); color:var(--text-color, #333);">
-                        <div style="font-size:11px; color:#888; margin-top:4px;">💡 密码长度至少 4 位</div>
-                    </div>
-                    <div>
-                        <label style="display:block; font-size:13px; font-weight:500; margin-bottom:4px; color:var(--text-color, #333);">确认密码（保存时需再次输入）</label>
-                        <input type="password" id="secPasswordConfirm" value="" placeholder="请再次输入密码确认..." style="width:100%; padding:8px 12px; border:1px solid var(--border-color, #ddd); border-radius:8px; font-size:14px; background:var(--input-bg, #f8f8f8); color:var(--text-color, #333);">
-                        <div style="font-size:11px; color:#888; margin-top:4px;">💡 防止手快按错：保存时这里必须再输一次相同的密码</div>
-                    </div>
-                </div>
-            </div>
-            
-            <!-- 密保问题 -->
-            <div style="background:rgba(255,255,255,0.6); border-radius:12px; padding:20px; border:1px solid var(--border-color, rgba(0,0,0,0.06)); margin-bottom:20px;">
-                <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:12px;">
-                    <div>
-                        <div style="font-weight:600; font-size:15px;">❓ 密保问题</div>
-                        <div style="font-size:12px; color:#888;">忘记密码时用于验证身份</div>
+                <div id="passwordSettingsDiv" style="${sec.enabled ? '' : 'display:none;'}">
+                    <div class="wps-field-row">
+                        <div class="wps-field">
+                            <label>设置密码</label>
+                            <input type="password" id="secPassword" value="${escapeHtml(sec.password)}" placeholder="请输入密码…">
+                            <div class="wps-hint">密码长度至少 4 位</div>
+                        </div>
+                        <div class="wps-field">
+                            <label>确认密码</label>
+                            <input type="password" id="secPasswordConfirm" value="" placeholder="请再次输入密码确认…">
+                            <div class="wps-hint">保存时必须再输入一次相同的密码，防止手快按错</div>
+                        </div>
                     </div>
                 </div>
-                ${questionsHtml}
-                <div style="font-size:11px; color:#888; margin-top:4px;">💡 至少设置 2 个密保问题以便找回密码</div>
+
+                <div class="wps-block">
+                    <div class="wps-block-title">密保问题</div>
+                    <div class="wps-block-desc">忘记密码时用于验证身份，至少设置 2 个</div>
+                    ${questionsHtml}
+                </div>
+
+                <div class="wps-card-actions">
+                    <button id="saveSecurityBtn" class="wps-btn wps-btn-primary">保存安全设置</button>
+                </div>
             </div>
-            
-            <!-- 保存按钮 -->
-            <button id="saveSecurityBtn" style="width:100%; padding:12px; background:#007aff; color:white; border:none; border-radius:10px; font-size:15px; font-weight:600; cursor:pointer; transition:background 0.2s; display:flex; align-items:center; justify-content:center; gap:8px;">
-                <img src="icons/check.svg" width="18" height="18" alt="保存">
-                保存安全设置
-            </button>
         </div>
     `;
 }
@@ -504,15 +554,6 @@ function bindSecurityEvents() {
         enabledCheckbox.onchange = function() {
             var isChecked = this.checked;
             passwordDiv.style.display = isChecked ? 'block' : 'none';
-            // 更新开关样式
-            var span = this.nextElementSibling;
-            if (span) {
-                span.style.background = isChecked ? '#007aff' : '#ccc';
-                var dot = span.querySelector('span');
-                if (dot) {
-                    dot.style.transform = isChecked ? 'translateX(22px)' : 'none';
-                }
-            }
             // 关闭开关立即生效并清除已保存密码，避免「拨了开关但没点保存」导致刷新后密码仍在
             if (!isChecked) {
                 appSettings.security.enabled = false;
@@ -592,48 +633,38 @@ function saveSecuritySettings() {
 function renderThemeTab() {
     var customCss = appSettings.theme.customCss || '';
     var cur = getCurrentTheme();
-    var chip = 'padding:7px 14px; border-radius:8px; cursor:pointer; font-size:13px; transition:all 0.2s; border:1px solid ';
-    var on = 'var(--wps-accent, #007aff)';
-    var off = 'var(--border-color, #ddd)';
-    
+    var presets = [
+        { id: 'default', label: '默认白', bg: '#f5f5f5', color: '#333333' },
+        { id: 'eye', label: '护眼绿', bg: '#d4e6d1', color: '#2c3e2f' },
+        { id: 'warm', label: '经典黄', bg: '#efe5cd', color: '#4a3b2c' },
+        { id: 'dark', label: '暗夜黑', bg: '#2a2a3a', color: '#e0e0e0' },
+        { id: 'open', label: 'Open圆润', bg: '#f5f5f7', color: '#333333' }
+    ];
+    var chipsHtml = presets.map(function (p) {
+        return '<button type="button" class="wps-theme-chip theme-quick-btn' + (cur === p.id ? ' is-active' : '') + '" data-theme="' + p.id + '" ' +
+            'style="background:' + p.bg + '; color:' + p.color + ';">' + p.label + '</button>';
+    }).join('');
+
     return `
-        <div style="max-width:600px; margin:0 auto;">
-            <div style="display:flex; align-items:center; gap:10px; margin-bottom:4px;">
-                <img src="icons/topic.svg" width="24" height="24" alt="主题">
-                <h3 style="font-size:18px; margin:0;">主题设置</h3>
-            </div>
-            <p style="font-size:13px; color:#888; margin-bottom:24px;">自定义界面样式，在已有主题基础上添加额外样式</p>
-            
-            <!-- 预设主题快速切换 -->
-            <div style="background:rgba(255,255,255,0.6); border-radius:12px; padding:20px; border:1px solid var(--border-color, rgba(0,0,0,0.06)); margin-bottom:20px;">
-                <div style="font-weight:600; font-size:15px; margin-bottom:12px;">快速切换主题</div>
-                <div style="display:flex; gap:8px; flex-wrap:wrap;">
-                    <button class="theme-quick-btn" data-theme="default" style="${chip}${cur === 'default' ? on : off}; background:#f5f5f5; color:#333;">🌞 默认白</button>
-                    <button class="theme-quick-btn" data-theme="eye" style="${chip}${cur === 'eye' ? on : off}; background:#d4e6d1; color:#2c3e2f;">🌿 护眼绿</button>
-                    <button class="theme-quick-btn" data-theme="warm" style="${chip}${cur === 'warm' ? on : off}; background:#efe5cd; color:#4a3b2c;">📜 经典黄</button>
-                    <button class="theme-quick-btn" data-theme="dark" style="${chip}${cur === 'dark' ? on : off}; background:#2a2a3a; color:#e0e0e0;">🌙 暗夜黑</button>
-                    <button class="theme-quick-btn" data-theme="open" style="${chip}${cur === 'open' ? on : off}; background:#f5f5f7; color:#333;">🪟 Open圆润</button>
-                </div>
-            </div>
-            
-            <!-- 自定义 CSS -->
-            <div style="background:rgba(255,255,255,0.6); border-radius:12px; padding:20px; border:1px solid var(--border-color, rgba(0,0,0,0.06)); margin-bottom:20px;">
-                <div style="display:flex; align-items:center; gap:8px; margin-bottom:12px;">
-                    <img src="icons/rename.svg" width="18" height="18" alt="自定义CSS">
-                    <div>
-                        <div style="font-weight:600; font-size:15px;">自定义 CSS</div>
-                        <div style="font-size:12px; color:#888;">添加自定义样式覆盖默认主题</div>
+        <div class="wps-sheet wps-sheet-wide">
+            <div class="wps-card">
+                <div class="wps-card-head">主题<span class="wps-card-head-note">切换界面主题，或在已有主题上追加自定义样式</span></div>
+
+                <div class="wps-theme-chips">${chipsHtml}</div>
+                <div class="wps-hint">点击立即生效，无需保存</div>
+
+                <div class="wps-block">
+                    <div class="wps-block-title">自定义 CSS</div>
+                    <div class="wps-field">
+                        <textarea id="customCssInput" class="wps-textarea" style="height:200px; font-family:monospace;" placeholder="/* 在这里输入自定义 CSS */&#10;&#10;/* 示例：修改书籍标题颜色 */&#10;.book-cover h4 { color: #9b784e; }">${escapeHtml(customCss)}</textarea>
+                        <div class="wps-hint">修改后点击「保存主题设置」生效</div>
                     </div>
                 </div>
-                <textarea id="customCssInput" style="width:100%; height:200px; padding:12px; border:1px solid var(--border-color, #ddd); border-radius:8px; font-size:13px; font-family:monospace; background:var(--input-bg, #f8f8f8); color:var(--text-color, #333); resize:vertical;" placeholder="/* 在这里输入自定义 CSS */&#10;&#10;/* 示例：修改标题颜色 */&#10;.book-cover h4 { color: #9b784e; }">${escapeHtml(customCss)}</textarea>
-                <div style="font-size:11px; color:#888; margin-top:8px;">💡 修改后点击保存即可生效</div>
+
+                <div class="wps-card-actions">
+                    <button id="saveThemeBtn" class="wps-btn wps-btn-primary">保存主题设置</button>
+                </div>
             </div>
-            
-            <!-- 保存按钮 -->
-            <button id="saveThemeBtn" style="width:100%; padding:12px; background:#007aff; color:white; border:none; border-radius:10px; font-size:15px; font-weight:600; cursor:pointer; transition:background 0.2s; display:flex; align-items:center; justify-content:center; gap:8px;">
-                <img src="icons/check.svg" width="18" height="18" alt="保存">
-                保存主题设置
-            </button>
         </div>
     `;
 }
@@ -647,14 +678,11 @@ function bindThemeEvents() {
     var themeBtns = document.querySelectorAll('.theme-quick-btn');
     for (var i = 0; i < themeBtns.length; i++) {
         themeBtns[i].onclick = function() {
-            var theme = this.getAttribute('data-theme');
-            applyTheme(theme);
-            // 更新按钮样式
+            applyTheme(this.getAttribute('data-theme'));
+            // 更新选中态
             var allBtns = document.querySelectorAll('.theme-quick-btn');
-            for (var j = 0; j < allBtns.length; j++) {
-                allBtns[j].style.borderColor = '#ddd';
-            }
-            this.style.borderColor = '#007aff';
+            for (var j = 0; j < allBtns.length; j++) allBtns[j].classList.remove('is-active');
+            this.classList.add('is-active');
         };
     }
     
@@ -689,35 +717,28 @@ function applyTheme(theme) {
 
 function renderBackupTab() {
     var backup = appSettings.backup;
+    var mail = appSettings.mail;
     var encrypted = !!backup.encrypt;
     var gitMode = !!backup.git;
 
     return `
-        <div style="max-width:600px; margin:0 auto;">
-            <div style="display:flex; align-items:center; gap:10px; margin-bottom:4px;">
-                <img src="icons/toolbar.svg" width="24" height="24" alt="备份">
-                <h3 style="font-size:18px; margin:0;">备份设置</h3>
-            </div>
-            <p style="font-size:13px; color:#888; margin-bottom:24px;">配置数据备份，保护你的写作成果</p>
+        <div class="wps-sheet wps-sheet-wide">
+            <div class="wps-card">
+                <div class="wps-card-head">备份<span class="wps-card-head-note">自动 / 手动备份、增量与加密，保护你的写作成果</span></div>
 
-            <!-- 自动备份 -->
-            <div style="background:rgba(255,255,255,0.6); border-radius:12px; padding:20px; border:1px solid var(--border-color, rgba(0,0,0,0.06)); margin-bottom:20px;">
-                <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:16px;">
-                    <div>
-                        <div style="font-weight:600; font-size:15px;">🔄 自动备份</div>
-                        <div style="font-size:12px; color:#888;">按设定间隔自动备份全部书籍与创作资料</div>
+                <div class="wps-switch-row">
+                    <div class="wps-switch-text">
+                        <strong>按间隔自动备份</strong>
+                        <span>按设定间隔自动备份全部书籍与创作资料</span>
                     </div>
-                    <label style="position:relative; display:inline-block; width:48px; height:26px;">
-                        <input type="checkbox" id="backupAuto" ${backup.autoBackup ? 'checked' : ''} style="opacity:0; width:0; height:0;">
-                        <span style="position:absolute; cursor:pointer; top:0; left:0; right:0; bottom:0; background:${backup.autoBackup ? '#007aff' : '#ccc'}; border-radius:26px; transition:0.3s;">
-                            <span style="position:absolute; content:''; height:20px; width:20px; left:3px; bottom:3px; background:white; border-radius:50%; transition:0.3s; transform:${backup.autoBackup ? 'translateX(22px)' : 'none'};"></span>
-                        </span>
+                    <label class="wps-switch">
+                        <input type="checkbox" id="backupAuto" ${backup.autoBackup ? 'checked' : ''}>
+                        <span class="wps-switch-track"></span>
                     </label>
                 </div>
-
-                <div id="backupIntervalDiv" style="${backup.autoBackup ? 'display:block;' : 'display:none;'}">
-                    <label style="display:block; font-size:13px; font-weight:500; margin-bottom:4px; color:var(--text-color, #333);">⏱️ 备份间隔</label>
-                    <select id="backupInterval" style="width:100%; padding:8px 12px; border:1px solid var(--border-color, #ddd); border-radius:8px; font-size:14px; background:var(--input-bg, #f8f8f8); color:var(--text-color, #333);">
+                <div id="backupIntervalDiv" class="wps-field" style="${backup.autoBackup ? '' : 'display:none;'}">
+                    <label>备份间隔</label>
+                    <select id="backupInterval" class="wps-select">
                         <option value="1" ${backup.interval === 1 ? 'selected' : ''}>1 分钟</option>
                         <option value="3" ${backup.interval === 3 ? 'selected' : ''}>3 分钟</option>
                         <option value="5" ${backup.interval === 5 ? 'selected' : ''}>5 分钟</option>
@@ -726,76 +747,106 @@ function renderBackupTab() {
                         <option value="30" ${backup.interval === 30 ? 'selected' : ''}>30 分钟</option>
                         <option value="60" ${backup.interval === 60 ? 'selected' : ''}>60 分钟</option>
                     </select>
-                    <div style="font-size:11px; color:#888; margin-top:4px;">💡 每次备份会生成「书名 / 年月日 / 年月日时分秒」目录，一个章节一个 TXT</div>
+                    <div class="wps-hint">每次备份会生成「书名 / 年月日 / 年月日时分秒」目录，一个章节一个 TXT</div>
                 </div>
-            </div>
 
-            <!-- 备份位置 -->
-            <div style="background:rgba(255,255,255,0.6); border-radius:12px; padding:20px; border:1px solid var(--border-color, rgba(0,0,0,0.06)); margin-bottom:20px;">
-                <div style="font-weight:600; font-size:15px; margin-bottom:12px;">📁 备份位置</div>
-                <div style="display:flex; gap:8px;">
-                    <input type="text" id="backupPath" value="${escapeHtml(backup.path)}" placeholder="备份文件夹路径..." style="flex:1; padding:8px 12px; border:1px solid var(--border-color, #ddd); border-radius:8px; font-size:13px; background:var(--input-bg, #f8f8f8); color:var(--text-color, #333);">
-                    <button id="browseBackupPath" style="padding:8px 16px; background:#6c757d; color:white; border:none; border-radius:8px; cursor:pointer; font-size:13px; white-space:nowrap;">📂 浏览</button>
-                    <button id="openBackupPath" style="padding:8px 16px; background:#495057; color:white; border:none; border-radius:8px; cursor:pointer; font-size:13px; white-space:nowrap;">打开</button>
-                </div>
-                <div style="font-size:11px; color:#888; margin-top:8px;">💡 备份内容：每本书（分卷/章节 TXT）+ 大纲 / 时间线 / 角色 / 设定 / 笔记 / 词典</div>
-            </div>
-
-            <!-- 立即备份 -->
-            <div style="background:rgba(255,255,255,0.6); border-radius:12px; padding:20px; border:1px solid var(--border-color, rgba(0,0,0,0.06)); margin-bottom:20px;">
-                <div style="display:flex; align-items:center; justify-content:space-between; gap:12px;">
-                    <div>
-                        <div style="font-weight:600; font-size:15px;">📦 立即备份</div>
-                        <div style="font-size:12px; color:#888;" id="lastBackupTip">手动执行一次完整备份</div>
+                <div class="wps-block">
+                    <div class="wps-block-title">备份位置</div>
+                    <div class="wps-field">
+                        <div style="display:flex; gap:8px; align-items:center;">
+                            <input type="text" id="backupPath" value="${escapeHtml(backup.path)}" placeholder="备份文件夹路径…" style="flex:1; min-width:0;">
+                            <button id="browseBackupPath" type="button" class="wps-btn">浏览</button>
+                            <button id="openBackupPath" type="button" class="wps-btn">打开</button>
+                        </div>
+                        <div class="wps-hint">备份内容：每本书（分卷 / 章节 TXT）+ 大纲 / 时间线 / 角色 / 设定 / 笔记 / 词典</div>
                     </div>
-                    <button id="manualBackupBtn" style="padding:8px 20px; background:#28a745; color:white; border:none; border-radius:8px; cursor:pointer; font-size:14px; white-space:nowrap;">🔄 立即备份</button>
                 </div>
-            </div>
 
-            <!-- 增量备份（类 Git） -->
-            <div style="background:rgba(255,255,255,0.6); border-radius:12px; padding:20px; border:1px solid var(--border-color, rgba(0,0,0,0.06)); margin-bottom:20px;">
-                <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:8px;">
-                    <div>
-                        <div style="font-weight:600; font-size:15px;">🌿 增量备份（类 Git，省空间）</div>
-                        <div style="font-size:12px; color:#888;">只保存改动的内容，并记录每次备份的新增 / 删除行数</div>
+                <div class="wps-block">
+                    <div class="wps-block-title">手动备份</div>
+                    <div class="wps-block-desc" id="lastBackupTip">手动执行一次完整备份</div>
+                    <div class="wps-btn-row">
+                        <button id="manualBackupBtn" type="button" class="wps-btn wps-btn-primary">立即备份</button>
                     </div>
-                    <label style="position:relative; display:inline-block; width:48px; height:26px;">
-                        <input type="checkbox" id="backupGit" ${gitMode ? 'checked' : ''} style="opacity:0; width:0; height:0;">
-                        <span style="position:absolute; cursor:pointer; top:0; left:0; right:0; bottom:0; background:${gitMode ? '#007aff' : '#ccc'}; border-radius:26px; transition:0.3s;">
-                            <span style="position:absolute; content:''; height:20px; width:20px; left:3px; bottom:3px; background:white; border-radius:50%; transition:0.3s; transform:${gitMode ? 'translateX(22px)' : 'none'};"></span>
-                        </span>
-                    </label>
                 </div>
-                <div style="font-size:11px; color:#888; margin-bottom:10px;">💡 开启后每本书只在「当前版本」目录保留最新文本，历史改动按内容去重存放，不会一小时写出几百份副本。默认关闭。</div>
-                <button id="viewBackupLogBtn" style="padding:6px 14px; background:#6c757d; color:white; border:none; border-radius:8px; cursor:pointer; font-size:13px;">查看备份历史</button>
-            </div>
 
-            <!-- 备份加密 -->
-            <div style="background:rgba(255,255,255,0.6); border-radius:12px; padding:20px; border:1px solid var(--border-color, rgba(0,0,0,0.06)); margin-bottom:20px;">
-                <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:8px;">
-                    <div>
-                        <div style="font-weight:600; font-size:15px;">🔒 备份加密</div>
-                        <div style="font-size:12px; color:#888;">把每个 TXT 加密成密文，打开需要密码</div>
+                <div class="wps-block">
+                    <div class="wps-block-title">增量备份</div>
+                    <div class="wps-block-desc">类 Git，只保存改动的内容，省空间</div>
+                    <div class="wps-switch-row">
+                        <div class="wps-switch-text">
+                            <strong>只保存改动的内容</strong>
+                            <span>记录每次备份的新增 / 删除行数；当前版本目录只保留最新文本</span>
+                        </div>
+                        <label class="wps-switch">
+                            <input type="checkbox" id="backupGit" ${gitMode ? 'checked' : ''}>
+                            <span class="wps-switch-track"></span>
+                        </label>
                     </div>
-                    <label style="position:relative; display:inline-block; width:48px; height:26px;">
-                        <input type="checkbox" id="backupEncrypt" ${encrypted ? 'checked' : ''} style="opacity:0; width:0; height:0;">
-                        <span style="position:absolute; cursor:pointer; top:0; left:0; right:0; bottom:0; background:${encrypted ? '#007aff' : '#ccc'}; border-radius:26px; transition:0.3s;">
-                            <span style="position:absolute; content:''; height:20px; width:20px; left:3px; bottom:3px; background:white; border-radius:50%; transition:0.3s; transform:${encrypted ? 'translateX(22px)' : 'none'};"></span>
-                        </span>
-                    </label>
+                    <div class="wps-btn-row" style="margin-top:12px;">
+                        <button id="viewBackupLogBtn" type="button" class="wps-btn">查看备份历史</button>
+                    </div>
                 </div>
-                <div id="backupPasswordDiv" style="${encrypted ? 'display:block;' : 'display:none;'}">
-                    <input type="password" id="backupPassword" value="${escapeHtml(backup.password || '')}" placeholder="备份加密密码（至少 4 位）" style="width:100%; padding:8px 12px; border:1px solid var(--border-color, #ddd); border-radius:8px; font-size:13px; background:var(--input-bg, #f8f8f8); color:var(--text-color, #333);">
-                    <div style="font-size:11px; color:#888; margin-top:6px;">💡 密码只保存在本机设置里，忘记密码将无法解密备份，请自己记牢</div>
-                </div>
-                <button id="decryptBackupBtn" style="margin-top:10px; padding:6px 14px; background:#6c757d; color:white; border:none; border-radius:8px; cursor:pointer; font-size:13px;">解密某个备份文件夹</button>
-            </div>
 
-            <!-- 保存按钮 -->
-            <button id="saveBackupBtn" style="width:100%; padding:12px; background:#007aff; color:white; border:none; border-radius:10px; font-size:15px; font-weight:600; cursor:pointer; transition:background 0.2s; display:flex; align-items:center; justify-content:center; gap:8px;">
-                <img src="icons/check.svg" width="18" height="18" alt="保存">
-                保存备份设置
-            </button>
+                <div class="wps-block">
+                    <div class="wps-block-title">备份加密</div>
+                    <div class="wps-switch-row">
+                        <div class="wps-switch-text">
+                            <strong>加密备份文件</strong>
+                            <span>把每个 TXT 加密成密文，打开需要密码</span>
+                        </div>
+                        <label class="wps-switch">
+                            <input type="checkbox" id="backupEncrypt" ${encrypted ? 'checked' : ''}>
+                            <span class="wps-switch-track"></span>
+                        </label>
+                    </div>
+                    <div id="backupPasswordDiv" style="${encrypted ? '' : 'display:none;'}">
+                        <div class="wps-field">
+                            <label>备份密码</label>
+                            <input type="password" id="backupPassword" value="${escapeHtml(backup.password || '')}" placeholder="备份加密密码（至少 4 位）">
+                            <div class="wps-hint">密码只保存在本机设置里，忘记密码将无法解密备份，请自己记牢</div>
+                        </div>
+                    </div>
+                    <div class="wps-btn-row" style="margin-top:12px;">
+                        <button id="decryptBackupBtn" type="button" class="wps-btn">解密某个备份文件夹</button>
+                    </div>
+                </div>
+
+                <div class="wps-block">
+                    <div class="wps-block-title">邮件备份</div>
+                    <div class="wps-block-desc">把全部书籍打包成 ZIP，定时发到「邮箱」里设置的收件地址（不用自己开电脑找文件夹）</div>
+                    <div class="wps-switch-row">
+                        <div class="wps-switch-text">
+                            <strong>定时把备份发到邮箱</strong>
+                            <span>${mailReady() ? '发到 ' + escAttr(appSettings.mail.receive) : '还没配置 SMTP，请先到「邮箱」里填好'}</span>
+                        </div>
+                        <label class="wps-switch">
+                            <input type="checkbox" id="backupMail" ${mail.backupMail ? 'checked' : ''}>
+                            <span class="wps-switch-track"></span>
+                        </label>
+                    </div>
+                    <div id="backupMailDiv" style="${mail.backupMail ? '' : 'display:none;'}">
+                        <div class="wps-field">
+                            <label>发送频率</label>
+                            <select id="backupMailInterval" class="wps-select">
+                                <option value="6" ${mail.backupInterval === 6 ? 'selected' : ''}>每 6 小时</option>
+                                <option value="12" ${mail.backupInterval === 12 ? 'selected' : ''}>每 12 小时</option>
+                                <option value="24" ${mail.backupInterval === 24 ? 'selected' : ''}>每天</option>
+                                <option value="72" ${mail.backupInterval === 72 ? 'selected' : ''}>每 3 天</option>
+                                <option value="168" ${mail.backupInterval === 168 ? 'selected' : ''}>每周</option>
+                            </select>
+                            <div class="wps-hint" id="lastMailTip">上次发送：${mail.lastMailTime ? escAttr(new Date(mail.lastMailTime).toLocaleString()) : '还没发送过'}</div>
+                        </div>
+                    </div>
+                    <div class="wps-btn-row" style="margin-top:12px;">
+                        <button id="sendBackupMailBtn" type="button" class="wps-btn">立即发送备份邮件</button>
+                    </div>
+                </div>
+
+                <div class="wps-card-actions">
+                    <button id="saveBackupBtn" class="wps-btn wps-btn-primary">保存备份设置</button>
+                </div>
+            </div>
         </div>
     `;
 }
@@ -947,29 +998,15 @@ function bindBackupEvents() {
     var autoCheckbox = document.getElementById('backupAuto');
     var intervalDiv = document.getElementById('backupIntervalDiv');
 
-    function paintSwitch(input) {
-        if (!input) return;
-        var span = input.nextElementSibling;
-        if (!span) return;
-        span.style.background = input.checked ? '#007aff' : '#ccc';
-        var dot = span.querySelector('span');
-        if (dot) dot.style.transform = input.checked ? 'translateX(22px)' : 'none';
-    }
-
     if (autoCheckbox) {
         autoCheckbox.onchange = function () {
             intervalDiv.style.display = this.checked ? 'block' : 'none';
-            paintSwitch(this);
         };
     }
-
-    var gitCheckbox = document.getElementById('backupGit');
-    if (gitCheckbox) gitCheckbox.onchange = function () { paintSwitch(this); };
 
     var encryptCheckbox = document.getElementById('backupEncrypt');
     if (encryptCheckbox) {
         encryptCheckbox.onchange = function () {
-            paintSwitch(this);
             var div = document.getElementById('backupPasswordDiv');
             if (div) div.style.display = this.checked ? 'block' : 'none';
         };
@@ -1023,6 +1060,28 @@ function bindBackupEvents() {
     var logBtn = document.getElementById('viewBackupLogBtn');
     if (logBtn) logBtn.onclick = showBackupLog;
 
+    var mailCheckbox = document.getElementById('backupMail');
+    var mailDiv = document.getElementById('backupMailDiv');
+    if (mailCheckbox && mailDiv) {
+        mailCheckbox.onchange = function () {
+            mailDiv.style.display = this.checked ? 'block' : 'none';
+        };
+    }
+
+    var sendMailBtn = document.getElementById('sendBackupMailBtn');
+    if (sendMailBtn) {
+        sendMailBtn.onclick = function () {
+            var btn = this;
+            var oldText = btn.textContent;
+            btn.disabled = true;
+            btn.textContent = '打包发送中…';
+            sendBackupMail(true).then(function () {
+                btn.disabled = false;
+                btn.textContent = oldText;
+            });
+        };
+    }
+
     var decBtn = document.getElementById('decryptBackupBtn');
     if (decBtn) decBtn.onclick = decryptBackupFolderFlow;
 
@@ -1041,18 +1100,377 @@ function bindBackupEvents() {
                 return;
             }
 
+            var mailOn = document.getElementById('backupMail').checked;
+            var mailInterval = parseInt(document.getElementById('backupMailInterval').value, 10) || 24;
+            if (mailOn && !mailReady()) {
+                wpsToast('请先到「邮箱」里填好 SMTP 配置和收件邮箱', 'error');
+                return;
+            }
+
             appSettings.backup.autoBackup = auto;
             appSettings.backup.interval = interval;
             appSettings.backup.path = pathValue;
             appSettings.backup.encrypt = encrypt;
             appSettings.backup.password = encrypt ? password : '';
             appSettings.backup.git = git;
+            appSettings.mail.backupMail = mailOn;
+            appSettings.mail.backupInterval = mailInterval;
 
             saveAppSettings();
             restartAutoBackup();
+            restartMailBackup();
             wpsToast('备份设置已保存' + (auto ? '，每 ' + interval + ' 分钟自动备份' : ''));
         };
     }
+}
+
+// ============================================================
+// ========== 界面显示 ==========
+// ============================================================
+
+function uiSwitchRow(key, title, desc, locked) {
+    var ui = appSettings.ui || {};
+    var on = locked ? true : ui[key] !== false;
+    return '<div class="wps-switch-row' + (locked ? ' is-locked' : '') + '">' +
+        '<div class="wps-switch-text">' +
+            '<strong>' + title + '</strong>' +
+            '<span>' + desc + '</span>' +
+        '</div>' +
+        '<label class="wps-switch">' +
+            '<input type="checkbox" data-ui="' + key + '"' + (on ? ' checked' : '') + (locked ? ' disabled' : '') + '>' +
+            '<span class="wps-switch-track"></span>' +
+        '</label>' +
+    '</div>';
+}
+
+function renderUiTab() {
+    return `
+        <div class="wps-sheet wps-sheet-wide">
+            <div class="wps-card">
+                <div class="wps-card-head">主页菜单栏<span class="wps-card-head-note">不想看到的菜单直接关掉，布局会自动收紧（设置不能关闭）</span></div>
+                ${uiSwitchRow('menuBooks', '书籍', '主页左侧菜单里的「书籍」入口')}
+                ${uiSwitchRow('menuStats', '数据', '字数统计与写作数据')}
+                ${uiSwitchRow('menuSettings', '设置', '设置入口，为了保证随时能改回来，始终显示', true)}
+                ${uiSwitchRow('menuOutside', '外面', '外面页面')}
+                ${uiSwitchRow('menuAbout', '关于', '关于本软件')}
+            </div>
+
+            <div class="wps-card">
+                <div class="wps-card-head">写作界面<span class="wps-card-head-note">打开书籍后看到的工具栏与左右侧边栏</span></div>
+                ${uiSwitchRow('toolbar', '顶部工具栏', '导出、主题、字体、保存这些按钮所在的那一栏')}
+                ${uiSwitchRow('leftSidebar', '左侧边栏', '章节、书库、历史记录')}
+                ${uiSwitchRow('rightSidebar', '右侧边栏', '大纲、设定、历史、双开这些按钮所在的那一栏')}
+            </div>
+        </div>
+    `;
+}
+
+function bindUiEvents() {
+    var labels = {
+        menuBooks: '书籍', menuStats: '数据', menuOutside: '外面', menuAbout: '关于',
+        toolbar: '顶部工具栏', leftSidebar: '左侧边栏', rightSidebar: '右侧边栏'
+    };
+    var inputs = document.querySelectorAll('#settingsContent input[data-ui]');
+    for (var i = 0; i < inputs.length; i++) {
+        inputs[i].onchange = function () {
+            var key = this.getAttribute('data-ui');
+            if (!appSettings.ui) appSettings.ui = {};
+            appSettings.ui[key] = this.checked;
+            // 立即生效：勾掉马上就能看到界面变化
+            saveAppSettings();
+            wpsToast((this.checked ? '已显示：' : '已隐藏：') + (labels[key] || key));
+        };
+    }
+}
+
+// ============================================================
+// ========== 邮箱设置 ==========
+// ============================================================
+
+function mailConfig() {
+    var m = appSettings.mail || {};
+    return {
+        host: (m.host || '').trim(),
+        port: parseInt(m.port, 10) || 465,
+        secure: m.secure !== false,
+        user: (m.user || '').trim(),
+        pass: m.pass || '',
+        fromName: (m.senderName || '').trim(),
+        to: (m.receive || '').trim()
+    };
+}
+
+// SMTP 必填项是否齐全
+function mailReady() {
+    var c = mailConfig();
+    return !!(c.host && c.user && c.pass && c.to);
+}
+
+// 渲染端统一出口：把当前 SMTP 配置 + 邮件内容交给主进程发送
+function sendMailViaElectron(msg) {
+    if (!(window.electron && window.electron.sendMail)) {
+        return Promise.resolve({ success: false, error: '邮件功能仅在桌面应用中可用' });
+    }
+    var c = mailConfig();
+    return window.electron.sendMail({
+        host: c.host,
+        port: c.port,
+        secure: c.secure,
+        user: c.user,
+        pass: c.pass,
+        fromName: c.fromName,
+        to: msg.to || c.to,
+        subject: msg.subject || '写作面板系统',
+        text: msg.text || '',
+        attachments: msg.attachments || []
+    }).then(function (res) {
+        return res || { success: false, error: '未知错误' };
+    }).catch(function (err) {
+        return { success: false, error: err.message };
+    });
+}
+
+function renderMailTab() {
+    var m = appSettings.mail;
+    return `
+        <div class="wps-sheet wps-sheet-wide">
+            <div class="wps-card">
+                <div class="wps-card-head">邮箱<span class="wps-card-head-note">配置 SMTP 发信；忘记启动密码时可用邮箱验证码解锁</span></div>
+
+                <div class="wps-switch-row">
+                    <div class="wps-switch-text">
+                        <strong>启用邮箱功能</strong>
+                        <span>开启后可用邮箱验证码找回密码、定时把备份发到邮箱</span>
+                    </div>
+                    <label class="wps-switch">
+                        <input type="checkbox" id="mailEnabled" ${m.enabled ? 'checked' : ''}>
+                        <span class="wps-switch-track"></span>
+                    </label>
+                </div>
+
+                <div class="wps-block">
+                    <div class="wps-block-title">SMTP 服务器</div>
+                    <div class="wps-block-desc">QQ 邮箱 / 163 邮箱这里的「密码」要填授权码，不是登录密码</div>
+                    <div class="wps-field-row">
+                        <div class="wps-field">
+                            <label>SMTP 服务器</label>
+                            <input type="text" id="mailHost" value="${escAttr(m.host)}" placeholder="smtp.qq.com">
+                        </div>
+                        <div class="wps-field">
+                            <label>端口</label>
+                            <input type="text" id="mailPort" value="${escAttr(m.port)}" placeholder="465">
+                        </div>
+                        <div class="wps-field">
+                            <label>加密方式</label>
+                            <select id="mailSecure" class="wps-select">
+                                <option value="ssl" ${m.secure ? 'selected' : ''}>SSL（一般 465）</option>
+                                <option value="starttls" ${m.secure ? '' : 'selected'}>STARTTLS（一般 587）</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="wps-field-row">
+                        <div class="wps-field">
+                            <label>邮箱账号</label>
+                            <input type="text" id="mailUser" value="${escAttr(m.user)}" placeholder="your@qq.com">
+                        </div>
+                        <div class="wps-field">
+                            <label>密码 / 授权码</label>
+                            <input type="password" id="mailPass" value="${escAttr(m.pass)}" placeholder="邮箱授权码">
+                        </div>
+                    </div>
+                    <div class="wps-field-row">
+                        <div class="wps-field">
+                            <label>发件人名称</label>
+                            <input type="text" id="mailSenderName" value="${escAttr(m.senderName)}" placeholder="写作面板系统">
+                        </div>
+                        <div class="wps-field">
+                            <label>收件邮箱</label>
+                            <input type="text" id="mailReceive" value="${escAttr(m.receive)}" placeholder="验证码与备份都发到这里">
+                            <div class="wps-hint">可以填自己同一个邮箱，等于「发给自己」</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="wps-block">
+                    <div class="wps-block-title">用邮箱找回密码</div>
+                    <div class="wps-switch-row">
+                        <div class="wps-switch-text">
+                            <strong>允许邮箱验证码解锁</strong>
+                            <span>锁屏界面会出现「用邮箱验证码解锁」，6 位验证码 10 分钟内有效</span>
+                        </div>
+                        <label class="wps-switch">
+                            <input type="checkbox" id="mailRescue" ${m.rescue ? 'checked' : ''}>
+                            <span class="wps-switch-track"></span>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="wps-card-actions">
+                    <button id="mailTestBtn" type="button" class="wps-btn">发送测试邮件</button>
+                    <button id="saveMailBtn" type="button" class="wps-btn wps-btn-primary">保存邮箱设置</button>
+                </div>
+            </div>
+        </div>
+    `;
+}
+
+// 读取邮箱表单（测试邮件 / 保存都用它，避免两边取值不一致）
+function readMailFields() {
+    function val(id) {
+        var el = document.getElementById(id);
+        return el ? String(el.value || '').trim() : '';
+    }
+    var secureEl = document.getElementById('mailSecure');
+    var enabledEl = document.getElementById('mailEnabled');
+    var rescueEl = document.getElementById('mailRescue');
+    return {
+        enabled: !!(enabledEl && enabledEl.checked),
+        host: val('mailHost'),
+        port: parseInt(val('mailPort'), 10) || 465,
+        secure: !secureEl || secureEl.value !== 'starttls',
+        user: val('mailUser'),
+        pass: val('mailPass'),
+        senderName: val('mailSenderName'),
+        receive: val('mailReceive'),
+        rescue: !!(rescueEl && rescueEl.checked)
+    };
+}
+
+function bindMailEvents() {
+    var testBtn = document.getElementById('mailTestBtn');
+    if (testBtn) {
+        testBtn.onclick = function () {
+            // 先把表单值写进内存，没保存也能测试
+            var fields = readMailFields();
+            for (var k in fields) appSettings.mail[k] = fields[k];
+            var c = mailConfig();
+            if (!c.host || !c.user || !c.pass || !c.to) {
+                wpsToast('请先填完整服务器、账号、密码和收件邮箱', 'error');
+                return;
+            }
+            var btn = this;
+            btn.disabled = true;
+            btn.textContent = '发送中…';
+            sendMailViaElectron({
+                subject: '写作面板系统 · 测试邮件',
+                text: '这是一封测试邮件。\n收到它说明 SMTP 配置可用。\n\n发送时间：' + new Date().toLocaleString()
+            }).then(function (res) {
+                btn.disabled = false;
+                btn.textContent = '发送测试邮件';
+                if (res && res.success) wpsToast('测试邮件已发送，请查收 ' + c.to);
+                else wpsToast('发送失败：' + ((res && res.error) || '未知错误'), 'error');
+            });
+        };
+    }
+
+    var saveBtn = document.getElementById('saveMailBtn');
+    if (saveBtn) {
+        saveBtn.onclick = function () {
+            var fields = readMailFields();
+            for (var k in fields) appSettings.mail[k] = fields[k];
+            saveAppSettings();
+            if (typeof restartMailBackup === 'function') restartMailBackup();
+            wpsToast('邮箱设置已保存');
+        };
+    }
+}
+
+// ============================================================
+// ========== 定时备份邮件 ==========
+// ============================================================
+
+var mailBackupTimer = null;
+
+function mailSafeName(name) {
+    return String(name === undefined || name === null || name === '' ? '未命名' : name)
+        .replace(/[\\/:*?"<>|\r\n]/g, '_')
+        .slice(0, 60);
+}
+
+// 把当前全部书籍 + 大纲 / 设定等打包成 ZIP（base64），作为邮件附件
+function buildBackupZipBase64() {
+    if (typeof JSZip === 'undefined') return Promise.reject(new Error('JSZip 未加载'));
+    var zip = new JSZip();
+    var list = (typeof books !== 'undefined' && books) ? books : [];
+    for (var i = 0; i < list.length; i++) {
+        var book = list[i] || {};
+        var bookName = mailSafeName(book.title);
+        var volumes = book.volumes || [];
+        for (var v = 0; v < volumes.length; v++) {
+            var vol = volumes[v] || {};
+            var chapters = vol.chapters || [];
+            for (var c = 0; c < chapters.length; c++) {
+                var ch = chapters[c] || {};
+                var text = String(ch.content || '').replace(/<[^>]*>/g, '');
+                zip.file(bookName + '/' + mailSafeName(vol.name) + '/' + mailSafeName(ch.title) + '.txt', text);
+            }
+        }
+    }
+    var extras = collectBackupExtras();
+    for (var e = 0; e < extras.length; e++) {
+        var group = extras[e];
+        for (var f = 0; f < group.files.length; f++) {
+            zip.file(group.folder + '/' + mailSafeName(group.files[f].name) + '.txt', group.files[f].content);
+        }
+    }
+    return zip.generateAsync({ type: 'base64' });
+}
+
+// 发送一次备份邮件；manual = true 时给出更详细的提示
+function sendBackupMail(manual) {
+    var m = appSettings.mail;
+    if (!(window.electron && window.electron.sendMail)) {
+        if (manual) wpsToast('邮件功能仅在桌面应用中可用', 'error');
+        return Promise.resolve({ success: false });
+    }
+    if (!mailReady()) {
+        if (manual) wpsToast('请先在「邮箱」里填好 SMTP 配置和收件邮箱', 'error');
+        return Promise.resolve({ success: false });
+    }
+    var stamp = new Date();
+    var pad = function (n) { return n < 10 ? '0' + n : '' + n; };
+    var fileName = '写作面板系统备份-' + stamp.getFullYear() + pad(stamp.getMonth() + 1) + pad(stamp.getDate()) +
+        '-' + pad(stamp.getHours()) + pad(stamp.getMinutes()) + '.zip';
+    return buildBackupZipBase64().then(function (base64) {
+        return sendMailViaElectron({
+            subject: '写作面板系统 · 备份 ' + stamp.toLocaleDateString(),
+            text: '这是「写作面板系统」的自动备份，附件为全部书籍与创作资料。\n\n备份时间：' + stamp.toLocaleString(),
+            attachments: [{ name: fileName, content: base64 }]
+        });
+    }).then(function (res) {
+        if (res && res.success) {
+            appSettings.mail.lastMailTime = new Date().toISOString();
+            localStorage.setItem('app_settings_v2', JSON.stringify(appSettings));
+            var tip = document.getElementById('lastMailTip');
+            if (tip) tip.textContent = '上次发送：' + new Date().toLocaleString();
+            if (manual) wpsToast('备份邮件已发送到 ' + mailConfig().to);
+        } else if (manual) {
+            wpsToast('发送失败：' + ((res && res.error) || '未知错误'), 'error');
+        }
+        return res;
+    }).catch(function (err) {
+        if (manual) wpsToast('发送失败：' + err.message, 'error');
+        return { success: false, error: err.message };
+    });
+}
+
+// 到点就发：每 60 秒检查一次，启动 8 秒后也检查一次
+function checkMailBackup() {
+    var m = appSettings.mail;
+    if (!m.enabled || !m.backupMail) return;
+    if (!mailReady()) return;
+    var hours = Math.max(1, parseInt(m.backupInterval, 10) || 24);
+    var last = m.lastMailTime ? new Date(m.lastMailTime).getTime() : 0;
+    if (last && (Date.now() - last) < hours * 3600 * 1000) return;
+    sendBackupMail(false);
+}
+
+function restartMailBackup() {
+    if (mailBackupTimer) { clearInterval(mailBackupTimer); mailBackupTimer = null; }
+    var m = appSettings.mail;
+    if (!m.enabled || !m.backupMail) return;
+    mailBackupTimer = setInterval(checkMailBackup, 60 * 1000);
+    setTimeout(checkMailBackup, 8000);
 }
 
 // ============================================================
@@ -1064,6 +1482,15 @@ function escapeHtml(str) {
     var div = document.createElement('div');
     div.textContent = str;
     return div.innerHTML;
+}
+
+// 属性值专用：escapeHtml 不处理引号，放进 value="" 里会截断
+function escAttr(str) {
+    return String(str === undefined || str === null ? '' : str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
 }
 
 // ============================================================

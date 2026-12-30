@@ -61,7 +61,7 @@
         down: 'arrow-down', export: 'upload', folder: 'folder', font: 'type',
         fullscreen: 'maximize-2', history: 'history', hyperlink: 'link-2', import: 'download',
         label: 'tag', layout: 'layout-panel-left', library: 'library', list: 'list',
-        memo: 'notebook-pen', mindmap: 'network', name: 'pen-line', notes: 'notebook',
+        mail: 'mail', memo: 'notebook-pen', mindmap: 'network', name: 'pen-line', notes: 'notebook',
         outline: 'list-tree', refresh: 'refresh-cw', relationship: 'network', rename: 'square-pen',
         save: 'save', search: 'search', settings: 'settings', timeline: 'clock',
         toolbar: 'panel-right', topic: 'palette', trash: 'trash-2', up: 'arrow-up', user: 'user'

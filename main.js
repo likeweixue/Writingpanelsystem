@@ -3,6 +3,8 @@ const path = require('path');
 const fs = require('fs');
 const os = require('os');
 const https = require('https');
+const net = require('net');
+const tls = require('tls');
 const backupEngine = require('./backup');
 
 let mainWindow;
@@ -323,6 +325,212 @@ ipcMain.handle('open-directory-dialog', async () => {
         properties: ['openDirectory', 'createDirectory']
     });
     return result;
+});
+
+// ===== 邮件：极简 SMTP 客户端（不引入第三方依赖）=====
+// 支持 SSL（一般 465）与 STARTTLS（一般 587）、AUTH LOGIN 认证、base64 附件。
+
+function smtpReadLoop(sock) {
+    const conn = { sock, buf: '', lines: [], queue: [], waiters: [], closed: false };
+    sock.setEncoding('utf8');
+    const onData = (chunk) => {
+        conn.buf += chunk;
+        let idx;
+        while ((idx = conn.buf.indexOf('\r\n')) !== -1) {
+            const line = conn.buf.slice(0, idx);
+            conn.buf = conn.buf.slice(idx + 2);
+            conn.lines.push(line);
+            // 多行响应：前几行是 "250-xxx"，最后一行是 "250 xxx"
+            if (/^\d{3}(?: |$)/.test(line)) {
+                const resp = { code: parseInt(line.slice(0, 3), 10), text: conn.lines.join('\n') };
+                conn.lines = [];
+                const waiter = conn.waiters.shift();
+                if (waiter) waiter.resolve(resp);
+                else conn.queue.push(resp);
+            }
+        }
+    };
+    const fail = (err) => {
+        if (conn.closed) return;
+        conn.closed = true;
+        const error = err instanceof Error ? err : new Error(String(err));
+        conn.waiters.splice(0).forEach((w) => w.reject(error));
+    };
+    sock.on('data', onData);
+    sock.on('error', fail);
+    sock.on('close', () => fail(new Error('SMTP 连接已断开')));
+    sock.setTimeout(30000, () => {
+        try { sock.destroy(); } catch (e) {}
+        fail(new Error('SMTP 操作超时，请检查服务器 / 端口 / 加密方式'));
+    });
+    // STARTTLS 升级前要摘掉这些监听，否则原始 socket 会和 TLS 抢数据
+    conn.detach = () => {
+        sock.removeListener('data', onData);
+        sock.removeAllListeners('close');
+        sock.removeAllListeners('error');
+        sock.removeAllListeners('timeout');
+    };
+    return conn;
+}
+
+function smtpRead(conn) {
+    if (conn.queue.length) return Promise.resolve(conn.queue.shift());
+    return new Promise((resolve, reject) => conn.waiters.push({ resolve, reject }));
+}
+
+async function smtpCmd(conn, line, expectCodes) {
+    conn.sock.write(line + '\r\n');
+    const resp = await smtpRead(conn);
+    if (expectCodes && expectCodes.indexOf(resp.code) === -1) {
+        throw new Error('SMTP ' + resp.code + '：' + resp.text.replace(/\n/g, ' '));
+    }
+    return resp;
+}
+
+function smtpConnect(host, port, secure) {
+    return new Promise((resolve, reject) => {
+        // SNI 不允许填 IP，直接连 IP 时就不带 servername
+        const isIp = /^\d{1,3}(\.\d{1,3}){3}$/.test(host);
+        const sock = secure
+            ? tls.connect({ host, port, servername: isIp ? undefined : host, rejectUnauthorized: false })
+            : net.connect({ host, port });
+        let settled = false;
+        const onError = (err) => {
+            if (settled) return;
+            settled = true;
+            try { sock.destroy(); } catch (e) {}
+            reject(err);
+        };
+        sock.once('error', onError);
+        sock.setTimeout(20000, () => onError(new Error('连接 ' + host + ':' + port + ' 超时')));
+        sock.once(secure ? 'secureConnect' : 'connect', () => {
+            if (settled) return;
+            settled = true;
+            sock.removeListener('error', onError);
+            resolve(sock);
+        });
+    });
+}
+
+function smtpStartTls(sock, host) {
+    return new Promise((resolve, reject) => {
+        const isIp = /^\d{1,3}(\.\d{1,3}){3}$/.test(host);
+        const secureSock = tls.connect({ socket: sock, servername: isIp ? undefined : host, rejectUnauthorized: false }, () => {
+            secureSock.removeListener('error', onError);
+            resolve(secureSock);
+        });
+        const onError = (err) => reject(err);
+        secureSock.once('error', onError);
+    });
+}
+
+// base64 正文按 76 字符折行（RFC 2045）
+function base64Lines(text) {
+    const b64 = Buffer.from(String(text || ''), 'utf8').toString('base64');
+    return b64.replace(/(.{76})/g, '$1\r\n');
+}
+
+function buildMailData(mail) {
+    const boundary = 'wps_' + Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36);
+    const fromName = mail.fromName
+        ? '=?UTF-8?B?' + Buffer.from(String(mail.fromName), 'utf8').toString('base64') + '?= '
+        : '';
+    const subject = '=?UTF-8?B?' + Buffer.from(String(mail.subject || '写作面板系统'), 'utf8').toString('base64') + '?=';
+    const attachments = Array.isArray(mail.attachments)
+        ? mail.attachments.filter((a) => a && a.content)
+        : [];
+    const heads = [
+        'From: ' + fromName + '<' + mail.user + '>',
+        'To: <' + mail.to + '>',
+        'Subject: ' + subject,
+        'Date: ' + new Date().toUTCString(),
+        'MIME-Version: 1.0'
+    ];
+    let parts;
+    if (attachments.length) {
+        heads.push('Content-Type: multipart/mixed; boundary="' + boundary + '"');
+        parts = [
+            '--' + boundary,
+            'Content-Type: text/plain; charset="UTF-8"',
+            'Content-Transfer-Encoding: base64',
+            '',
+            base64Lines(mail.text)
+        ];
+        attachments.forEach((a) => {
+            const name = String(a.name || 'backup.zip');
+            // 中文文件名走 RFC 2231，另给一个纯 ASCII 兜底名
+            const asciiName = name.replace(/[^\x20-\x7e]/g, '_').replace(/"/g, '');
+            const encodedName = encodeURIComponent(name).replace(/'/g, '%27');
+            parts.push(
+                '--' + boundary,
+                'Content-Type: application/octet-stream; name="' + asciiName + '"',
+                'Content-Transfer-Encoding: base64',
+                'Content-Disposition: attachment; filename="' + asciiName + '"; filename*=UTF-8\'\'' + encodedName,
+                '',
+                String(a.content).replace(/(.{76})/g, '$1\r\n')
+            );
+        });
+        parts.push('--' + boundary + '--');
+    } else {
+        heads.push('Content-Type: text/plain; charset="UTF-8"', 'Content-Transfer-Encoding: base64');
+        parts = [base64Lines(mail.text)];
+    }
+    return heads.join('\r\n') + '\r\n\r\n' + parts.join('\r\n');
+}
+
+async function smtpSendMail(mail) {
+    const host = String(mail.host || '').trim();
+    if (!host) throw new Error('未填写 SMTP 服务器');
+    if (!mail.to) throw new Error('未填写收件邮箱');
+    if (!mail.user) throw new Error('未填写邮箱账号');
+
+    const secure = mail.secure !== false;
+    const port = parseInt(mail.port, 10) || (secure ? 465 : 587);
+    const hello = 'EHLO ' + (os.hostname() || 'localhost');
+
+    let sock = await smtpConnect(host, port, secure);
+    let conn = smtpReadLoop(sock);
+    const greeting = await smtpRead(conn);
+    if (greeting.code !== 220) throw new Error('SMTP ' + greeting.code + '：' + greeting.text);
+
+    await smtpCmd(conn, hello, [250]);
+
+    if (!secure) {
+        await smtpCmd(conn, 'STARTTLS', [220]);
+        conn.detach();
+        sock = await smtpStartTls(sock, host);
+        conn = smtpReadLoop(sock);
+        await smtpCmd(conn, hello, [250]);
+    }
+
+    if (mail.pass) {
+        await smtpCmd(conn, 'AUTH LOGIN', [334]);
+        await smtpCmd(conn, Buffer.from(String(mail.user), 'utf8').toString('base64'), [334]);
+        await smtpCmd(conn, Buffer.from(String(mail.pass), 'utf8').toString('base64'), [235]);
+    }
+
+    await smtpCmd(conn, 'MAIL FROM:<' + mail.user + '>', [250]);
+    await smtpCmd(conn, 'RCPT TO:<' + mail.to + '>', [250, 251]);
+    await smtpCmd(conn, 'DATA', [354]);
+
+    const data = buildMailData(mail);
+    const stuffed = data.split('\r\n').map((l) => (l.charAt(0) === '.' ? '.' + l : l)).join('\r\n');
+    sock.write(stuffed + '\r\n.\r\n');
+    const accepted = await smtpRead(conn);
+    if (accepted.code !== 250) throw new Error('SMTP ' + accepted.code + '：' + accepted.text.replace(/\n/g, ' '));
+
+    try { await smtpCmd(conn, 'QUIT', [221]); } catch (e) {}
+    try { sock.end(); } catch (e) {}
+}
+
+ipcMain.handle('send-mail', async (event, payload = {}) => {
+    try {
+        await smtpSendMail(payload || {});
+        return { success: true };
+    } catch (err) {
+        console.error('发送邮件失败:', err);
+        return { success: false, error: err.message || String(err) };
+    }
 });
 
 // 闭关模式：全屏锁定 / 退出锁

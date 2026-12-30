@@ -28,6 +28,14 @@
     --wps-btn-danger-bg: #959595;
     --wps-btn-danger-hover: #828282;
     --wps-btn-danger-text: #ffffff;
+    /* 设置 / 关于：卡片与表单（对齐 Wordpowered 后台规范） */
+    --wps-card-bg: #ffffff;
+    --wps-card-head-bg: #f7f8fa;
+    --wps-card-border: #e5e7eb;
+    --wps-text: #1f2937;
+    --wps-text-muted: #6b7280;
+    --wps-field-bg: #f7f8fa;
+    --wps-field-border: #dcdfe6;
 }
 
 body.theme-eye {
@@ -53,6 +61,13 @@ body.theme-eye {
     --wps-btn-danger-bg: #8da08b;
     --wps-btn-danger-hover: #7b8f79;
     --wps-btn-danger-text: #ffffff;
+    --wps-card-bg: #f3f8f1;
+    --wps-card-head-bg: #e8f1e5;
+    --wps-card-border: #c9dbc4;
+    --wps-text: #21351f;
+    --wps-text-muted: #5b7059;
+    --wps-field-bg: #eef5ec;
+    --wps-field-border: #bccfb7;
 }
 
 body.theme-warm {
@@ -78,6 +93,13 @@ body.theme-warm {
     --wps-btn-danger-bg: #9d8c72;
     --wps-btn-danger-hover: #8c7b62;
     --wps-btn-danger-text: #ffffff;
+    --wps-card-bg: #efe6d1;
+    --wps-card-head-bg: #e8ddc4;
+    --wps-card-border: #d5c7a8;
+    --wps-text: #3a2d1f;
+    --wps-text-muted: #7d6a52;
+    --wps-field-bg: #f4eddd;
+    --wps-field-border: #cfc0a0;
 }
 
 body.theme-dark {
@@ -104,6 +126,13 @@ body.theme-dark {
     --wps-btn-danger-bg: rgba(255, 255, 255, 0.12);
     --wps-btn-danger-hover: rgba(255, 255, 255, 0.2);
     --wps-btn-danger-text: #e0e0e0;
+    --wps-card-bg: #1e1e2e;
+    --wps-card-head-bg: #171724;
+    --wps-card-border: #2f2f45;
+    --wps-text: #e7e9f3;
+    --wps-text-muted: #9aa2b8;
+    --wps-field-bg: #16161f;
+    --wps-field-border: #34344a;
 }
 
 body.theme-open {
@@ -128,6 +157,13 @@ body.theme-open {
     --wps-btn-danger-bg: rgba(100, 116, 139, 0.25);
     --wps-btn-danger-hover: rgba(100, 116, 139, 0.35);
     --wps-btn-danger-text: #334155;
+    --wps-card-bg: rgba(255, 255, 255, 0.72);
+    --wps-card-head-bg: rgba(255, 255, 255, 0.55);
+    --wps-card-border: rgba(0, 0, 0, 0.07);
+    --wps-text: #1f2937;
+    --wps-text-muted: #64748b;
+    --wps-field-bg: rgba(255, 255, 255, 0.7);
+    --wps-field-border: rgba(0, 0, 0, 0.1);
 }
 
 body.has-custom-bg {
@@ -153,6 +189,13 @@ body.has-custom-bg {
     --wps-btn-danger-bg: rgba(220, 53, 69, 0.7);
     --wps-btn-danger-hover: rgba(220, 53, 69, 0.85);
     --wps-btn-danger-text: #ffffff;
+    --wps-card-bg: rgba(255, 255, 255, 0.16);
+    --wps-card-head-bg: rgba(255, 255, 255, 0.12);
+    --wps-card-border: rgba(255, 255, 255, 0.22);
+    --wps-text: #ffffff;
+    --wps-text-muted: rgba(255, 255, 255, 0.75);
+    --wps-field-bg: rgba(255, 255, 255, 0.14);
+    --wps-field-border: rgba(255, 255, 255, 0.28);
 }
 
 /* ---------- 标签栏 ---------- */
@@ -1651,6 +1694,8 @@ body.theme-open .tabs-container .tab:not(.active) {
 
 body .settings-tabbar {
     background: var(--wps-tabstrip-bg, rgba(0, 0, 0, 0.04));
+    /* 与上方窗口标签栏之间留一条页面底色，避免灰条／白卡片直接贴上顶栏 */
+    margin-top: 10px;
     scrollbar-width: none;
 }
 
@@ -1692,4 +1737,639 @@ body.theme-dark .settings-menu-item:hover {
 body.theme-dark #settingsContainer .settings-menu-item.active {
     background: var(--wps-tab-active, #1e1e2e) !important;
     color: var(--wps-tab-active-text, #f1f5f9) !important;
+}
+
+/* ============================================================
+   设置 / 关于：卡片 + 表单规范（对齐 Wordpowered 后台）
+   白底卡片 + 卡片表头 + 表单行 + 开关 + 主按钮，颜色全部走主题变量
+   ============================================================ */
+
+/* 内容区：居中一列，避免字段被拉得过宽 */
+.wps-sheet {
+    max-width: 820px;
+    margin: 0 auto;
+    padding: 20px 20px 40px;
+    color: var(--wps-text, #1f2937);
+    text-align: left;
+}
+
+/* 关于页 / 设置页：内容卡片铺满一些 */
+.wps-sheet.wps-sheet-wide {
+    max-width: 1180px;
+}
+
+/* 卡片内的分区：一条虚线分隔 + 小标题 */
+.wps-block {
+    margin-top: 16px;
+    padding-top: 16px;
+    border-top: 1px dashed var(--wps-card-border, #e5e7eb);
+}
+
+.wps-block-title {
+    font-size: 13.5px;
+    font-weight: 600;
+    margin: 0 0 10px;
+    color: var(--wps-text, #1f2937);
+}
+
+/* 分区标题下方的说明行（替代标题内联小字，层级更清楚） */
+.wps-block-desc {
+    font-size: 12px;
+    color: var(--wps-text-muted, #6b7280);
+    margin: -6px 0 10px;
+    line-height: 1.6;
+}
+
+.wps-block .wps-switch-row:first-child {
+    border-top: 0;
+    padding-top: 0;
+}
+
+/* 卡片底部操作条 */
+.wps-card-actions {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-top: 18px;
+    padding-top: 16px;
+    border-top: 1px solid var(--wps-card-border, #e5e7eb);
+}
+
+/* 卡片 */
+.wps-card {
+    background: var(--wps-card-bg, #ffffff);
+    border: 1px solid var(--wps-card-border, #e5e7eb);
+    padding: 22px;
+    margin-bottom: 18px;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+    color: var(--wps-text, #1f2937);
+}
+
+/* 卡片表头：与卡片同宽度的浅色条，负边距贴满 */
+.wps-card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin: -22px -22px 16px;
+    padding: 9px 16px;
+    background: var(--wps-card-head-bg, #f7f8fa);
+    border-bottom: 1px solid var(--wps-card-border, #e5e7eb);
+    font-size: 15px;
+    font-weight: 700;
+    flex-wrap: wrap;
+}
+
+.wps-card-head .wps-card-head-note {
+    font-size: 12px;
+    font-weight: 400;
+    color: var(--wps-text-muted, #6b7280);
+}
+
+/* 表单行 */
+.wps-field {
+    margin-bottom: 18px;
+}
+
+.wps-field:last-child {
+    margin-bottom: 0;
+}
+
+.wps-field > label,
+.wps-field-label {
+    display: block;
+    font-size: 13px;
+    font-weight: 600;
+    margin-bottom: 6px;
+    color: var(--wps-text, #1f2937);
+}
+
+.wps-field input[type="text"],
+.wps-field input[type="password"],
+.wps-field input[type="number"],
+.wps-field select,
+.wps-field textarea,
+.wps-input,
+.wps-select,
+.wps-textarea {
+    width: 100%;
+    padding: 8px 12px;
+    font-family: inherit;
+    font-size: 13.5px;
+    color: var(--wps-text, #1f2937);
+    background: var(--wps-field-bg, #f7f8fa);
+    border: 1px solid var(--wps-field-border, #dcdfe6);
+    border-radius: 0;
+    outline: none;
+}
+
+.wps-field input:focus,
+.wps-field select:focus,
+.wps-field textarea:focus,
+.wps-input:focus,
+.wps-select:focus,
+.wps-textarea:focus {
+    border-color: var(--wps-accent, #2563eb);
+    box-shadow: 0 0 0 2px var(--wps-accent-soft, rgba(37, 99, 235, 0.12));
+}
+
+.wps-field textarea {
+    resize: vertical;
+    line-height: 1.6;
+}
+
+.wps-hint {
+    font-size: 12px;
+    color: var(--wps-text-muted, #6b7280);
+    margin-top: 5px;
+    line-height: 1.6;
+}
+
+/* 一行两列 */
+.wps-field-row {
+    display: flex;
+    gap: 14px;
+}
+
+/* 窄窗口下两列字段改为单列，避免输入框被挤得太窄 */
+@media (max-width: 760px) {
+    .wps-field-row {
+        flex-direction: column;
+        gap: 0;
+    }
+}
+
+.wps-field-row > .wps-field {
+    flex: 1;
+    min-width: 0;
+}
+
+/* 开关行：左说明 + 右开关，分隔线 */
+.wps-switch-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 12px 0;
+    border-top: 1px dashed var(--wps-card-border, #e5e7eb);
+}
+
+.wps-switch-row:first-of-type {
+    border-top: 0;
+    padding-top: 0;
+}
+
+.wps-switch-text strong {
+    display: block;
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--wps-text, #1f2937);
+}
+
+.wps-switch-text span {
+    display: block;
+    font-size: 12px;
+    color: var(--wps-text-muted, #6b7280);
+    margin-top: 3px;
+    line-height: 1.6;
+}
+
+/* 开关本体 */
+.wps-switch {
+    position: relative;
+    display: inline-flex;
+    width: 40px;
+    height: 22px;
+    flex-shrink: 0;
+    cursor: pointer;
+}
+
+.wps-switch input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+    z-index: 2;
+}
+
+.wps-switch-track {
+    position: absolute;
+    inset: 0;
+    border-radius: 999px;
+    background: rgba(0, 0, 0, 0.22);
+    transition: background 0.15s;
+}
+
+.wps-switch-track::after {
+    content: '';
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: #ffffff;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+    transition: transform 0.15s;
+}
+
+.wps-switch input:checked + .wps-switch-track {
+    background: var(--wps-accent, #2563eb);
+}
+
+.wps-switch input:checked + .wps-switch-track::after {
+    transform: translateX(18px);
+}
+
+body.has-custom-bg .wps-switch-track {
+    background: rgba(255, 255, 255, 0.35);
+}
+
+/* 按钮：方形、跟随主题色（Wordpowered 后台风格） */
+.wps-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    padding: 8px 16px;
+    font-family: inherit;
+    font-size: 13.5px;
+    line-height: 1.5;
+    color: var(--wps-text, #1f2937);
+    background: var(--wps-field-bg, #f7f8fa);
+    border: 1px solid var(--wps-field-border, #dcdfe6);
+    border-radius: 0;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: filter 0.15s, background 0.15s;
+}
+
+.wps-btn:hover {
+    filter: brightness(0.97);
+}
+
+.wps-btn:disabled {
+    opacity: 0.55;
+    cursor: default;
+    filter: none;
+}
+
+.wps-btn-primary {
+    color: var(--wps-btn-primary-text, #ffffff);
+    background: var(--wps-btn-primary-bg, #2a8de8);
+    border-color: var(--wps-btn-primary-bg, #2a8de8);
+}
+
+.wps-btn-secondary {
+    color: var(--wps-btn-secondary-text, #ffffff);
+    background: var(--wps-btn-secondary-bg, #81b7e6);
+    border-color: var(--wps-btn-secondary-bg, #81b7e6);
+}
+
+.wps-btn-danger {
+    color: var(--wps-btn-danger-text, #ffffff);
+    background: var(--wps-btn-danger-bg, #959595);
+    border-color: var(--wps-btn-danger-bg, #959595);
+}
+
+.wps-btn-block {
+    width: 100%;
+    padding: 10px 16px;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.wps-btn-row {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.wps-btn-row-end {
+    justify-content: flex-end;
+}
+
+/* 主题预设按钮 */
+.wps-theme-chips {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.wps-theme-chip {
+    padding: 7px 14px;
+    font-family: inherit;
+    font-size: 13px;
+    border: 1px solid var(--wps-field-border, #dcdfe6);
+    border-radius: 0;
+    cursor: pointer;
+    transition: border-color 0.15s, box-shadow 0.15s;
+    color: #333333;
+}
+
+.wps-theme-chip.is-active {
+    border-color: var(--wps-accent, #2563eb);
+    box-shadow: inset 0 0 0 1px var(--wps-accent, #2563eb);
+    font-weight: 600;
+}
+
+/* 键值行（关于页的版本信息） */
+.wps-kv-row {
+    display: flex;
+    gap: 16px;
+    padding: 9px 0;
+    border-top: 1px dashed var(--wps-card-border, #e5e7eb);
+    font-size: 13.5px;
+    align-items: baseline;
+}
+
+.wps-kv-row:first-child {
+    border-top: 0;
+    padding-top: 0;
+}
+
+.wps-kv-label {
+    width: 88px;
+    flex-shrink: 0;
+    color: var(--wps-text-muted, #6b7280);
+    font-size: 12.5px;
+}
+
+.wps-kv-value {
+    flex: 1;
+    min-width: 0;
+    line-height: 1.7;
+    word-break: break-word;
+}
+
+.wps-kv-value a {
+    color: var(--wps-accent, #2563eb);
+    text-decoration: none;
+}
+
+.wps-kv-value a:hover {
+    text-decoration: underline;
+}
+
+.wps-paragraph {
+    font-size: 13.5px;
+    line-height: 1.9;
+    margin: 0;
+}
+
+/* 关于页内容：交给 .wps-sheet 控制，不再用旧的居中大卡片样式 */
+body .about-content {
+    text-align: left !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+}
+
+/* 标签栏右侧的更新按钮（关于页） */
+.settings-tabbar .wps-tabbar-update {
+    margin-left: auto;
+    margin-right: 4px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 14px;
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 600;
+    line-height: 1.5;
+    color: var(--wps-accent, #2563eb);
+    background: var(--wps-tab-active, #ffffff);
+    border: 1px solid var(--wps-card-border, #e5e7eb);
+    border-radius: 0;
+    cursor: pointer;
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+.settings-tabbar .wps-tabbar-update:hover {
+    box-shadow: 0 1px 3px var(--wps-tab-shadow, rgba(15, 23, 42, 0.12));
+}
+
+.settings-tabbar .wps-tabbar-update .wps-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #16a34a;
+    display: none;
+}
+
+.settings-tabbar .wps-tabbar-update.has-new .wps-dot {
+    display: inline-block;
+}
+
+/* ============================================================
+   更新面板（类 Word：「检查更新」弹窗）
+   ============================================================ */
+
+.wps-modal-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 100002;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    background: rgba(15, 23, 42, 0.42);
+}
+
+.wps-modal {
+    width: min(720px, 92vw);
+    max-height: 84vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    color: var(--wps-text, #1f2937);
+    background: var(--wps-card-bg, #ffffff);
+    border: 1px solid var(--wps-card-border, #e5e7eb);
+    box-shadow: 0 24px 60px rgba(15, 23, 42, 0.3);
+}
+
+.wps-modal-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 16px;
+    background: var(--wps-card-head-bg, #f7f8fa);
+    border-bottom: 1px solid var(--wps-card-border, #e5e7eb);
+    font-size: 15px;
+    font-weight: 700;
+    flex-shrink: 0;
+}
+
+.wps-modal-close {
+    background: none;
+    border: 0;
+    padding: 0 4px;
+    font-size: 20px;
+    line-height: 1;
+    cursor: pointer;
+    color: var(--wps-text-muted, #6b7280);
+}
+
+.wps-modal-close:hover {
+    color: var(--wps-text, #1f2937);
+}
+
+.wps-modal-body {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 20px 22px;
+}
+
+.wps-modal-foot {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    padding: 12px 16px;
+    flex-shrink: 0;
+    background: var(--wps-card-head-bg, #f7f8fa);
+    border-top: 1px solid var(--wps-card-border, #e5e7eb);
+}
+
+/* 版本对比：两格 */
+.wps-version-grid {
+    display: flex;
+    gap: 12px;
+}
+
+.wps-version-cell {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 14px 16px;
+    background: var(--wps-field-bg, #f7f8fa);
+    border: 1px solid var(--wps-card-border, #e5e7eb);
+}
+
+.wps-version-label {
+    font-size: 12px;
+    color: var(--wps-text-muted, #6b7280);
+}
+
+.wps-version-cell strong {
+    font-size: 20px;
+    font-weight: 700;
+}
+
+.wps-version-cell strong.is-new {
+    color: #16a34a;
+}
+
+.wps-update-status {
+    margin-top: 12px;
+    font-size: 12.5px;
+    color: var(--wps-text-muted, #6b7280);
+    line-height: 1.7;
+}
+
+.wps-update-notes-title {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    margin: 20px 0 10px;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.wps-update-notes-title .wps-update-notes-date {
+    font-size: 12px;
+    font-weight: 400;
+    color: var(--wps-text-muted, #6b7280);
+}
+
+.wps-update-notes {
+    max-height: 36vh;
+    overflow-y: auto;
+    font-size: 13px;
+    line-height: 1.75;
+}
+
+.wps-update-notes h2 {
+    font-size: 15px;
+    font-weight: 700;
+    margin: 14px 0 6px;
+}
+
+.wps-update-notes h3 {
+    font-size: 13.5px;
+    font-weight: 700;
+    margin: 12px 0 5px;
+}
+
+.wps-update-notes h2:first-child,
+.wps-update-notes h3:first-child {
+    margin-top: 0;
+}
+
+.wps-update-notes ul {
+    padding-left: 20px;
+    margin: 6px 0;
+}
+
+.wps-update-notes li {
+    margin: 3px 0;
+}
+
+.wps-update-notes p {
+    margin: 6px 0;
+}
+
+.wps-update-notes code {
+    padding: 1px 5px;
+    font-size: 12px;
+    background: var(--wps-field-bg, #f7f8fa);
+    border: 1px solid var(--wps-card-border, #e5e7eb);
+}
+
+.wps-update-notes a {
+    color: var(--wps-accent, #2563eb);
+}
+
+/* ============================================================
+   界面显示开关（设置 → 界面）
+   用户可以在设置里关掉主页菜单项、写作工具栏、左右侧边栏。
+   写作页的 #leftSidebar / #rightSidebar 是动态渲染的，且会给自身写内联
+   display:flex，所以统一用 body 类 + !important 覆盖。
+   ============================================================ */
+body.wps-hide-toolbar #mainToolbar {
+    display: none !important;
+}
+
+body.wps-hide-left #leftSidebar {
+    display: none !important;
+}
+
+body.wps-hide-right #rightSidebar {
+    display: none !important;
+}
+
+body.wps-hide-menu-books .menu-item[data-page="books"],
+body.wps-hide-menu-stats .menu-item[data-page="stats"],
+body.wps-hide-menu-outside .menu-item[data-page="outside"],
+body.wps-hide-menu-about .menu-item[data-page="about"] {
+    display: none !important;
+}
+
+/* 不可关闭的开关（设置项本身） */
+.wps-switch-row.is-locked {
+    opacity: 0.72;
+}
+
+.wps-switch input:disabled + .wps-switch-track {
+    cursor: not-allowed;
+    opacity: 0.55;
 }

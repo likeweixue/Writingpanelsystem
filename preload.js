@@ -10,6 +10,9 @@ contextBridge.exposeInMainWorld('electron', {
     openBackupFolder: (dirPath) => ipcRenderer.invoke('open-backup-folder', { dirPath }),
     openDirectoryDialog: () => ipcRenderer.invoke('open-directory-dialog'),
 
+    // 邮件（SMTP 发信：找回密码验证码 / 定时备份邮件）
+    sendMail: (payload) => ipcRenderer.invoke('send-mail', payload),
+
     // 闭关模式（全屏 + 软件内禁止退出）
     setSeclusion: (active) => ipcRenderer.invoke('set-seclusion', { active }),
     onSeclusionBlocked: (callback) => {

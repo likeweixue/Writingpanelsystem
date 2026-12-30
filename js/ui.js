@@ -421,6 +421,8 @@ function switchPage(pageId) {
     }
 
     if (pageId === 'about') {
+        pageDiv.style.padding = '0';
+        pageDiv.style.overflow = 'hidden';
         pageDiv.innerHTML = renderAboutPage();
         pagesContainer.appendChild(pageDiv);
         switchToTab(tabId);
@@ -572,67 +574,55 @@ function renderOutsidePage() {
 }
 
 function renderAboutPage() {
-    var itemStyle = 'display:flex; align-items:center; gap:8px; padding:6px 14px; border-radius:0; cursor:pointer; transition:all 0.2s;';
-    return '<div style="display:flex; flex-direction:column; height:100%; padding-top:10px;">' +
-        '<div class="settings-tabbar" style="display:flex; align-items:center; gap:4px; padding:4px 8px; border-bottom:1px solid var(--border-color, rgba(0,0,0,0.06)); flex-shrink:0; overflow-x:auto;">' +
+    var itemStyle = 'display:flex; align-items:center; gap:8px; padding:6px 14px; cursor:pointer;';
+    return '<div style="display:flex; flex-direction:column; height:100%;">' +
+        '<div class="settings-tabbar" style="display:flex; align-items:center; gap:4px; padding:4px 8px; border-bottom:1px solid var(--wps-card-border, rgba(0,0,0,0.06)); flex-shrink:0; overflow-x:auto;">' +
         '<div class="settings-menu-item active" data-about-tab="intro" style="' + itemStyle + '">' +
         '<span style="font-size:14px;">📘</span><span style="font-size:13.5px; font-weight:500;">介绍</span></div>' +
         '<div class="settings-menu-item" data-about-tab="message" style="' + itemStyle + '">' +
         '<span style="font-size:14px;">💬</span><span style="font-size:13.5px; font-weight:500;">寄语</span></div>' +
         '<div class="settings-menu-item" data-about-tab="thanks" style="' + itemStyle + '">' +
         '<span style="font-size:14px;">❤️</span><span style="font-size:13.5px; font-weight:500;">感谢</span></div>' +
+        '<button type="button" id="aboutUpdateBtn" class="wps-tabbar-update" title="检查更新">' +
+        '<span class="wps-dot"></span><span>检查更新</span></button>' +
         '</div>' +
-        '<div id="aboutContent" class="about-content" style="flex:1; overflow-y:auto; padding:32px 40px; max-width:none; margin:0; background:transparent; border-radius:0; text-align:left;"></div>' +
+        '<div id="aboutContent" class="about-content" style="flex:1; min-height:0; overflow-y:auto;"></div>' +
         '</div>';
 }
 
 function renderAboutIntro() {
-    var version = (window.electron && window.electron.appVersion) || '1.15.7';
-    var cardStyle = 'background:rgba(255,255,255,0.6); border-radius:12px; padding:20px; border:1px solid var(--border-color, rgba(0,0,0,0.06)); margin-bottom:20px;';
-    var lineStyle = 'color:#888; margin-bottom:6px; font-size:13px;';
-    return '<div style="max-width:600px; margin:0 auto; text-align:left;">' +
-        '<div style="display:flex; align-items:center; gap:10px; margin-bottom:4px;">' +
-        '<h3 style="font-size:18px; margin:0;">写作面板系统 WritingPanelSystem</h3></div>' +
-        '<p style="font-size:13px; color:#888; margin-bottom:24px;">免费、开源、自由的写作软件</p>' +
-        '<div style="' + cardStyle + '">' +
-        '<p style="' + lineStyle + '">版本 v' + version + ' 正式版</p>' +
-        '<p style="' + lineStyle + '">软件官网 WritingPanelSystem.com</p>' +
-        '<p style="' + lineStyle + '">官网地址 <a href="https://wpsoffice.org" target="_blank" rel="noopener" style="color:#007aff; text-decoration:none;">wpsoffice.org</a></p>' +
-        '<p style="' + lineStyle + '">GitHub: <a href="https://github.com/likeweixue/Writingpanelsystem" target="_blank" rel="noopener" style="color:#007aff; text-decoration:none;">likeweixue/Writingpanelsystem</a></p>' +
-        '<p style="' + lineStyle + '">开发者 麻昌生 · DeepSeek · WorkBuddy · Trae</p>' +
-        '<p style="color:#888; margin:0; font-size:13px;">社区 QQ 群 1095036654</p>' +
+    var version = currentAppVersion();
+    return '<div class="wps-sheet wps-sheet-wide">' +
+        '<div class="wps-card">' +
+        '<div class="wps-card-head">写作面板系统 WritingPanelSystem<span class="wps-card-head-note">免费 · 开源 · 自由的写作软件</span></div>' +
+        '<div class="wps-kv-row"><div class="wps-kv-label">软件版本</div><div class="wps-kv-value">v' + version + ' 正式版</div></div>' +
+        '<div class="wps-kv-row"><div class="wps-kv-label">软件官网</div><div class="wps-kv-value">WritingPanelSystem.com · <a href="https://wpsoffice.org" target="_blank" rel="noopener">wpsoffice.org</a></div></div>' +
+        '<div class="wps-kv-row"><div class="wps-kv-label">GitHub</div><div class="wps-kv-value"><a href="https://github.com/likeweixue/Writingpanelsystem" target="_blank" rel="noopener">likeweixue/Writingpanelsystem</a></div></div>' +
+        '<div class="wps-kv-row"><div class="wps-kv-label">开发者</div><div class="wps-kv-value">麻昌生 · DeepSeek · WorkBuddy · Trae</div></div>' +
+        '<div class="wps-kv-row"><div class="wps-kv-label">社区</div><div class="wps-kv-value">QQ 群 1095036654</div></div>' +
         '</div>' +
-        '<div id="updateCard" style="margin-bottom:20px; padding:16px 18px; border-radius:12px; background:rgba(42,141,232,0.06); border:1px solid rgba(42,141,232,0.2);">' +
-        '<div style="display:flex; align-items:center; justify-content:space-between; gap:12px;">' +
-        '<div><div style="font-weight:600; font-size:14px;">🔄 版本更新</div>' +
-        '<div id="updateStatus" style="font-size:12px; color:#6b7280; margin-top:4px;">当前版本 v' + version + '，打开本页会自动检查新版本</div></div>' +
-        '<button id="checkUpdateBtn" style="padding:8px 16px; border:none; border-radius:8px; background:#2a8de8; color:#fff; cursor:pointer; font-size:13px; white-space:nowrap;">检查更新</button>' +
-        '</div>' +
-        '<div id="updateResult" style="display:none; margin-top:12px; font-size:13px;"></div>' +
+
+        '<div class="wps-card">' +
+        '<div class="wps-card-head">更新<span class="wps-card-head-note">右上角「检查更新」</span></div>' +
+        '<p class="wps-paragraph" style="font-size:13px; color:var(--wps-text-muted, #6b7280);">新版本通过 GitHub Release 发布。点右上角「检查更新」可查看最新版本、更新说明并下载安装包；书籍与设置保存在本机，覆盖安装不会丢失。</p>' +
         '</div>' +
         '</div>';
 }
 
 function renderAboutMessage() {
-    var cardStyle = 'background:rgba(255,255,255,0.6); border-radius:12px; padding:20px; border:1px solid var(--border-color, rgba(0,0,0,0.06)); margin-bottom:20px;';
-    return '<div style="max-width:600px; margin:0 auto; text-align:left;">' +
-        '<div style="display:flex; align-items:center; gap:10px; margin-bottom:4px;">' +
-        '<h3 style="font-size:18px; margin:0;">写作面板系统寄语</h3></div>' +
-        '<p style="font-size:13px; color:#888; margin-bottom:24px;">开始书写故事吧</p>' +
-        '<div style="' + cardStyle + '">' +
-        '<p style="font-size:14px; line-height:1.9; color:#555; margin:0;">这里借用马克·扎克伯格（Facebook 创始人）的话：想法一开始并不是完美的，没有人一开始就会，都是在做的过程中不断遇到与解决问题，我们要做的是迈出第一步——所以，开始书写故事吧！</p>' +
+    return '<div class="wps-sheet wps-sheet-wide">' +
+        '<div class="wps-card">' +
+        '<div class="wps-card-head">写作面板系统寄语<span class="wps-card-head-note">开始书写故事吧</span></div>' +
+        '<p class="wps-paragraph" style="color:var(--wps-text, #333);">这里借用马克·扎克伯格（Facebook 创始人）的话：想法一开始并不是完美的，没有人一开始就会，都是在做的过程中不断遇到与解决问题，我们要做的是迈出第一步——所以，开始书写故事吧！</p>' +
         '</div>' +
         '</div>';
 }
 
 function renderAboutThanks() {
-    var cardStyle = 'background:rgba(255,255,255,0.6); border-radius:12px; padding:20px; border:1px solid var(--border-color, rgba(0,0,0,0.06)); margin-bottom:20px;';
-    return '<div style="max-width:600px; margin:0 auto; text-align:left;">' +
-        '<div style="display:flex; align-items:center; gap:10px; margin-bottom:4px;">' +
-        '<h3 style="font-size:18px; margin:0;">感谢名单</h3></div>' +
-        '<p style="font-size:13px; color:#888; margin-bottom:24px;">感谢以下作者对本项目的支持</p>' +
-        '<div style="' + cardStyle + '">' +
-        '<p style="font-size:14px; line-height:1.9; color:#555; margin:0;">风吹屁屁凉，泽墨川，【女频写手】长兮常相忆，读者读者读者读者读者读者读者作者男生，岚音</p>' +
+    return '<div class="wps-sheet wps-sheet-wide">' +
+        '<div class="wps-card">' +
+        '<div class="wps-card-head">感谢名单<span class="wps-card-head-note">感谢以下作者对本项目的支持</span></div>' +
+        '<p class="wps-paragraph" style="color:var(--wps-text, #333);">风吹屁屁凉，泽墨川，【女频写手】长兮常相忆，读者读者读者读者读者读者读者作者男生，岚音</p>' +
         '</div>' +
         '</div>';
 }
@@ -651,7 +641,6 @@ function switchAboutTab(tab) {
         box.innerHTML = renderAboutThanks();
     } else {
         box.innerHTML = renderAboutIntro();
-        if (typeof initAboutUpdateCard === 'function') initAboutUpdateCard();
     }
 }
 
@@ -660,6 +649,8 @@ function initAboutPage() {
     for (var i = 0; i < items.length; i++) {
         items[i].onclick = function () { switchAboutTab(this.getAttribute('data-about-tab')); };
     }
+    var updateBtn = document.getElementById('aboutUpdateBtn');
+    if (updateBtn) updateBtn.onclick = openUpdatePanel;
     switchAboutTab('intro');
 }
 
@@ -761,65 +752,141 @@ function compareVersion(a, b) {
 }
 
 function currentAppVersion() {
-    return (window.electron && window.electron.appVersion) || '1.15.7';
+    return (window.electron && window.electron.appVersion) || '1.16.0';
 }
 
-function initAboutUpdateCard() {
-    var btn = document.getElementById('checkUpdateBtn');
-    if (!btn) return;
-    btn.onclick = function () { runVersionCheck(true); };
+// 打开「检查更新」面板（类 Word 弹窗）
+function openUpdatePanel() {
     if (!(window.electron && window.electron.checkUpdate)) {
-        var status = document.getElementById('updateStatus');
-        if (status) status.textContent = '网页预览模式无法检查更新，请在桌面端使用';
-        btn.disabled = true;
-        btn.style.opacity = '0.5';
+        wpsToast('网页预览模式无法检查更新，请在桌面端使用', 'warn');
         return;
     }
-    runVersionCheck(false);
+    closeUpdatePanel();
+
+    var current = currentAppVersion();
+    var html = '<div class="wps-modal-overlay" id="wpsUpdateModal">' +
+        '<div class="wps-modal" role="dialog" aria-modal="true" aria-label="检查更新">' +
+        '<div class="wps-modal-head"><span>检查更新</span>' +
+        '<button type="button" class="wps-modal-close" id="wpsUpdateClose" title="关闭">×</button></div>' +
+        '<div class="wps-modal-body">' +
+        '<div class="wps-version-grid">' +
+        '<div class="wps-version-cell"><span class="wps-version-label">当前安装版本</span><strong>v' + current + '</strong></div>' +
+        '<div class="wps-version-cell"><span class="wps-version-label">GitHub 最新版本</span><strong id="wpsLatestVersion">检查中…</strong></div>' +
+        '</div>' +
+        '<p class="wps-update-status" id="wpsUpdateStatus">正在连接 GitHub 获取最新版本…</p>' +
+        '<div class="wps-update-notes-title" id="wpsUpdateNotesTitle" style="display:none;">更新内容' +
+        '<span class="wps-update-notes-date" id="wpsUpdateNotesDate"></span></div>' +
+        '<div class="wps-update-notes" id="wpsUpdateNotes" style="display:none;"></div>' +
+        '</div>' +
+        '<div class="wps-modal-foot" id="wpsUpdateFoot"></div>' +
+        '</div></div>';
+
+    document.body.insertAdjacentHTML('beforeend', html);
+    var overlay = document.getElementById('wpsUpdateModal');
+    overlay.addEventListener('click', function (e) { if (e.target === overlay) closeUpdatePanel(); });
+    document.getElementById('wpsUpdateClose').onclick = closeUpdatePanel;
+    overlay._escHandler = function (e) { if (e.key === 'Escape') closeUpdatePanel(); };
+    document.addEventListener('keydown', overlay._escHandler);
+
+    renderUpdateFoot([{ label: '关闭', act: closeUpdatePanel }]);
+    runUpdateCheck();
 }
 
-function runVersionCheck(manual) {
-    var status = document.getElementById('updateStatus');
-    var result = document.getElementById('updateResult');
-    var btn = document.getElementById('checkUpdateBtn');
-    if (status) status.textContent = '正在检查更新…';
-    if (btn) { btn.disabled = true; btn.textContent = '检查中…'; }
+function closeUpdatePanel() {
+    var el = document.getElementById('wpsUpdateModal');
+    if (!el) return;
+    if (el._escHandler) document.removeEventListener('keydown', el._escHandler);
+    el.remove();
+}
+
+function renderUpdateFoot(buttons) {
+    var foot = document.getElementById('wpsUpdateFoot');
+    if (!foot) return;
+    foot.innerHTML = '';
+    buttons.forEach(function (b) {
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'wps-btn' + (b.primary ? ' wps-btn-primary' : '');
+        btn.textContent = b.label;
+        btn.onclick = b.act;
+        foot.appendChild(btn);
+    });
+}
+
+function openExternalUrl(url) {
+    if (window.electron && window.electron.openWindow) window.electron.openWindow(url);
+    else window.open(url, '_blank', 'noopener');
+}
+
+function runUpdateCheck() {
+    var latestEl = document.getElementById('wpsLatestVersion');
+    var statusEl = document.getElementById('wpsUpdateStatus');
+    if (!latestEl || !statusEl) return;
+
+    var current = currentAppVersion();
+    var repoUrl = 'https://github.com/likeweixue/Writingpanelsystem/releases';
+    latestEl.textContent = '检查中…';
+    latestEl.className = '';
+    statusEl.textContent = '正在连接 GitHub 获取最新版本…';
+    renderUpdateFoot([{ label: '关闭', act: closeUpdatePanel }]);
 
     window.electron.checkUpdate().then(function (res) {
-        if (btn) { btn.disabled = false; btn.textContent = '检查更新'; }
+        if (!document.getElementById('wpsUpdateModal')) return;
+
         if (!res || !res.success) {
-            if (status) status.textContent = '检查失败：' + ((res && res.error) || '网络异常');
+            latestEl.textContent = '未获取到';
+            statusEl.textContent = '检查失败：' + ((res && res.error) || '网络异常') + '。请检查网络后点击「重新检查」。';
+            renderUpdateFoot([
+                { label: '在 GitHub 查看', act: function () { openExternalUrl(repoUrl); } },
+                { label: '重新检查', act: runUpdateCheck },
+                { label: '关闭', act: closeUpdatePanel }
+            ]);
             return;
         }
-        var current = currentAppVersion();
-        var newer = compareVersion(res.latest, current) > 0;
+
         window.__latestRelease = res;
+        var newer = compareVersion(res.latest, current) > 0;
+        latestEl.textContent = 'v' + res.latest;
+        if (newer) latestEl.className = 'is-new';
 
-        if (!newer) {
-            if (status) status.textContent = '当前 v' + current + ' 已是最新版本';
-            if (result) result.style.display = 'none';
-            if (manual) wpsToast('已是最新版本 v' + current);
-            return;
+        // 更新说明
+        var notesTitle = document.getElementById('wpsUpdateNotesTitle');
+        var notesBox = document.getElementById('wpsUpdateNotes');
+        var notesDate = document.getElementById('wpsUpdateNotesDate');
+        if (notesDate) notesDate.textContent = res.publishedAt ? '发布于 ' + String(res.publishedAt).slice(0, 10) : '';
+        if (notesBox) {
+            notesBox.innerHTML = res.notes ? markdownLiteToHtml(res.notes) : '<p class="wps-hint">该版本没有提供更新说明。</p>';
+            notesBox.style.display = '';
         }
+        if (notesTitle) notesTitle.style.display = '';
 
-        if (status) status.textContent = '发现新版本 v' + res.latest + '（当前 v' + current + '）';
-        if (!result) return;
-        result.style.display = 'block';
-        result.innerHTML = '<div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">' +
-            '<span style="color:#1f7a3f; font-weight:600;">发现新版本 v' + res.latest + '</span>' +
-            '<button id="viewUpdateNotesBtn" style="padding:6px 14px; border:1px solid rgba(42,141,232,0.5); background:#fff; color:#2a8de8; border-radius:8px; cursor:pointer; font-size:12.5px;">查看更新说明</button>' +
-            '<button id="downloadUpdateBtn" style="padding:6px 14px; border:none; background:#2a8de8; color:#fff; border-radius:8px; cursor:pointer; font-size:12.5px;">下载并更新</button>' +
-            '</div>' +
-            '<div style="margin-top:8px; font-size:11.5px; color:#6b7280; line-height:1.6;">更新方式：下载安装包后覆盖安装即可，本地书籍与设置保存在本机，会原样保留（无损更新）。</div>';
-
-        var notesBtn = document.getElementById('viewUpdateNotesBtn');
-        if (notesBtn) notesBtn.onclick = function () { openUpdateNotesTab(res); };
-        var dlBtn = document.getElementById('downloadUpdateBtn');
-        if (dlBtn) dlBtn.onclick = function () { downloadLatestUpdate(dlBtn); };
-        if (manual) wpsToast('发现新版本 v' + res.latest);
+        if (newer) {
+            statusEl.textContent = '发现新版本 v' + res.latest + '（当前 v' + current + '）。下载安装包后覆盖安装即可，书籍与设置保存在本机，会原样保留。';
+            renderUpdateFoot([
+                { label: '下载并更新', primary: true, act: function () { downloadLatestUpdate(this); } },
+                { label: '在 GitHub 查看', act: function () { openExternalUrl(res.url || repoUrl); } },
+                { label: '重新检查', act: runUpdateCheck },
+                { label: '关闭', act: closeUpdatePanel }
+            ]);
+            var badge = document.getElementById('aboutUpdateBtn');
+            if (badge) badge.classList.add('has-new');
+        } else {
+            statusEl.textContent = '当前 v' + current + ' 已是最新版本。';
+            renderUpdateFoot([
+                { label: '在 GitHub 查看', act: function () { openExternalUrl(res.url || repoUrl); } },
+                { label: '重新检查', act: runUpdateCheck },
+                { label: '关闭', act: closeUpdatePanel }
+            ]);
+        }
     }).catch(function (err) {
-        if (btn) { btn.disabled = false; btn.textContent = '检查更新'; }
-        if (status) status.textContent = '检查失败：' + err.message;
+        if (!document.getElementById('wpsUpdateModal')) return;
+        latestEl.textContent = '未获取到';
+        statusEl.textContent = '检查失败：' + err.message + '。请检查网络后点击「重新检查」。';
+        renderUpdateFoot([
+            { label: '在 GitHub 查看', act: function () { openExternalUrl(repoUrl); } },
+            { label: '重新检查', act: runUpdateCheck },
+            { label: '关闭', act: closeUpdatePanel }
+        ]);
     });
 }
 
@@ -839,38 +906,6 @@ function markdownLiteToHtml(md) {
         .replace(/(<li>[\s\S]*?<\/li>)/g, '<ul>$1</ul>')
         .replace(/\n{2,}/g, '</p><p>');
     return '<p>' + esc + '</p>';
-}
-
-function openUpdateNotesTab(info) {
-    var tabId = 'update-notes';
-    var pagesContainer = document.getElementById('pagesContainer');
-    if (!pagesContainer) return;
-    var pageDiv = document.querySelector('.page[data-page="update-notes"]');
-    if (!pageDiv) {
-        pageDiv = document.createElement('div');
-        pageDiv.className = 'page';
-        pageDiv.setAttribute('data-page', 'update-notes');
-        pagesContainer.appendChild(pageDiv);
-    }
-    pageDiv.innerHTML = '<div style="max-width:760px; margin:0 auto; padding:32px 28px; line-height:1.8;">' +
-        '<h2 style="font-size:22px; margin-bottom:6px;">' + (info.name || ('新版本 v' + info.latest)) + '</h2>' +
-        '<div style="font-size:12.5px; color:#888; margin-bottom:18px;">版本 v' + info.latest + (info.publishedAt ? ' · 发布于 ' + String(info.publishedAt).slice(0, 10) : '') + '</div>' +
-        '<div style="font-size:14.5px;">' + markdownLiteToHtml(info.notes) + '</div>' +
-        '<div style="margin-top:24px; display:flex; gap:12px;">' +
-        '<button id="notesDownloadBtn" style="padding:10px 20px; border:none; border-radius:10px; background:#2a8de8; color:#fff; cursor:pointer; font-size:14px;">下载并更新</button>' +
-        '<a href="' + (info.url || '') + '" target="_blank" rel="noopener" style="padding:10px 20px; border:1px solid rgba(0,0,0,0.12); border-radius:10px; color:#374151; text-decoration:none; font-size:14px;">在 GitHub 查看</a>' +
-        '</div></div>';
-
-    if (!getTabById(tabId)) {
-        openTabs.push({ id: tabId, title: '新版本 v' + info.latest, type: 'page', pageId: tabId });
-    } else {
-        var t = getTabById(tabId);
-        if (t) t.title = '新版本 v' + info.latest;
-    }
-    renderTabs();
-    switchToTab(tabId);
-    var btn = document.getElementById('notesDownloadBtn');
-    if (btn) btn.onclick = function () { downloadLatestUpdate(btn); };
 }
 
 function pickUpdateAsset(info) {
@@ -916,5 +951,5 @@ function downloadLatestUpdate(btn) {
     });
 }
 
-window.initAboutUpdateCard = initAboutUpdateCard;
-window.openUpdateNotesTab = openUpdateNotesTab;
+window.openUpdatePanel = openUpdatePanel;
+window.closeUpdatePanel = closeUpdatePanel;
