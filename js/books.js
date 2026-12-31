@@ -3892,7 +3892,13 @@ function updateFeeDisplay() {
         
         feeSpan.innerHTML = `${emoji} 本章稿费: ¥${chapterFee} | 全书稿费: ¥${totalFee} | 目标: ${(targetWords/10000).toFixed(0)}万字 (${progressPercent}%) | 剩余稿费: ¥${remainingFee}`;
         
-        statusBar.appendChild(feeSpan);
+        // 闭关提示固定在稿费右边：每次重绘稿费时插到它前面
+        var hudSpan = document.getElementById('seclusionHud');
+        if (hudSpan && hudSpan.parentNode === statusBar) {
+            statusBar.insertBefore(feeSpan, hudSpan);
+        } else {
+            statusBar.appendChild(feeSpan);
+        }
     }
 }
 

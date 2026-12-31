@@ -1,0 +1,13 @@
+{
+  "appId": "com.openwrite.mobile",
+  "appName": "写作帮手",
+  "webDir": "www",
+  "bundledWebRuntime": false,
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "allowMixedContent": true,
+    "backgroundColor": "#f5f5f5"
+  }
+}

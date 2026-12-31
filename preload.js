@@ -1,6 +1,27 @@
 const { contextBridge, ipcRenderer, shell } = require('electron');
 const path = require('path');
 const os = require('os');
+const fs = require('fs');
+
+// 安装引导里选的备份目录（Windows 安装器写在 %APPDATA%\WritingPanelSystem）
+function readInstallerBackupPath() {
+    try {
+        const candidates = [];
+        if (process.env.APPDATA) {
+            candidates.push(path.join(process.env.APPDATA, 'WritingPanelSystem', 'installer-backup-path.txt'));
+        }
+        candidates.push(path.join(os.homedir(), 'Library', 'Application Support', 'WritingPanelSystem', 'installer-backup-path.txt'));
+        for (let i = 0; i < candidates.length; i++) {
+            if (fs.existsSync(candidates[i])) {
+                const value = fs.readFileSync(candidates[i], 'utf8').trim();
+                if (value) return value;
+            }
+        }
+    } catch (e) {
+        console.warn('读取安装引导的备份路径失败:', e);
+    }
+    return '';
+}
 
 contextBridge.exposeInMainWorld('electron', {
     // 备份（统一入口，目录结构/加密/增量在 backup.js）
@@ -46,8 +67,8 @@ contextBridge.exposeInMainWorld('electron', {
         }
     },
 
-    // 默认备份目录（与 main.js 中的 documentsPath 保持一致）
-    defaultBackupPath: path.join(os.homedir(), 'Documents', '写作面板系统备份'),
+    // 默认备份目录（优先用安装引导里选的，其次是与 main.js 一致的 Documents 目录）
+    defaultBackupPath: readInstallerBackupPath() || path.join(os.homedir(), 'Documents', '写作面板系统备份'),
 
     // 版本号唯一真源：package.json，渲染进程直接读取，避免各处硬编码漂移
     appVersion: require('./package.json').version,

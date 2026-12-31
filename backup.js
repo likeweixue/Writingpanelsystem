@@ -1,7 +1,8 @@
 // ========== 备份引擎（主进程） ==========
 // 目录结构（与产品约定一致）：
 //   <备份根>/<书名>/<2026年12月27日>/<2026年12月27日02时33分42秒>/<分卷>/<章节>.txt
-//   <备份根>/<大纲|角色|设定|时间线|笔记|词典>/<2026年12月27日>/<2026年12月27日02时33分42秒>/xxx.txt
+//   <备份根>/<书名>/<大纲|角色|设定|时间线|笔记|词典>/<2026年12月27日>/<2026年12月27日02时33分42秒>/xxx.txt
+//   （每本书的大纲 / 设定 / 词典等都在自己的书籍文件夹里，互不混淆）
 // 可选：
 //   - 加密：每个 .txt 写成 WPSENC1 头 + AES-256-GCM 密文
 //   - 增量（类 git）：只在 <书名>/当前版本/ 保留最新文本，改动按内容哈希存进 <备份根>/.wpsgit/objects，
@@ -212,7 +213,12 @@ function runBackup(payload) {
     });
 
     ((payload && payload.extras) || []).forEach(function (group) {
-        var groupDir = path.join(rootPath, sanitizeFileName(group.folder || '其他'));
+        // 每本书的资料（大纲 / 设定 / 词典 / 角色 / 时间线 / 笔记）放进各自的书籍文件夹，
+        // 不再统一堆在备份根目录下，避免多本书的资料混在一起
+        var baseDir = group.book
+            ? path.join(rootPath, sanitizeFileName(group.book))
+            : rootPath;
+        var groupDir = path.join(baseDir, sanitizeFileName(group.folder || '其他'));
         var targetDir = options.git
             ? path.join(groupDir, '当前版本')
             : path.join(groupDir, now.dateName, now.timeName);

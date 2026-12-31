@@ -1818,18 +1818,32 @@ function startSeclusion() {
 function renderSeclusionHud() {
     var old = document.getElementById('seclusionHud');
     if (old) old.remove();
-    var hud = document.createElement('div');
+
+    // 闭关提示放在底部状态栏里（稿费右边），不再用悬浮卡片挡住正文
+    var hud = document.createElement('span');
     hud.id = 'seclusionHud';
-    hud.style.cssText = 'position:fixed; right:24px; bottom:24px; z-index:100002; width:260px; padding:14px 16px; border-radius:14px; background:rgba(28,28,32,0.92); color:#fff; box-shadow:0 16px 40px rgba(0,0,0,0.35); font-size:12px; backdrop-filter:blur(10px);';
+    hud.style.cssText = 'display:inline-flex;align-items:center;gap:8px;padding:2px 10px;border-radius:999px;' +
+        'background:rgba(155,120,78,0.14);color:#8a6a3a;font-size:12px;white-space:nowrap;line-height:1.8;';
     hud.innerHTML =
-        '<div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:8px;">' +
-        '<strong style="font-size:13px;">🧘 闭关中</strong><span id="seclusionHudLeft" style="opacity:.75;">不限时</span></div>' +
-        '<div id="seclusionHudCount" style="margin-bottom:8px;">0 / ' + seclusionGoalWords + ' 字</div>' +
-        '<div style="height:6px; background:rgba(255,255,255,0.18); border-radius:999px; overflow:hidden; margin-bottom:12px;">' +
-        '<div id="seclusionHudFill" style="height:100%; width:0%; background:#6fd08c; border-radius:999px; transition:width .3s ease;"></div></div>' +
-        '<button id="seclusionHudStop" style="width:100%; padding:8px; border:none; border-radius:8px; background:#dc3545; color:#fff; cursor:pointer; font-size:12px;">结束闭关</button>';
-    document.body.appendChild(hud);
-    document.getElementById('seclusionHudStop').onclick = function () { endSeclusion(false); };
+        '<strong style="font-size:12px;">闭关中</strong>' +
+        '<span id="seclusionHudCount">0 / ' + seclusionGoalWords + ' 字</span>' +
+        '<span id="seclusionHudLeft" style="opacity:.8;">不限时</span>' +
+        '<span style="display:inline-block;width:56px;height:4px;background:rgba(0,0,0,0.12);border-radius:999px;overflow:hidden;">' +
+        '<span id="seclusionHudFill" style="display:block;height:100%;width:0%;background:#6f9f57;border-radius:999px;transition:width .3s ease;"></span></span>' +
+        '<button id="seclusionHudStop" type="button" style="border:none;background:#dc3545;color:#fff;border-radius:999px;padding:1px 10px;font-size:11px;cursor:pointer;">结束闭关</button>';
+
+    var statusRow = document.querySelector('.status-bar > div');
+    if (statusRow) {
+        statusRow.appendChild(hud);
+    } else {
+        // 没打开书籍（没有状态栏）时退回右下角悬浮，保证一定看得到
+        hud.style.cssText += 'position:fixed;right:24px;bottom:24px;z-index:100002;padding:6px 12px;background:rgba(28,28,32,0.92);color:#fff;box-shadow:0 16px 40px rgba(0,0,0,0.35);';
+        hud.querySelector('strong').style.color = '#fff';
+        document.body.appendChild(hud);
+    }
+
+    var stopBtn = document.getElementById('seclusionHudStop');
+    if (stopBtn) stopBtn.onclick = function () { endSeclusion(false); };
 }
 
 function endSeclusion(success) {

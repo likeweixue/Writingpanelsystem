@@ -93,7 +93,8 @@
             if (!res || !res.success || !res.url) throw new Error((res && res.error) || '写入面板文件失败');
             var win = window.open(res.url, name, buildFeatures(width, height));
             if (win && typeof win.focus === 'function') { try { win.focus(); } catch (e) {} }
-            return true;
+            // 返回是否真的开出了窗口，失败时调用方好退回应用内浮窗
+            return !!win;
         });
     }
 
@@ -321,7 +322,8 @@
             floatBtn.onclick = function () {
                 var htmlCopy = html;
                 if (typeof closeTab === 'function') closeTab(tabId);
-                setTimeout(function () { openAsFloatingWindow(name, htmlCopy); }, 60);
+                // 真正的系统窗口：可以拖到软件窗口外面 / 另一块屏幕
+                setTimeout(function () { openPanelWindow({ name: name, html: htmlCopy }); }, 60);
             };
         }
         return true;
@@ -345,8 +347,9 @@
             html = global.WPS.enhancePanelHtml(html);
         }
 
-        // 首选应用内打开：opts.tab = true 走标签页，否则走「双开」同款可拖动浮窗
-        if (opts.inApp !== false) {
+        // 默认开「真正的系统窗口」：和双开独立面板一样，可以拖到软件窗口外面、拖到另一块屏幕。
+        // 只有显式 opts.inApp === true 才用应用内浮窗 / 标签页。
+        if (opts.inApp === true) {
             var opened = opts.tab ? openAsTabPage(name, html) : openAsFloatingWindow(name, html);
             if (opened) return Promise.resolve(true);
         }
@@ -362,8 +365,10 @@
         }
 
         return promise.then(function (ok) {
+            // 系统窗口开不出来（被拦截 / 环境不支持）时退回应用内浮窗，保证功能可用
+            if (!ok) ok = openAsFloatingWindow(name, html);
             if (!ok) notifyFailed();
-            return ok;
+            return !!ok;
         });
     }
 

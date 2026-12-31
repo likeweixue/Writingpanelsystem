@@ -747,8 +747,7 @@ function renderBackupTab() {
                         <option value="30" ${backup.interval === 30 ? 'selected' : ''}>30 分钟</option>
                         <option value="60" ${backup.interval === 60 ? 'selected' : ''}>60 分钟</option>
                     </select>
-                    <div class="wps-hint">每次备份会生成「书名 / 年月日 / 年月日时分秒」目录，一个章节一个 TXT</div>
-                </div>
+                    <div class="wps-hint">每次备份会生成「书名 / 年月日 / 年月日时分秒」目录，一个章节一个 TXT</div>                </div>
 
                 <div class="wps-block">
                     <div class="wps-block-title">备份位置</div>
@@ -758,7 +757,7 @@ function renderBackupTab() {
                             <button id="browseBackupPath" type="button" class="wps-btn">浏览</button>
                             <button id="openBackupPath" type="button" class="wps-btn">打开</button>
                         </div>
-                        <div class="wps-hint">备份内容：每本书（分卷 / 章节 TXT）+ 大纲 / 时间线 / 角色 / 设定 / 笔记 / 词典</div>
+                        <div class="wps-hint">每本书一个文件夹：章节 TXT + 这本书自己的大纲 / 设定 / 词典 / 角色 / 时间线 / 笔记</div>
                     </div>
                 </div>
 
@@ -852,15 +851,8 @@ function renderBackupTab() {
 }
 
 // 收集大纲 / 时间线 / 角色 / 设定 / 笔记 / 词典（都存在 openwrite_* 键里）
+// 备份结构：<备份根>/<书名>/<类型>/<日期>/<时间>/xxx.txt，每本书的资料互相独立
 function collectBackupExtras() {
-    var groups = {
-        '大纲': [],
-        '时间线': [],
-        '角色': [],
-        '设定': [],
-        '笔记': [],
-        '词典': []
-    };
     var prefixMap = {
         'openwrite_outline_': '大纲',
         'openwrite_timeline_': '时间线',
@@ -869,23 +861,41 @@ function collectBackupExtras() {
         'openwrite_note_': '笔记',
         'openwrite_dictionary_': '词典'
     };
+
+    // 书 id -> 书名，用来把每本书的资料放进它自己的文件夹
+    var bookTitles = {};
+    var bookList = (typeof books !== 'undefined' && books) ? books : [];
+    for (var b = 0; b < bookList.length; b++) {
+        bookTitles[String(bookList[b].id)] = bookList[b].title || '未命名书籍';
+    }
+
+    var buckets = {};   // { 书名: { 类型: [ {name, content} ] } }
     for (var i = 0; i < localStorage.length; i++) {
         var key = localStorage.key(i);
         if (!key) continue;
-        var matched = null;
+        var prefix = null;
+        var folder = null;
         for (var p in prefixMap) {
-            if (key.indexOf(p) === 0) { matched = prefixMap[p]; break; }
+            if (key.indexOf(p) === 0) { prefix = p; folder = prefixMap[p]; break; }
         }
-        if (!matched) continue;
+        if (!folder) continue;
+
+        var bookId = key.slice(prefix.length) || 'global';
+        var bookTitle = bookTitles[bookId] || '其他';
         var raw = localStorage.getItem(key) || '';
         var content = raw;
         try { content = JSON.stringify(JSON.parse(raw), null, 2); } catch (e) {}
-        var bookId = key.substring(key.indexOf('_', 8) + 1) || 'global';
-        groups[matched].push({ name: bookId, content: content });
+
+        if (!buckets[bookTitle]) buckets[bookTitle] = {};
+        if (!buckets[bookTitle][folder]) buckets[bookTitle][folder] = [];
+        buckets[bookTitle][folder].push({ name: bookId, content: content });
     }
+
     var extras = [];
-    for (var name in groups) {
-        if (groups[name].length) extras.push({ folder: name, files: groups[name] });
+    for (var title in buckets) {
+        for (var type in buckets[title]) {
+            extras.push({ book: title, folder: type, files: buckets[title][type] });
+        }
     }
     return extras;
 }
@@ -1409,8 +1419,9 @@ function buildBackupZipBase64() {
     var extras = collectBackupExtras();
     for (var e = 0; e < extras.length; e++) {
         var group = extras[e];
+        var prefix = (group.book ? mailSafeName(group.book) + '/' : '') + group.folder + '/';
         for (var f = 0; f < group.files.length; f++) {
-            zip.file(group.folder + '/' + mailSafeName(group.files[f].name) + '.txt', group.files[f].content);
+            zip.file(prefix + mailSafeName(group.files[f].name) + '.txt', group.files[f].content);
         }
     }
     return zip.generateAsync({ type: 'base64' });

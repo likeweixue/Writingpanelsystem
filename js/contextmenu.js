@@ -100,16 +100,23 @@ function applyMarkColor(colorHex) {
     var bg = hexToRgba(colorHex, 0.25);
     var markerStyle = 'background:' + bg + ';border-left:3px solid ' + colorHex + ';padding:0 4px;border-radius:2px;display:inline;';
 
-    // 关键：选区里已经标过色的地方直接「改色」，而不是再套一层，
-    // 否则旧的黄色底会透出来，看起来就像只有开头变了颜色。
-    var existing = editor.querySelectorAll('.text-marker');
+    // 选区里已有的高亮直接「改色」，而不是再套一层，
+    // 否则旧的底色（标色 / 对话高亮 / 角色高亮）会透出来，看起来就像只有开头变了颜色。
+    var HIGHLIGHT_SELECTOR = '.text-marker, .dialogue-content, .character-highlight, .setting-highlight';
+    var existing = editor.querySelectorAll(HIGHLIGHT_SELECTOR);
     var recolored = 0;
     for (var m = 0; m < existing.length; m++) {
         var marker = existing[m];
         try {
             if (!range.intersectsNode(marker)) continue;
         } catch (e) { continue; }
-        marker.style.cssText = markerStyle;
+        if (marker.classList.contains('text-marker')) {
+            marker.style.cssText = markerStyle;
+        } else {
+            // 对话 / 角色 / 设定高亮：保留自己的内边距与圆角，只换底色和左侧竖线
+            marker.style.background = bg;
+            marker.style.borderLeft = '3px solid ' + colorHex;
+        }
         marker.setAttribute('data-color', colorHex);
         recolored++;
     }
@@ -126,8 +133,8 @@ function applyMarkColor(colorHex) {
     while ((node = walker.nextNode())) {
         if (!range.intersectsNode(node)) continue;
         if (!node.nodeValue || !node.nodeValue.length) continue;
-        // 已经被上面的「改色」覆盖到的文字不再重复包裹
-        if (node.parentNode && node.parentNode.closest && node.parentNode.closest('.text-marker')) continue;
+        // 已经被上面「改色」覆盖到的文字不再重复包裹
+        if (node.parentNode && node.parentNode.closest && node.parentNode.closest(HIGHLIGHT_SELECTOR)) continue;
         targets.push(node);
     }
 

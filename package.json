@@ -29,6 +29,18 @@
       "target": "nsis",
       "icon": "icon.ico"
     },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowElevation": true,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "写作面板系统",
+      "uninstallDisplayName": "写作面板系统 WritingPanelSystem",
+      "include": "installer/installer.nsh",
+      "artifactName": "WritingPanelSystem.Setup.${version}.${ext}"
+    },
     "mac": {
       "target": "dmg",
       "icon": "icon.icns"
@@ -36,7 +48,9 @@
     "files": [
       "**/*",
       "!node_modules",
-      "!dist"
+      "!dist",
+      "!mobile",
+      "!installer"
     ]
   }
 }

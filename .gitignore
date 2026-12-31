@@ -13,6 +13,11 @@ build/
 *.exe
 *.zip
 
+# ===== 移动端（Capacitor 生成的 Android 工程不入库）=====
+mobile/node_modules/
+mobile/android/
+mobile/ios/
+
 # ===== 日志与临时文件 =====
 *.log
 npm-debug.log*

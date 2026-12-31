@@ -258,11 +258,22 @@ function windowOf(event) {
 }
 
 ipcMain.on('window-minimize', (event) => {
+    // 闭关中：最小化也要无效，否则等于变相退出专注
+    if (seclusionLock) {
+        const win = windowOf(event);
+        if (win && !win.isDestroyed()) win.webContents.send('seclusion-blocked');
+        return;
+    }
     const win = windowOf(event);
     if (win) win.minimize();
 });
 
 ipcMain.on('window-toggle-maximize', (event) => {
+    if (seclusionLock) {
+        const win = windowOf(event);
+        if (win && !win.isDestroyed()) win.webContents.send('seclusion-blocked');
+        return;
+    }
     const win = windowOf(event);
     if (!win) return;
     if (win.isMaximized()) win.unmaximize();
@@ -270,6 +281,14 @@ ipcMain.on('window-toggle-maximize', (event) => {
 });
 
 ipcMain.on('window-close', (event) => {
+    if (seclusionLock) {
+        const win = windowOf(event);
+        if (win && !win.isDestroyed()) {
+            win.focus();
+            win.webContents.send('seclusion-blocked');
+        }
+        return;
+    }
     const win = windowOf(event);
     if (win) win.close();
 });
