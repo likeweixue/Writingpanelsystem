@@ -19,7 +19,7 @@
 !include "nsDialogs.nsh"
 !include "LogicLib.nsh"
 
-Var WpsBackupDir
+
 
 ; 安装前先准备好默认备份目录（用户没改就落到「我的文档」）
 !macro customInit
@@ -40,6 +40,9 @@ Var WpsBackupDir
 ; 那一次不会插入上面这些页面，函数就成了「未引用」→ 警告被当成错误。
 ; 所以 installer 专用的页面函数全部包在这个判断里。
 !ifndef BUILD_UNINSTALLER
+
+; 变量也声明在 installer 分支里，否则卸载器那次编译会报「变量未使用」的警告
+Var WpsBackupDir
 
 ; ---------- 第 1 页：介绍 ----------
 Function WpsIntroPageCreate
