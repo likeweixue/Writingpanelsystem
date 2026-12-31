@@ -31,6 +31,16 @@ Var WpsBackupDir
   Page custom WpsLicensePageCreate WpsLicensePageLeave
 !macroend
 
+; ---------- 第 4 页：备份位置 ----------
+!macro customPageAfterChangeDir
+  Page custom WpsBackupPageCreate WpsBackupPageLeave
+!macroend
+
+; electron-builder 会先带 -DBUILD_UNINSTALLER 编一遍卸载器，
+; 那一次不会插入上面这些页面，函数就成了「未引用」→ 警告被当成错误。
+; 所以 installer 专用的页面函数全部包在这个判断里。
+!ifndef BUILD_UNINSTALLER
+
 ; ---------- 第 1 页：介绍 ----------
 Function WpsIntroPageCreate
   nsDialogs::Create 1018
@@ -74,11 +84,7 @@ FunctionEnd
 Function WpsLicensePageLeave
 FunctionEnd
 
-; ---------- 第 4 页：备份位置 ----------
-!macro customPageAfterChangeDir
-  Page custom WpsBackupPageCreate WpsBackupPageLeave
-!macroend
-
+; ---------- 第 4 页：备份位置页面 ----------
 Function WpsBackupPageCreate
   nsDialogs::Create 1018
   Pop $0
@@ -121,6 +127,8 @@ Function WpsBackupPageLeave
     StrCpy $WpsBackupDir "$DOCUMENTS\写作面板系统备份"
   ${EndIf}
 FunctionEnd
+
+!endif ; BUILD_UNINSTALLER
 
 ; ---------- 安装时落地配置 ----------
 !macro customInstall
