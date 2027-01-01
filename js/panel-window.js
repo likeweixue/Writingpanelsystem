@@ -577,35 +577,44 @@
 
     /** 用该工具原生的侧栏函数打开；只有真的开出侧栏才返回 true */
     function openNativeSidebar(name) {
+        // 双开比较特殊：openDualSidebar(volId, chId, force)，要带上当前浏览位置
+        if (name === 'dual') {
+            if (typeof global.openDualSidebar !== 'function') return false;
+            try {
+                global.openDualSidebar(
+                    (typeof currentVolumeId !== 'undefined') ? currentVolumeId : null,
+                    (typeof currentChapterId !== 'undefined') ? currentChapterId : null,
+                    true
+                );
+                return true;
+            } catch (e) {
+                console.warn('[PanelWindow] 打开双开侧栏失败：', e);
+                return false;
+            }
+        }
+
         var openerName = SIDEBAR_OPENER[name];
         if (!openerName || typeof global[openerName] !== 'function') return false;
         var meta = TOOL_META[name];
         var tool = (meta && meta.tool) ? meta.tool : name;
-        var before = document.getElementById('floatingToolPanel');
-        var beforeTool = before ? before.getAttribute('data-tool') : '';
 
-        function sidebarOpen() {
-            var p = document.getElementById('floatingToolPanel');
-            return !!(p && p.getAttribute('data-tool') === tool);
-        }
-        function callOpener() {
-            var fn = global[openerName];
-            // openOutlineSidebar / openNameGenSidebar / openWhiteboardSidebar 等都是无参函数，
-            // 只认形参个数，别硬塞参数。
-            if (fn.length === 0) fn();
-            else fn(tool);
-        }
+        // 各工具侧栏的容器并不统一（有的渲染到 #floatingToolPanel，有的直接渲染进右侧边栏），
+        // 所以不再用 data-tool 回查判定成败 —— 那会让设定/角色/时间线/关系图/笔记误判失败，
+        // 掉进 iframe 浮窗兜底，变成拖不出软件的旧面板。
+        // 侧栏已经停在这个工具上时，原生入口是「再点一次收起」的语义，直接视为已展开
+        var currentPanel = document.getElementById('floatingToolPanel');
+        if (currentPanel && currentPanel.getAttribute('data-tool') === tool) return true;
 
         try {
-            callOpener();
-            // 原来就停在这个工具的侧栏上时，原生函数是「再点一次收起」的语义，
-            // 会把它关掉；这里再补一次，保证折叠过来后侧栏真的是打开状态。
-            if (!sidebarOpen() && beforeTool && beforeTool === tool) callOpener();
+            var fn = global[openerName];
+            // openOutlineSidebar / openNameGenSidebar 等是无参函数，只认形参个数
+            if (fn.length === 0) fn();
+            else fn(tool);
         } catch (e) {
             console.warn('[PanelWindow] 打开原生侧栏失败：', e);
             return false;
         }
-        return sidebarOpen();
+        return true;
     }
 
     /**

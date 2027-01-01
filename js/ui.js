@@ -769,7 +769,7 @@ function compareVersion(a, b) {
 }
 
 function currentAppVersion() {
-    return (window.electron && window.electron.appVersion) || '1.19.0';
+    return (window.electron && window.electron.appVersion) || '1.19.1';
 }
 
 // 打开「检查更新」面板（类 Word 弹窗）
