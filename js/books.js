@@ -857,6 +857,11 @@ render(DATA.volId, DATA.chId);
 // 浏览器里弹窗常被拦截（表现为点了没反应），改为在当前窗口内弹出一个独立浮窗。
     var features = 'width=1100,height=800,resizable=yes,scrollbars=yes';
 
+    // 独立窗口是无边框的，标题栏自己画：[在标签页中打开][折叠为侧栏][最小化][最大化][关闭]
+    if (typeof buildPanelChrome === 'function') {
+        html = buildPanelChrome(html, { name: 'dual', title: '双开' });
+    }
+
     function fallbackOverlay() {
         console.warn('[双开] 独立窗口打开失败，改为窗口内独立浮窗');
         openDualFloatingWindow(book.id, volId, chId);
@@ -2453,7 +2458,11 @@ function renderCurrentChapter() {
         return;
     }
     if (titleInput) titleInput.value = formatChapterTitle(ch.title || '');
-    if (editor) editor.innerHTML = ch.content || '<p></p>';
+    if (editor) {
+        editor.innerHTML = ch.content || '<p></p>';
+        // 旧版本标色的底色算错了（一律变成橘色），这里按 data-color 重算一次底色
+        if (typeof repairTextMarkerColors === 'function') repairTextMarkerColors(editor);
+    }
     updateWordCount();
 }
 
@@ -2905,6 +2914,8 @@ function startStatusBarTimers() {
     var editor = document.getElementById('editor');
     if (editor) {
         editor.addEventListener('input', function() {
+            // 回车把 <br> 塞进标色范围时，立刻把换行拆到标色外面（新行不带颜色）
+            if (typeof splitMarkerAtLineBreak === 'function') splitMarkerAtLineBreak(editor);
             markUnsaved();
         });
     }

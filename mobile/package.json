@@ -1,6 +1,6 @@
 {
   "name": "writingpanelsystem-mobile",
-  "version": "1.17.0",
+  "version": "1.18.0",
   "private": true,
   "description": "写作面板系统 移动端（Android APK 由 GitHub Actions 打包）",
   "scripts": {

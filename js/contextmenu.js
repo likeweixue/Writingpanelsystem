@@ -44,24 +44,78 @@ function getSelectedRange() {
 // ========== 颜色工具函数 ==========
 
 function hexToRgba(hex, alpha) {
-    // 如果已经是 rgba 格式，直接返回
-    if (hex && hex.startsWith('rgba')) {
-        return hex;
+    // 色板传进来的可能是 rgb(46, 213, 115) / #2ed573 / rgba(...) 三种格式，都要认，
+    // 否则会一律退回到橘色兜底色 —— 那就是「标什么颜色都变黄/橘」的根因。
+    var str = String(hex || '').trim();
+    var m = str.match(/rgba?\(([^)]+)\)/i);
+    if (m) {
+        var parts = m[1].split(',');
+        var pr = parseFloat(parts[0]), pg = parseFloat(parts[1]), pb = parseFloat(parts[2]);
+        if (!isNaN(pr) && !isNaN(pg) && !isNaN(pb)) {
+            return 'rgba(' + pr + ', ' + pg + ', ' + pb + ', ' + alpha + ')';
+        }
     }
-    if (!hex || !hex.startsWith('#')) {
-        return 'rgba(255, 107, 53, ' + alpha + ')';
+    var hexStr = str.replace('#', '');
+    if (hexStr.length === 3) {
+        hexStr = hexStr[0] + hexStr[0] + hexStr[1] + hexStr[1] + hexStr[2] + hexStr[2];
     }
-    var r = parseInt(hex.slice(1, 3), 16);
-    var g = parseInt(hex.slice(3, 5), 16);
-    var b = parseInt(hex.slice(5, 7), 16);
-    if (isNaN(r) || isNaN(g) || isNaN(b)) {
-        return 'rgba(255, 107, 53, ' + alpha + ')';
+    if (hexStr.length === 6) {
+        var r2 = parseInt(hexStr.slice(0, 2), 16);
+        var g2 = parseInt(hexStr.slice(2, 4), 16);
+        var b2 = parseInt(hexStr.slice(4, 6), 16);
+        if (!isNaN(r2) && !isNaN(g2) && !isNaN(b2)) {
+            return 'rgba(' + r2 + ', ' + g2 + ', ' + b2 + ', ' + alpha + ')';
+        }
     }
-    return 'rgba(' + r + ', ' + g + ', ' + b + ', ' + alpha + ')';
+    return 'rgba(255, 107, 53, ' + alpha + ')';
 }
 
-function getColorFromBg(bgColor) {
-    // 从背景色中提取颜色值
+// 修复历史数据的标色：底色按 data-color 重新算，并去掉右侧那个 3px 左侧色块与内边距
+function repairTextMarkerColors(editor) {
+    if (!editor) return;
+    var markers = editor.querySelectorAll('.text-marker[data-color]');
+    for (var i = 0; i < markers.length; i++) {
+        var marker = markers[i];
+        var color = marker.getAttribute('data-color');
+        if (!color) continue;
+        marker.style.background = hexToRgba(color, 0.25);
+        marker.style.borderLeft = 'none';
+        marker.style.padding = '0';
+    }
+}
+
+// 回车会跑到标色范围里，把 <br> 一并吞进 .text-marker，导致下一行也带底色。
+// 这里把标记内的换行拆到标记外面，保证「回车后的新行没有颜色」。
+function splitMarkerAtLineBreak(editor) {
+    if (!editor) return;
+    var markers = editor.querySelectorAll('.text-marker');
+    for (var i = 0; i < markers.length; i++) {
+        var marker = markers[i];
+        // 只处理标记直接子节点里的换行，嵌套结构保持原样
+        var children = Array.prototype.slice.call(marker.childNodes);
+        var cutIndex = -1;
+        for (var j = 0; j < children.length; j++) {
+            if (children[j].nodeName === 'BR') { cutIndex = j; break; }
+        }
+        if (cutIndex === -1) continue;
+
+        var anchor = marker;
+        var tail = children.slice(cutIndex);
+        for (var k = 0; k < tail.length; k++) {
+            var node = tail[k];
+            var after = anchor.nextSibling;
+            if (after) marker.parentNode.insertBefore(node, after);
+            else marker.parentNode.appendChild(node);
+            anchor = node;
+        }
+        // 前半段已经空了（比如只剩一个换行）就把标记删掉
+        if (!marker.textContent.trim() && marker.querySelectorAll('br').length === 0) {
+            marker.parentNode.removeChild(marker);
+        }
+    }
+}
+
+function getColorFromBg(bgColor) {    // 从背景色中提取颜色值
     if (!bgColor) return '#ff6b35';
     // 如果是 rgba 格式，提取 rgb 值
     var match = bgColor.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/);
@@ -98,7 +152,7 @@ function applyMarkColor(colorHex) {
     }
 
     var bg = hexToRgba(colorHex, 0.25);
-    var markerStyle = 'background:' + bg + ';border-left:3px solid ' + colorHex + ';padding:0 4px;border-radius:2px;display:inline;';
+    var markerStyle = 'background:' + bg + ';display:inline;';
 
     // 选区里已有的高亮直接「改色」，而不是再套一层，
     // 否则旧的底色（标色 / 对话高亮 / 角色高亮）会透出来，看起来就像只有开头变了颜色。
@@ -113,9 +167,9 @@ function applyMarkColor(colorHex) {
         if (marker.classList.contains('text-marker')) {
             marker.style.cssText = markerStyle;
         } else {
-            // 对话 / 角色 / 设定高亮：保留自己的内边距与圆角，只换底色和左侧竖线
+            // 对话 / 角色 / 设定高亮：保留自己的内边距与圆角，只换底色
             marker.style.background = bg;
-            marker.style.borderLeft = '3px solid ' + colorHex;
+            marker.style.borderLeft = 'none';
         }
         marker.setAttribute('data-color', colorHex);
         recolored++;

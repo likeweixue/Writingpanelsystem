@@ -619,10 +619,27 @@ function renderAboutMessage() {
 }
 
 function renderAboutThanks() {
+    // 一行一位：名字在左，贡献在右；没有具体贡献的留空（保持右侧对齐）
+    var thanks = [
+        { name: '风吹屁屁凉', work: '' },
+        { name: '泽墨川', work: '' },
+        { name: '【女频写手】长兮常相忆', work: '' },
+        { name: '读者读者读者读者读者读者读者作者男生', work: '' },
+        { name: '岚音', work: '' },
+        { name: '堕', work: '发现 PC 端章节重命名的漏洞' }
+    ];
+    var rows = thanks.map(function(item, index) {
+        return '<div style="display:flex;align-items:center;justify-content:space-between;gap:16px;padding:8px 0;' +
+            (index ? 'border-top:1px solid var(--wps-card-border, rgba(0,0,0,0.06));' : '') + '">' +
+            '<span style="font-size:13.5px;color:var(--wps-text, #333);">' + item.name + '</span>' +
+            '<span style="font-size:12.5px;color:var(--wps-text-muted, #6b7280);text-align:right;">' + (item.work || '') + '</span>' +
+            '</div>';
+    }).join('');
+
     return '<div class="wps-sheet wps-sheet-wide">' +
         '<div class="wps-card">' +
         '<div class="wps-card-head">感谢名单<span class="wps-card-head-note">感谢以下作者对本项目的支持</span></div>' +
-        '<p class="wps-paragraph" style="color:var(--wps-text, #333);">风吹屁屁凉，泽墨川，【女频写手】长兮常相忆，读者读者读者读者读者读者读者作者男生，岚音</p>' +
+        '<div class="wps-field" style="padding:4px 14px;">' + rows + '</div>' +
         '</div>' +
         '</div>';
 }
@@ -752,7 +769,7 @@ function compareVersion(a, b) {
 }
 
 function currentAppVersion() {
-    return (window.electron && window.electron.appVersion) || '1.17.0';
+    return (window.electron && window.electron.appVersion) || '1.18.0';
 }
 
 // 打开「检查更新」面板（类 Word 弹窗）

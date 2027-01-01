@@ -132,6 +132,155 @@
         console.error('[PanelWindow] ' + msg);
     }
 
+    // ===================== 无边框面板窗口：自绘标题栏 =====================
+    // 面板窗口在 main.js 里是 frame:false（系统不再画标题栏），所以由这里给每份面板
+    // HTML 注入一条可拖动的自绘标题栏：
+    //   左侧：面板标题（文字）
+    //   右侧：[在标签页中打开] [折叠为侧栏小窗] | [最小化] [最大化] [关闭]
+    // 图标一律内联线性 SVG（项目规范：不用 Emoji 当图标；面板是独立文档，不依赖图标运行时）。
+
+    function chromeSvg(inner) {
+        return '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+            'stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + inner + '</svg>';
+    }
+
+    var CHROME_ICON = {
+        toTab: chromeSvg('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18"/><path d="M7 4v5"/>'),
+        sidebar: chromeSvg('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/>'),
+        minimize: chromeSvg('<path d="M5 12h14"/>'),
+        maximize: chromeSvg('<rect x="5" y="5" width="14" height="14" rx="1.5"/>'),
+        restore: chromeSvg('<rect x="4" y="9" width="11" height="11" rx="1.5"/><path d="M8 9V5.5A1.5 1.5 0 0 1 9.5 4h9A1.5 1.5 0 0 1 20 5.5v9A1.5 1.5 0 0 1 18.5 16H16"/>'),
+        close: chromeSvg('<path d="M6 6l12 12"/><path d="M18 6 6 18"/>')
+    };
+
+    function escapeChrome(str) {
+        return String(str == null ? '' : str)
+            .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    /** 面板 name → 友好中文标题（查不到就用 name 本身） */
+    function panelTitleOf(name) {
+        var meta = TOOL_META[name];
+        return (meta && meta.title) ? meta.title : (name || '面板');
+    }
+
+    /**
+     * 在面板 HTML 的 <body> 开头注入「标题栏 + 36px 占位 + 按钮脚本」
+     * @param {String} html 完整面板 HTML
+     * @param {Object} opts { title, name }
+     * @returns {String} 注入后的 HTML
+     */
+    function buildPanelChrome(html, opts) {
+        if (!html || typeof html !== 'string') return html;
+        if (html.indexOf('wpsPanelChrome') !== -1) return html; // 幂等：已注入过就直接返回
+        opts = opts || {};
+        var name = opts.name || 'panel';
+        var title = opts.title || panelTitleOf(name);
+        var safeTitle = escapeChrome(title);
+
+        var style = '<style id="wpsPanelChromeStyle">' +
+            'html{height:100%;}' +
+            // 内容不要被标题栏盖住；box-sizing 保证 100vh 的 body 不会被 padding 撑出滚动条
+            'body{box-sizing:border-box !important;padding-top:36px !important;}' +
+            // 面板内容常见 height:100vh，收到标题栏下方的剩余高度，避免底部被裁掉
+            'body>*:not(#wpsPanelChrome){max-height:100% !important;}' +
+            '#wpsPanelChrome{position:fixed;top:0;left:0;right:0;height:36px;display:flex;align-items:center;' +
+            'justify-content:space-between;padding:0 8px 0 14px;background:#f7f8fa;' +
+            'border-bottom:1px solid rgba(0,0,0,0.08);-webkit-app-region:drag;z-index:2147483647;' +
+            "font-family:system-ui,-apple-system,'PingFang SC',sans-serif;user-select:none;}" +
+            '#wpsPanelChrome .wps-chrome-title{font-size:12.5px;font-weight:600;color:#4b5563;' +
+            'overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-right:12px;}' +
+            '#wpsPanelChrome .wps-chrome-actions{-webkit-app-region:no-drag;display:flex;gap:2px;' +
+            'align-items:center;flex-shrink:0;}' +
+            '#wpsPanelChrome .wps-chrome-btn{background:none;border:none;cursor:pointer;padding:4px 8px;' +
+            'border-radius:4px;display:inline-flex;align-items:center;color:#4b5563;line-height:0;}' +
+            '#wpsPanelChrome .wps-chrome-btn:hover{background:rgba(0,0,0,0.06);}' +
+            '#wpsPanelChrome .wps-chrome-sep{width:1px;height:16px;background:rgba(0,0,0,0.08);margin:0 4px;}' +
+            '#wpsPanelChrome .wps-chrome-close:hover{background:#e81123;color:#fff;}' +
+            '</style>';
+
+        var bar = '<div id="wpsPanelChrome">' +
+            '<span class="wps-chrome-title" title="' + safeTitle + '">' + safeTitle + '</span>' +
+            '<div class="wps-chrome-actions">' +
+            '<button type="button" id="wpsChromeToTab" class="wps-chrome-btn" title="在标签页中打开">' + CHROME_ICON.toTab + '</button>' +
+            '<button type="button" id="wpsChromeToSidebar" class="wps-chrome-btn" title="折叠为侧栏小窗">' + CHROME_ICON.sidebar + '</button>' +
+            '<span class="wps-chrome-sep"></span>' +
+            '<button type="button" id="wpsChromeMin" class="wps-chrome-btn" title="最小化">' + CHROME_ICON.minimize + '</button>' +
+            '<button type="button" id="wpsChromeMax" class="wps-chrome-btn" title="最大化">' + CHROME_ICON.maximize + '</button>' +
+            '<button type="button" id="wpsChromeClose" class="wps-chrome-btn wps-chrome-close" title="关闭">' + CHROME_ICON.close + '</button>' +
+            '</div></div>';
+
+        var script = '<script>' + [
+            '(function () {',
+            '    "use strict";',
+            '    var PANEL_NAME = ' + JSON.stringify(String(name)) + ';',
+            '    var ICON_MAX = ' + JSON.stringify(CHROME_ICON.maximize) + ';',
+            '    var ICON_RESTORE = ' + JSON.stringify(CHROME_ICON.restore) + ';',
+            '    function ready(fn) {',
+            '        if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", fn);',
+            '        else fn();',
+            '    }',
+            '    function ctl() {',
+            '        return (window.electron && window.electron.windowControls) ? window.electron.windowControls : null;',
+            '    }',
+            '    ready(function () {',
+            '        var bar = document.getElementById("wpsPanelChrome");',
+            '        // 应用内标签页 / 浮窗里的面板是 iframe：不需要这条标题栏，摘掉并还原内容留白',
+            '        if (window.top !== window.self) {',
+            '            var st = document.getElementById("wpsPanelChromeStyle");',
+            '            if (st && st.parentNode) st.parentNode.removeChild(st);',
+            '            if (bar && bar.parentNode) bar.parentNode.removeChild(bar);',
+            '            if (document.body) document.body.style.setProperty("padding-top", "0", "important");',
+            '            return;',
+            '        }',
+            '        function click(id, fn) {',
+            '            var el = document.getElementById(id);',
+            '            if (el) el.addEventListener("click", function (e) { e.preventDefault(); fn(); });',
+            '        }',
+            '        function closeSelf() { try { window.close(); } catch (e) {} }',
+            '        function post(type) {',
+            '            if (!window.opener) return false;',
+            '            try { window.opener.postMessage({ type: type, name: PANEL_NAME, url: location.href }, "*"); }',
+            '            catch (e) { return false; }',
+            '            return true;',
+            '        }',
+            // 最小化
+            '        click("wpsChromeMin", function () { var w = ctl(); if (w && w.minimize) w.minimize(); });',
+            // 最大化 / 还原：初始化图标 + 跟随主进程的状态广播切换
+            '        var maxBtn = document.getElementById("wpsChromeMax");',
+            '        function paintMax(maxed) {',
+            '            if (!maxBtn) return;',
+            '            maxBtn.innerHTML = maxed ? ICON_RESTORE : ICON_MAX;',
+            '            maxBtn.title = maxed ? "还原" : "最大化";',
+            '        }',
+            '        click("wpsChromeMax", function () { var w = ctl(); if (w && w.toggleMaximize) w.toggleMaximize(); });',
+            '        var w0 = ctl();',
+            '        if (w0 && w0.isMaximized) {',
+            '            try { var p = w0.isMaximized(); if (p && p.then) p.then(paintMax); } catch (e) {}',
+            '        }',
+            '        if (w0 && w0.onMaximizedChange) {',
+            '            try { w0.onMaximizedChange(paintMax); } catch (e) {}',
+            '        }',
+            // 关闭
+            '        click("wpsChromeClose", function () { var w = ctl(); if (w && w.close) w.close(); else closeSelf(); });',
+            // 在标签页中打开：交给主窗口，然后自己关掉
+            '        click("wpsChromeToTab", function () { if (post("wps-panel-to-tab")) closeSelf(); });',
+            // 折叠为侧栏小窗：同上
+            '        click("wpsChromeToSidebar", function () { if (post("wps-panel-to-sidebar")) closeSelf(); });',
+            '    });',
+            '})();',
+            '</script>'
+        ].join('\n');
+
+        var block = style + bar + script;
+        if (/<body[^>]*>/i.test(html)) {
+            html = html.replace(/<body[^>]*>/i, function (m) { return m + block; });
+        } else {
+            html = block + html;
+        }
+        return html;
+    }
+
     // ===== 应用内整页面板（与「双开」的独立面板一致，不再弹系统窗口） =====
     var TOOL_META = {
         outline: { title: '大纲', tool: 'outline', type: 'outline' },
@@ -148,8 +297,11 @@
     };
 
     // 「独立面板」= 双开同款的应用内浮窗：可拖动、可关闭，不是标签页、也不是系统窗口
-    function openAsFloatingWindow(name, html) {
+    // opts.url：面板已经在独立窗口里跑（标题栏 postMessage 过来的 file:// 地址），
+    //           此时用 iframe.src 直接加载那个地址，而不是 srcdoc 灌 HTML。
+    function openAsFloatingWindow(name, html, opts) {
         if (!document.getElementById('pagesContainer')) return false;
+        var pageUrl = (opts && opts.url) || '';
 
         var meta = TOOL_META[name] || { title: name, tool: name, type: name };
         var winId = 'toolFloatWin_' + name;
@@ -199,7 +351,8 @@
                 console.warn('[PanelWindow] 面板桥接失败：', e);
             }
         });
-        iframe.srcdoc = html;
+        if (pageUrl) iframe.src = pageUrl;
+        else iframe.srcdoc = html;
 
         var closeBtn = win.querySelector('.dual-float-close');
         if (closeBtn) closeBtn.onclick = function () { win.remove(); };
@@ -208,9 +361,9 @@
         var toTabBtn = win.querySelector('.wps-float-to-tab');
         if (toTabBtn) {
             toTabBtn.onclick = function () {
-                var htmlCopy = html;
+                var htmlCopy = pageUrl ? null : html;
                 win.remove();
-                openAsTabPage(name, htmlCopy);
+                openAsTabPage(name, htmlCopy, pageUrl ? { url: pageUrl } : null);
             };
         }
 
@@ -236,9 +389,11 @@
     }
 
     // 标签页形态（所有工具共用）
-    function openAsTabPage(name, html) {
+    // opts.url：用 iframe.src 直接加载面板地址（标题栏 postMessage 过来的场景）
+    function openAsTabPage(name, html, opts) {
         var pagesContainer = document.getElementById('pagesContainer');
         if (!pagesContainer || typeof openTabs === 'undefined' || typeof switchToTab !== 'function') return false;
+        var pageUrl = (opts && opts.url) || '';
 
         var meta = TOOL_META[name] || { title: name, tool: name, type: name };
         var tabId = 'tool_full_' + name;
@@ -292,7 +447,8 @@
             }
         });
         pageDiv.querySelector('.wps-full-body').appendChild(iframe);
-        iframe.srcdoc = html;
+        if (pageUrl) iframe.src = pageUrl;
+        else iframe.srcdoc = html;
 
         var tab = (typeof getTabById === 'function') ? getTabById(tabId) : null;
         if (!tab) {
@@ -320,10 +476,13 @@
         var floatBtn = pageDiv.querySelector('.wps-full-float');
         if (floatBtn) {
             floatBtn.onclick = function () {
-                var htmlCopy = html;
+                var htmlCopy = pageUrl ? null : html;
                 if (typeof closeTab === 'function') closeTab(tabId);
                 // 真正的系统窗口：可以拖到软件窗口外面 / 另一块屏幕
-                setTimeout(function () { openPanelWindow({ name: name, html: htmlCopy }); }, 60);
+                setTimeout(function () {
+                    if (pageUrl) { window.open(pageUrl, '_blank', buildFeatures(1200, 800)); return; }
+                    openPanelWindow({ name: name, html: htmlCopy });
+                }, 60);
             };
         }
         return true;
@@ -331,7 +490,7 @@
 
     /**
      * 统一入口
-     * @param {Object} opts { html, name, width, height, inApp }
+     * @param {Object} opts { html, name, width, height, inApp, title }
      * @returns {Promise<boolean>}
      */
     function openPanelWindow(opts) {
@@ -347,6 +506,9 @@
             html = global.WPS.enhancePanelHtml(html);
         }
 
+        // 面板窗口是无边框的（main.js 里 frame:false），这里注入应用自绘的标题栏
+        html = buildPanelChrome(html, { title: opts.title || panelTitleOf(name), name: name });
+
         // 默认开「真正的系统窗口」：和双开独立面板一样，可以拖到软件窗口外面、拖到另一块屏幕。
         // 只有显式 opts.inApp === true 才用应用内浮窗 / 标签页。
         if (opts.inApp === true) {
@@ -354,6 +516,7 @@
             if (opened) return Promise.resolve(true);
         }
 
+        // 系统窗口是无边框的，标题栏自己画：[在标签页中打开][折叠为侧栏][最小化][最大化][关闭]
         var promise;
         if (isElectronApp()) {
             promise = openViaFile(name, html, width, height).catch(function (err) {
@@ -372,14 +535,33 @@
         });
     }
 
+    // ===================== 面板窗口 → 主窗口的消息 =====================
+    // 面板窗口标题栏上的「在标签页中打开 / 折叠为侧栏小窗」会 postMessage 过来，
+    // 协议：{ type: 'wps-panel-to-tab' | 'wps-panel-to-sidebar', name, url }
+    function onPanelMessage(ev) {
+        var data = ev && ev.data;
+        if (!data || typeof data !== 'object') return;
+        if (data.type !== 'wps-panel-to-tab' && data.type !== 'wps-panel-to-sidebar') return;
+        var url = (typeof data.url === 'string') ? data.url : '';
+        if (!url) return;
+        var name = data.name || 'panel';
+        if (data.type === 'wps-panel-to-tab') openAsTabPage(name, null, { url: url });
+        else openAsFloatingWindow(name, null, { url: url });
+    }
+    if (typeof global.addEventListener === 'function') {
+        global.addEventListener('message', onPanelMessage);
+    }
+
     // ===================== 导出 =====================
 
     global.PanelWindow = {
         open: openPanelWindow,
+        buildChrome: buildPanelChrome,
         themeColors: THEME_COLORS,
         getThemeColors: function (name) { return THEME_COLORS[name] || THEME_COLORS['default']; },
         getPanelTheme: getPanelTheme
     };
+    global.buildPanelChrome = buildPanelChrome;
     global.openPanelWindow = openPanelWindow;
     global.getPanelTheme = getPanelTheme;
 })(window);

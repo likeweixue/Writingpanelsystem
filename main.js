@@ -132,7 +132,12 @@ function createWindow() {
                         height: 800,
                         minWidth: 800,
                         minHeight: 600,
-                        frame: true,
+                        // 无边框：标题栏由面板自己注入（js/panel-window.js 的 buildPanelChrome），
+                        // 右侧是「在标签页中打开 / 折叠为侧栏小窗 | 最小化 / 最大化 / 关闭」。
+                        // thickFrame 保留 Windows 上系统级的可拖拽缩放边缘与窗口阴影。
+                        frame: false,
+                        thickFrame: true,
+                        resizable: true,
                         title: '写作面板系统 WritingPanelSystem',
                         webPreferences: {
                             nodeIntegration: false,
@@ -159,6 +164,8 @@ function createWindow() {
         mainWindow.webContents.on('did-create-window', (childWindow) => {
             console.log('✅ 面板窗口已创建');
             childWindow.on('closed', () => { console.log('面板窗口已关闭'); });
+            // 面板窗口也是无边框的，同样要把最大化状态同步给页面里的自绘按钮（切换最大化/还原图标）
+            bindMaximizedState(childWindow);
         });
         
         // 设置菜单

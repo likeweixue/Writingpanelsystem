@@ -462,6 +462,11 @@ function getDialogueTextNodes(element) {
         NodeFilter.SHOW_TEXT,
         {
             acceptNode: function(node) {
+                // 手动标过色的文字优先，不能再套对话高亮：
+                // 否则对话高亮的黄底会盖在标色上面，看起来就是「只有开头一段是标色，后面全黄」
+                if (node.parentNode && node.parentNode.closest && node.parentNode.closest('.text-marker')) {
+                    return NodeFilter.FILTER_REJECT;
+                }
                 // 跳过已经高亮的节点
                 if (node.parentNode && node.parentNode.classList && 
                     (node.parentNode.classList.contains('dialogue-content') ||

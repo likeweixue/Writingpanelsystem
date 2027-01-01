@@ -105,11 +105,11 @@
         
         .book-cover-placeholder {
             height: 180px;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            background: #ffffff;
+            border: 1px solid #eeeeee;
             display: flex;
             align-items: center;
             justify-content: center;
-            font-size: 48px;
         }
         
         .book-info {
@@ -946,15 +946,12 @@ input[type="file"] {
     <!-- 底部导航 -->
     <div class="bottom-nav">
         <div class="nav-item active" data-page="books">
-            <div class="nav-icon">📖</div>
             <div class="nav-label">书籍</div>
         </div>
         <div class="nav-item" data-page="stats">
-            <div class="nav-icon">📊</div>
             <div class="nav-label">数据</div>
         </div>
         <div class="nav-item" data-page="mine">
-            <div class="nav-icon">👤</div>
             <div class="nav-label">我的</div>
         </div>
     </div>
@@ -968,24 +965,24 @@ input[type="file"] {
     </div>
     <div class="modal-content">
         <div class="form-group">
-            <label>📖 小说名字</label>
+            <label>小说名字</label>
             <input type="text" id="editBookName" placeholder="请输入小说名称">
         </div>
         <div class="form-group">
-            <label>✍️ 作者名字</label>
+            <label>作者名字</label>
             <input type="text" id="editBookAuthor" placeholder="请输入作者名称">
         </div>
         <div class="form-group">
-            <label>📝 小说简介</label>
+            <label>小说简介</label>
             <textarea id="editBookDesc" rows="3" placeholder="请输入小说简介..."></textarea>
         </div>
         <div class="form-group">
-            <label>🖼️ 小说封面</label>
+            <label>小说封面</label>
             <input type="file" id="editBookCover" accept="image/*">
             <div id="editCoverPreview" class="cover-preview"></div>
         </div>
         <div class="form-group">
-            <label>💰 千字稿费（元）</label>
+            <label>千字稿费（元）</label>
             <input type="number" id="editBookPrice" placeholder="0" value="0">
         </div>
         <button class="btn-primary" onclick="saveBookEdit()">保存修改</button>
@@ -1097,7 +1094,7 @@ function renderBooks() {
     if (!container) return;
     
     if (books.length === 0) {
-        container.innerHTML = '<div class="empty-state"><div class="icon">📚</div><div>暂无书籍，点击右上角"新建书籍"开始创作</div></div>';
+        container.innerHTML = '<div class="empty-state"><div>暂无书籍，点击右上角"新建书籍"开始创作</div></div>';
         return;
     }
     
@@ -1115,9 +1112,9 @@ function renderBooks() {
         let coverHtml = '';
         if (book.cover) {
             coverHtml = `<img src="${book.cover}" class="book-cover-img" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex'">`;
-            coverHtml += `<div class="book-cover-placeholder" style="display:none;">📖</div>`;
+            coverHtml += `<div class="book-cover-placeholder" style="display:none;"></div>`;
         } else {
-            coverHtml = `<div class="book-cover-placeholder">📖</div>`;
+            coverHtml = `<div class="book-cover-placeholder"></div>`;
         }
         
         html += `
@@ -1268,11 +1265,11 @@ function renderChapterList() {
         html += `
             <div class="volume-group" data-volume-id="${vol.id}" data-volume-index="${vi}">
                 <div class="volume-title" draggable="true">
-                    <span>📂 ${escapeHtml(vol.name)}</span>
+                    <span>${escapeHtml(vol.name)}</span>
                     <div class="volume-actions">
                         <button onclick="event.stopPropagation(); addChapterToVolume(${vol.id})" title="添加章节">+</button>
-                        <button onclick="event.stopPropagation(); renameVolume(${vol.id}, '${escapeHtml(vol.name)}')" title="重命名">✏️</button>
-                        <button onclick="event.stopPropagation(); deleteVolume(${vol.id})" title="删除分卷">🗑</button>
+                        <button onclick="event.stopPropagation(); renameVolume(${vol.id}, '${escapeHtml(vol.name)}')" title="重命名"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button>
+                        <button onclick="event.stopPropagation(); deleteVolume(${vol.id})" title="删除分卷"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v5M14 11v5"/></svg></button>
                     </div>
                 </div>
                 <div class="chapters-list" data-volume-id="${vol.id}">
@@ -1284,11 +1281,11 @@ function renderChapterList() {
                 <div class="chapter-item" data-chapter-id="${ch.id}" data-volume-id="${vol.id}" data-chapter-index="${ci}" draggable="true">
                     <div style="display: flex; align-items: center; flex: 1;">
                         <span class="drag-handle">⋮⋮</span>
-                        <span class="chapter-name" onclick="event.stopPropagation(); openEditor(${vol.id}, ${ch.id})">📄 ${escapeHtml(ch.title)}</span>
+                        <span class="chapter-name" onclick="event.stopPropagation(); openEditor(${vol.id}, ${ch.id})">${escapeHtml(ch.title)}</span>
                     </div>
                     <div class="chapter-actions">
-                        <button onclick="event.stopPropagation(); renameChapter(${vol.id}, ${ch.id}, '${escapeHtml(ch.title)}')" title="重命名">✏️</button>
-                        <button onclick="event.stopPropagation(); deleteChapter(${vol.id}, ${ch.id})" title="删除">🗑</button>
+                        <button onclick="event.stopPropagation(); renameChapter(${vol.id}, ${ch.id}, '${escapeHtml(ch.title)}')" title="重命名"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button>
+                        <button onclick="event.stopPropagation(); deleteChapter(${vol.id}, ${ch.id})" title="删除"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v5M14 11v5"/></svg></button>
                     </div>
                 </div>
             `;
@@ -1433,14 +1430,13 @@ function initDragAndDrop() {
 
 // 添加新分卷
 function addNewVolume() {
-    let name = prompt('请输入分卷名称', '新分卷');
-    if (!name) return;
-    
-    let book = books.find(b => b.id == currentBookId);
-    let newVolume = new Volume(Date.now(), name, []);
-    book.volumes.push(newVolume);
-    saveData();
-    renderChapterList();
+    showPrompt('新建分卷', '新分卷', function(name) {
+        let book = books.find(b => b.id == currentBookId);
+        let newVolume = new Volume(Date.now(), name, []);
+        book.volumes.push(newVolume);
+        saveData();
+        renderChapterList();
+    });
 }
 
 // 添加章节到分卷（自动生成序号）
@@ -1479,14 +1475,13 @@ function addNewChapter() {
 
 // 重命名分卷
 function renameVolume(volId, oldName) {
-    let newName = prompt('请输入新名称', oldName);
-    if (!newName) return;
-    
-    let book = books.find(b => b.id == currentBookId);
-    let vol = book.volumes.find(v => v.id == volId);
-    vol.name = newName;
-    saveData();
-    renderChapterList();
+    showPrompt('重命名分卷', oldName, function(newName) {
+        let book = books.find(b => b.id == currentBookId);
+        let vol = book.volumes.find(v => v.id == volId);
+        vol.name = newName;
+        saveData();
+        renderChapterList();
+    });
 }
 
 // 删除分卷
@@ -1505,15 +1500,14 @@ function deleteVolume(volId) {
 
 // 重命名章节
 function renameChapter(volId, chId, oldName) {
-    let newName = prompt('请输入新名称', oldName);
-    if (!newName) return;
-    
-    let book = books.find(b => b.id == currentBookId);
-    let vol = book.volumes.find(v => v.id == volId);
-    let ch = vol.chapters.find(c => c.id == chId);
-    ch.title = newName;
-    saveData();
-    renderChapterList();
+    showPrompt('重命名章节', oldName, function(newName) {
+        let book = books.find(b => b.id == currentBookId);
+        let vol = book.volumes.find(v => v.id == volId);
+        let ch = vol.chapters.find(c => c.id == chId);
+        ch.title = newName;
+        saveData();
+        renderChapterList();
+    });
 }
 
 // 删除章节
@@ -1703,6 +1697,38 @@ function confirmAction() {
     hideConfirm();
 }
 
+// Android WebView 不支持原生 prompt()，统一用这个自建输入框
+function showPrompt(title, defaultValue, onOk) {
+    let mask = document.createElement('div');
+    mask.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.35);z-index:9999;display:flex;align-items:center;justify-content:center;padding:24px;';
+    mask.innerHTML =
+        '<div style="width:100%;max-width:320px;background:#fff;border-radius:14px;padding:18px;box-shadow:0 12px 32px rgba(0,0,0,0.2);">' +
+        '<div style="font-size:15px;font-weight:600;margin-bottom:12px;color:#333;">' + title + '</div>' +
+        '<input id="wpsPromptInput" type="text" style="width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid #ddd;border-radius:8px;font-size:15px;outline:none;color:#333;background:#fff;">' +
+        '<div style="display:flex;gap:10px;margin-top:16px;">' +
+        '<button type="button" id="wpsPromptCancel" style="flex:1;padding:10px;border:1px solid #ddd;background:#fff;border-radius:8px;font-size:14px;color:#666;">取消</button>' +
+        '<button type="button" id="wpsPromptOk" style="flex:1;padding:10px;border:none;background:#667eea;color:#fff;border-radius:8px;font-size:14px;">确定</button>' +
+        '</div></div>';
+    document.body.appendChild(mask);
+
+    let input = mask.querySelector('#wpsPromptInput');
+    input.value = (defaultValue === undefined || defaultValue === null) ? '' : defaultValue;
+
+    function close() { if (mask.parentNode) mask.parentNode.removeChild(mask); }
+    function ok() {
+        let value = input.value;
+        close();
+        if (value && value.trim()) onOk(value.trim());
+    }
+    mask.querySelector('#wpsPromptCancel').onclick = close;
+    mask.querySelector('#wpsPromptOk').onclick = ok;
+    input.addEventListener('keydown', function(e) {
+        if (e.key === 'Enter') { e.preventDefault(); ok(); }
+    });
+    mask.addEventListener('click', function(e) { if (e.target === mask) close(); });
+    setTimeout(function() { input.focus(); input.select(); }, 60);
+}
+
 // 底部导航
 document.querySelectorAll('.nav-item').forEach(item => {
     item.onclick = function() {
@@ -1765,7 +1791,6 @@ function renderSettingsMain() {
             </div>
             <div class="settings-list">
                 <div class="settings-item" onclick="openSettingPage('font')">
-                    <div class="settings-icon">🔤</div>
                     <div class="settings-info">
                         <div class="settings-name">字体</div>
                         <div class="settings-desc">设置字体大小、行间距、字体样式</div>
@@ -1773,7 +1798,6 @@ function renderSettingsMain() {
                     <div class="settings-arrow">›</div>
                 </div>
                 <div class="settings-item" onclick="openSettingPage('theme')">
-                    <div class="settings-icon">🎨</div>
                     <div class="settings-info">
                         <div class="settings-name">主题</div>
                         <div class="settings-desc">切换主题色、自定义背景图片</div>
@@ -1781,7 +1805,6 @@ function renderSettingsMain() {
                     <div class="settings-arrow">›</div>
                 </div>
                 <div class="settings-item" onclick="openSettingPage('backup')">
-                    <div class="settings-icon">💾</div>
                     <div class="settings-info">
                         <div class="settings-name">备份</div>
                         <div class="settings-desc">自动备份设置、数据恢复</div>
@@ -1789,7 +1812,6 @@ function renderSettingsMain() {
                     <div class="settings-arrow">›</div>
                 </div>
                 <div class="settings-item" onclick="openSettingPage('security')">
-                    <div class="settings-icon">🔒</div>
                     <div class="settings-info">
                         <div class="settings-name">安全</div>
                         <div class="settings-desc">密码保护、密保问题</div>
@@ -1797,7 +1819,6 @@ function renderSettingsMain() {
                     <div class="settings-arrow">›</div>
                 </div>
                 <div class="settings-item" onclick="openSettingPage('about')">
-                    <div class="settings-icon">ℹ️</div>
                     <div class="settings-info">
                         <div class="settings-name">关于</div>
                         <div class="settings-desc">版本信息、开源协议</div>
@@ -1842,7 +1863,7 @@ function renderFontSettings() {
             <!-- 字号和行高卡片 -->
             <div class="settings-card" style="margin-bottom: 16px;">
                 <div class="settings-card-item">
-                    <label>📏 字号大小</label>
+                    <label>字号大小</label>
                     <div style="display: flex; align-items: center; gap: 12px; margin-top: 8px;">
                         <button onclick="changeFontSize(-1)" class="size-btn">-</button>
                         <span id="fontSizeDisplay" style="width: 50px; text-align: center; font-weight: 500;">${currentFontSize}px</span>
@@ -1850,7 +1871,7 @@ function renderFontSettings() {
                     </div>
                 </div>
                 <div class="settings-card-item">
-                    <label>📐 行间距</label>
+                    <label>行间距</label>
                     <div style="display: flex; align-items: center; gap: 12px; margin-top: 8px;">
                         <button onclick="changeLineHeight(-0.1)" class="size-btn">-</button>
                         <span id="lineHeightDisplay" style="width: 50px; text-align: center; font-weight: 500;">${currentLineHeight}</span>
@@ -1862,7 +1883,7 @@ function renderFontSettings() {
             <!-- 格式设置卡片 -->
             <div class="settings-card" style="margin-bottom: 16px;">
                 <div class="settings-card-item">
-                    <label>📝 首行缩进</label>
+                    <label>首行缩进</label>
                     <div style="display: flex; align-items: center; gap: 12px; margin-top: 8px;">
                         <button onclick="changeIndent(-1)" class="size-btn">-</button>
                         <span id="indentDisplay" style="width: 60px; text-align: center; font-weight: 500;">${currentIndent}字符</span>
@@ -1871,7 +1892,7 @@ function renderFontSettings() {
                     <div style="font-size: 11px; color: #888; margin-top: 8px;">每个段落首行缩进空格数</div>
                 </div>
                 <div class="settings-card-item">
-                    <label>⏎ 回车自动空行</label>
+                    <label>回车自动空行</label>
                     <div style="display: flex; align-items: center; justify-content: space-between; margin-top: 8px;">
                         <span style="font-size: 13px; color: #666;">按回车后自动添加空行</span>
                         <label class="switch">
@@ -1885,7 +1906,7 @@ function renderFontSettings() {
             <!-- 系统字体卡片 -->
             <div class="settings-card" style="margin-bottom: 16px;">
                 <div class="settings-card-item">
-                    <label>📁 系统字体</label>
+                    <label>系统字体</label>
                     <div id="systemFontsList" style="margin-top: 12px; max-height: 150px; overflow-y: auto;">
                         ${renderSystemFontsList(systemFonts, currentFontFamily)}
                     </div>
@@ -1895,7 +1916,7 @@ function renderFontSettings() {
             <!-- 安装自定义字体卡片 -->
             <div class="settings-card" style="margin-bottom: 16px;">
                 <div class="settings-card-item">
-                    <label>📎 安装自定义字体</label>
+                    <label>安装自定义字体</label>
                     <input type="file" id="customFontUpload" accept=".ttf,.otf,.woff,.woff2" style="margin-top: 12px; width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 12px;">
                     <div id="customFontsList" style="margin-top: 12px; max-height: 100px; overflow-y: auto;">
                         ${renderCustomFontsList()}
@@ -1905,7 +1926,7 @@ function renderFontSettings() {
             
             <!-- 预览卡片 -->
             <div class="preview-area" style="margin-top: 16px; padding: 20px; background: #fff; border-radius: 24px; box-shadow: 0 2px 8px rgba(0,0,0,0.05);">
-                <div style="margin-bottom: 8px; color: #888; font-size: 12px;">✨ 预览效果</div>
+                <div style="margin-bottom: 8px; color: #888; font-size: 12px;">预览效果</div>
                 <div id="previewText" style="font-size: ${currentFontSize}px; line-height: ${currentLineHeight}; font-family: ${currentFontFamily};">
                     心之所动，且就随风去了。<br>首行缩进 ${currentIndent} 字符效果。
                 </div>
@@ -2367,16 +2388,16 @@ function forgotPassword() {
     let savedQuestion = localStorage.getItem('security_question');
     let savedAnswer = localStorage.getItem('security_answer');
     if (savedQuestion && savedAnswer) {
-        let userAnswer = prompt('密保问题：' + savedQuestion);
-        if (userAnswer === savedAnswer) {
-            let newPassword = prompt('请输入新密码');
-            if (newPassword) {
-                localStorage.setItem('app_password', newPassword);
-                alert('密码已重置');
+        showPrompt('密保问题：' + savedQuestion, '', function(userAnswer) {
+            if (userAnswer === savedAnswer) {
+                showPrompt('请输入新密码', '', function(newPassword) {
+                    localStorage.setItem('app_password', newPassword);
+                    alert('密码已重置');
+                });
+            } else {
+                alert('答案错误');
             }
-        } else {
-            alert('答案错误');
-        }
+        });
     } else {
         alert('请先设置密保问题');
     }
@@ -2391,13 +2412,14 @@ function renderAboutPage() {
                 <h2 style="font-size: 20px;">关于</h2>
             </div>
             <div class="about-card" style="text-align: center; padding: 30px 20px; background: #fff; border-radius: 24px;">
-                <div style="font-size: 64px; margin-bottom: 16px;">✍️</div>
-                <h3 style="margin-bottom: 8px;">写作帮手</h3>
-                <p style="color: #666; margin-bottom: 4px;">版本 v0.1.0</p>
+                <img src="icon.svg" alt="写作面板系统" style="width:72px; height:72px; margin-bottom:16px;">
+                <h3 style="margin-bottom: 8px;">写作面板系统</h3>
+                <p style="color: #666; margin-bottom: 4px;">版本 v1.18.0</p>
                 <p style="color: #666; margin-bottom: 20px;">免费 · 开源 · 自由写作</p>
                 <div style="border-top: 1px solid #eee; padding-top: 20px;">
-                    <p style="font-size: 13px; color: #888;">© 2026 写作帮手 OpenWrite</p>
-                    <p style="font-size: 12px; color: #aaa; margin-top: 8px;">GitHub: github.com/likeweixue/openwrite</p>
+                    <p style="font-size: 13px; color: #888;">© 2026 写作面板系统 Writingpanelsystem</p>
+                    <p style="font-size: 12px; color: #aaa; margin-top: 8px;">GitHub: https://github.com/likeweixue/Writingpanelsystem</p>
+                    <p style="font-size: 12px; color: #aaa; margin-top: 8px;">官网: wpsoffice.org</p>
                 </div>
             </div>
         </div>
@@ -2425,23 +2447,19 @@ function renderStatsPage() {
             
             <!-- 总览卡片 -->
             <div class="stats-overview" style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-bottom: 20px;">
-                <div class="stats-card" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white;">
-                    <div class="stats-card-icon">📝</div>
+                <div class="stats-card" style="background: #ffffff; color: #333333; border: 1px solid #eeeeee;">
                     <div class="stats-card-number">${stats.totalWords}</div>
                     <div class="stats-card-label">总字数</div>
                 </div>
-                <div class="stats-card" style="background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%); color: white;">
-                    <div class="stats-card-icon">📖</div>
+                <div class="stats-card" style="background: #ffffff; color: #333333; border: 1px solid #eeeeee;">
                     <div class="stats-card-number">${stats.totalChapters}</div>
                     <div class="stats-card-label">总章节</div>
                 </div>
-                <div class="stats-card" style="background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%); color: white;">
-                    <div class="stats-card-icon">📚</div>
+                <div class="stats-card" style="background: #ffffff; color: #333333; border: 1px solid #eeeeee;">
                     <div class="stats-card-number">${stats.totalBooks}</div>
                     <div class="stats-card-label">书籍数量</div>
                 </div>
-                <div class="stats-card" style="background: linear-gradient(135deg, #fa709a 0%, #fee140 100%); color: white;">
-                    <div class="stats-card-icon">⏰</div>
+                <div class="stats-card" style="background: #ffffff; color: #333333; border: 1px solid #eeeeee;">
                     <div class="stats-card-number">${stats.totalDays}</div>
                     <div class="stats-card-label">写作天数</div>
                 </div>
@@ -2449,7 +2467,7 @@ function renderStatsPage() {
             
             <!-- 码字统计卡片 -->
             <div class="stats-section" style="margin-bottom: 20px;">
-                <h3 style="font-size: 16px; margin-bottom: 12px; padding-left: 4px;">📊 码字统计</h3>
+                <h3 style="font-size: 16px; margin-bottom: 12px; padding-left: 4px;">码字统计</h3>
                 <div class="writing-stats" style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px;">
                     <div class="writing-card">
                         <div class="writing-label">今日</div>
@@ -2476,7 +2494,7 @@ function renderStatsPage() {
             
             <!-- 平均统计 -->
             <div class="stats-section" style="margin-bottom: 20px;">
-                <h3 style="font-size: 16px; margin-bottom: 12px; padding-left: 4px;">📈 平均数据</h3>
+                <h3 style="font-size: 16px; margin-bottom: 12px; padding-left: 4px;">平均数据</h3>
                 <div class="avg-stats" style="display: flex; gap: 12px;">
                     <div class="avg-card" style="flex: 1;">
                         <div class="avg-label">每章字数</div>
@@ -2492,7 +2510,7 @@ function renderStatsPage() {
             <!-- 日历热力图 -->
             <div class="stats-section" style="margin-bottom: 20px;">
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
-                    <h3 style="font-size: 16px;">📅 写作日历</h3>
+                    <h3 style="font-size: 16px;">写作日历</h3>
                     <div style="display: flex; gap: 12px;">
                         <button onclick="changeMonth(-1)" style="background: none; border: none; font-size: 18px; cursor: pointer;">◀</button>
                         <span id="calendarMonth" style="font-weight: 500;">${currentStatsDate.getFullYear()}年${currentStatsDate.getMonth() + 1}月</span>
@@ -2506,7 +2524,7 @@ function renderStatsPage() {
             
             <!-- 成就徽章 -->
             <div class="stats-section">
-                <h3 style="font-size: 16px; margin-bottom: 12px; padding-left: 4px;">🏆 创作成就</h3>
+                <h3 style="font-size: 16px; margin-bottom: 12px; padding-left: 4px;">创作成就</h3>
                 <div class="achievements" style="display: flex; flex-wrap: wrap; gap: 12px;">
                     ${renderAchievements(stats)}
                 </div>
@@ -2641,7 +2659,7 @@ function showDayDetail(year, month, day) {
         }
     }
     if (content) {
-        alert(`📅 ${year}年${month}月${day}日\n\n${content}\n共 ${content.match(/<div>/g)?.length || 0} 个章节更新`);
+        alert(`${year}年${month}月${day}日\n\n${content}\n共 ${content.match(/<div>/g)?.length || 0} 个章节更新`);
     } else {
         alert(`${year}年${month}月${day}日\n\n暂无写作记录`);
     }
@@ -2651,16 +2669,16 @@ function showDayDetail(year, month, day) {
 function renderAchievements(stats) {
     let achievements = [];
     
-    if (stats.totalWords >= 1000) achievements.push({ name: '初涉文坛', desc: '累计字数达到1000', icon: '🌱' });
-    if (stats.totalWords >= 10000) achievements.push({ name: '小有名气', desc: '累计字数达到1万', icon: '🌟' });
-    if (stats.totalWords >= 50000) achievements.push({ name: '笔耕不辍', desc: '累计字数达到5万', icon: '✍️' });
-    if (stats.totalWords >= 100000) achievements.push({ name: '著作等身', desc: '累计字数达到10万', icon: '🏆' });
-    if (stats.totalDays >= 7) achievements.push({ name: '七日之约', desc: '连续写作7天', icon: '📅' });
-    if (stats.totalDays >= 30) achievements.push({ name: '满月之勤', desc: '写作满30天', icon: '🌙' });
-    if (stats.totalBooks >= 1) achievements.push({ name: '开山之作', desc: '创建第一本书籍', icon: '📖' });
-    if (stats.totalBooks >= 3) achievements.push({ name: '多产作者', desc: '拥有3本以上书籍', icon: '📚' });
-    if (stats.todayWords >= 500) achievements.push({ name: '日更达人', desc: '单日码字500+', icon: '⚡' });
-    if (stats.todayWords >= 2000) achievements.push({ name: '码字狂人', desc: '单日码字2000+', icon: '🔥' });
+    if (stats.totalWords >= 1000) achievements.push({ name: '初涉文坛', desc: '累计字数达到1000' });
+    if (stats.totalWords >= 10000) achievements.push({ name: '小有名气', desc: '累计字数达到1万' });
+    if (stats.totalWords >= 50000) achievements.push({ name: '笔耕不辍', desc: '累计字数达到5万' });
+    if (stats.totalWords >= 100000) achievements.push({ name: '著作等身', desc: '累计字数达到10万' });
+    if (stats.totalDays >= 7) achievements.push({ name: '七日之约', desc: '连续写作7天' });
+    if (stats.totalDays >= 30) achievements.push({ name: '满月之勤', desc: '写作满30天' });
+    if (stats.totalBooks >= 1) achievements.push({ name: '开山之作', desc: '创建第一本书籍' });
+    if (stats.totalBooks >= 3) achievements.push({ name: '多产作者', desc: '拥有3本以上书籍' });
+    if (stats.todayWords >= 500) achievements.push({ name: '日更达人', desc: '单日码字500+' });
+    if (stats.todayWords >= 2000) achievements.push({ name: '码字狂人', desc: '单日码字2000+' });
     
     if (achievements.length === 0) {
         return '<div style="text-align: center; padding: 20px; color: #888;">继续创作，解锁更多成就</div>';
@@ -2668,7 +2686,6 @@ function renderAchievements(stats) {
     
     return achievements.map(ach => `
         <div class="achievement-card" style="background: #fff; border-radius: 20px; padding: 12px 16px; display: flex; align-items: center; gap: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.05);">
-            <div style="font-size: 28px;">${ach.icon}</div>
             <div>
                 <div style="font-weight: 600; font-size: 14px;">${ach.name}</div>
                 <div style="font-size: 10px; color: #888;">${ach.desc}</div>

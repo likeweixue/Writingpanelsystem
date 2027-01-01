@@ -4586,6 +4586,16 @@ body.theme-dark .anchor-marker {
     transition: background 0.2s;
 }
 
+/* 手动标色优先：标记里的对话 / 角色 / 设定高亮不再画自己的底色，
+   否则旧底色会盖住标色，看起来就是「只有开头一段变色，后面还是黄」 */
+.text-marker .dialogue-content,
+.text-marker .character-highlight,
+.text-marker .setting-highlight {
+    background: transparent !important;
+    border-left-color: inherit !important;
+    border-bottom-color: inherit !important;
+}
+
 .text-marker:hover {
     filter: brightness(0.95);
 }

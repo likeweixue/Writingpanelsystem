@@ -1760,6 +1760,10 @@ function getTextNodes(element) {
         NodeFilter.SHOW_TEXT,
         {
             acceptNode: function(node) {
+                // 手动标过色的文字优先，角色 / 设定高亮不能再盖上去（黄底会把标色挡住）
+                if (node.parentNode && node.parentNode.closest && node.parentNode.closest('.text-marker')) {
+                    return NodeFilter.FILTER_REJECT;
+                }
                 if (node.parentNode && node.parentNode.classList && 
                     (node.parentNode.classList.contains('character-highlight') || 
                      node.parentNode.classList.contains('setting-highlight'))) {
