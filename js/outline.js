@@ -1230,7 +1230,7 @@ function renderCompactOutlinePanel() {
                     </div>
                     <textarea id="compactOutlineContent" style="flex:1;padding:10px 12px;border:none;outline:none;resize:none;font-size:13px;line-height:1.8;background:transparent;color:var(--text-color, #333);font-family:inherit;" placeholder="在此撰写大纲内容..."></textarea>
                     <div style="padding:3px 12px;border-top:1px solid var(--border-color, rgba(0,0,0,0.08));font-size:10px;color:#888;display:flex;justify-content:space-between;flex-shrink:0;">
-                        <span id="compactWordCount">0 字</span>
+                        <span style="display:inline-flex;align-items:center;gap:6px;"><span id="compactWordCount">0 字</span><span style="position:relative;display:inline-flex;align-items:center;"><span id="compactOutlineSaveState">已保存</span><span id="compactOutlineSaveDot" class="status-dot" title="已保存"></span></span></span>
                         <span id="compactStatus">已就绪</span>
                     </div>
                 </div>
@@ -1557,6 +1557,40 @@ function createCompactOutlineNode(node, depth) {
     nameSpan.style.cssText = 'flex:1;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text-color, #333);';
     nameSpan.textContent = node.name || '未命名';
     header.appendChild(nameSpan);
+    // 每行最右边的删除：红色文字，鼠标移上去才显示，避免列表太挤
+    var rowDelete = document.createElement('span');
+    rowDelete.className = 'compact-outline-delete';
+    rowDelete.textContent = '删除';
+    rowDelete.style.cssText = 'font-size:10px;color:#dc3545;flex-shrink:0;margin-left:6px;cursor:pointer;display:none;';
+    rowDelete.onclick = function(e) {
+        e.stopPropagation();
+        if (node.parentId === null && outlineData.nodes.filter(function(n) { return n.parentId === null; }).length === 1) {
+            alert('至少保留一个根节点');
+            return;
+        }
+        if (!confirm('确定删除「' + (node.name || '未命名') + '」及其子项吗？')) return;
+        var removeIds = [node.id];
+        (function collect(pid) {
+            outlineData.nodes.forEach(function(n) {
+                if (n.parentId === pid) { removeIds.push(n.id); collect(n.id); }
+            });
+        })(node.id);
+        outlineData.nodes = outlineData.nodes.filter(function(n) { return removeIds.indexOf(n.id) === -1; });
+        var siblings = getOutlineChildren(node.parentId);
+        siblings.forEach(function(s, idx) { s.order = idx; });
+        if (removeIds.indexOf(outlineData.selectedId) !== -1) outlineData.selectedId = null;
+        saveOutlineData();
+        renderCompactOutlineTree();
+        updateCompactEditor();
+        renderCompactOutlineGraphArea();
+        if (document.getElementById('outlineTree')) {
+            renderOutlineTree();
+            updateOutlineEditor();
+        }
+    };
+    header.appendChild(rowDelete);
+    header.addEventListener('mouseenter', function() { rowDelete.style.display = 'inline'; });
+    header.addEventListener('mouseleave', function() { rowDelete.style.display = 'none'; });
     header.onclick = function(e) {
         if (toggle.contains(e.target)) return;
         outlineData.selectedId = node.id;
@@ -1607,6 +1641,8 @@ function updateCompactEditor() {
         if (contentArea) contentArea.value = node.content || '';
         if (wordCount) wordCount.textContent = (node.content || '').length + ' 字';
         if (statusEl) statusEl.textContent = '已选择：' + rawName.replace(/^📌\s*/, '');
+        // 打开某条数据时，保存状态回到「已保存」
+        setCompactOutlineSaveState(true);
     } else {
         if (titleInput) titleInput.value = '';
         var pinEl2 = document.getElementById('compactOutlinePin');
@@ -1614,6 +1650,18 @@ function updateCompactEditor() {
         if (contentArea) contentArea.value = '';
         if (wordCount) wordCount.textContent = '0 字';
         if (statusEl) statusEl.textContent = '请选择一个节点';
+    }
+}
+
+// compact 面板的保存状态：已保存（绿点）/ 未保存（红点）
+function setCompactOutlineSaveState(saved) {
+    var label = document.getElementById('compactOutlineSaveState');
+    var dot = document.getElementById('compactOutlineSaveDot');
+    if (label) label.textContent = saved ? '已保存' : '未保存';
+    if (dot) {
+        if (saved) dot.classList.remove('is-unsaved');
+        else dot.classList.add('is-unsaved');
+        dot.title = saved ? '已保存' : '未保存';
     }
 }
 
@@ -1766,6 +1814,7 @@ function bindCompactOutlineEvents() {
             renderCompactOutlineTree();
             updateCompactEditor();
             document.getElementById('compactStatus').textContent = '✅ 已保存';
+            setCompactOutlineSaveState(true);
             setTimeout(function() {
                 document.getElementById('compactStatus').textContent = '已就绪';
             }, 1500);
@@ -1802,15 +1851,12 @@ function bindCompactOutlineEvents() {
             if (node) {
                 node.content = this.value;
                 document.getElementById('compactWordCount').textContent = this.value.length + ' 字';
-                document.getElementById('compactStatus').textContent = '✏️ 未保存';
+                setCompactOutlineSaveState(false);
                 clearTimeout(saveTimer);
                 saveTimer = setTimeout(function() {
                     saveOutlineData();
-                    document.getElementById('compactStatus').textContent = '✅ 已保存';
-                    setTimeout(function() {
-                        document.getElementById('compactStatus').textContent = '已就绪';
-                    }, 1000);
-                }, 500);
+                    setCompactOutlineSaveState(true);
+                }, 400);
             }
         };
     }
@@ -1819,8 +1865,13 @@ function bindCompactOutlineEvents() {
             var node = getOutlineNode(outlineData.selectedId);
             if (node && this.value.trim()) {
                 node.name = this.value.trim();
-                saveOutlineData();
-                renderCompactOutlineTree();
+                setCompactOutlineSaveState(false);
+                clearTimeout(saveTimer);
+                saveTimer = setTimeout(function() {
+                    saveOutlineData();
+                    renderCompactOutlineTree();
+                    setCompactOutlineSaveState(true);
+                }, 400);
             }
         };
     }
@@ -2091,13 +2142,9 @@ function openOutlineInNewWindow() {
 <div class="outline-editor">
 <div class="outline-editor-header">
 <input type="text" id="winTitle" placeholder="大纲标题">
-<div style="display:flex;gap:8px;">
-<button class="save-btn" id="winSave">💾 保存</button>
-<button class="delete-btn" id="winDelete">🗑 删除</button>
-</div>
 </div>
 <textarea id="winContent" class="outline-editor-content" placeholder="在此撰写大纲内容..."></textarea>
-<div class="outline-status-bar"><span id="winWordCount">0 字</span><span id="winStatus">已就绪</span></div>
+<div class="outline-status-bar"><span id="winWordCount">0 字</span><span style="position:relative;display:inline-flex;align-items:center;"><span id="winStatus">已保存</span><span id="winSaveDot" class="status-dot" title="已保存"></span></span></div>
 </div>
 </div>
 <script>
@@ -2228,6 +2275,34 @@ function createNodeElement(node, depth) {
     nameSpan.className = 'name';
     nameSpan.textContent = node.name || '未命名';
     header.appendChild(nameSpan);
+    // 每行最右边的删除：红色文字，鼠标移上去才显示
+    var rowDelete = document.createElement('span');
+    rowDelete.textContent = '删除';
+    rowDelete.style.cssText = 'font-size:10px;color:#dc3545;flex-shrink:0;margin-left:6px;cursor:pointer;display:none;';
+    rowDelete.onclick = function(e) {
+        e.stopPropagation();
+        if (node.parentId === null && outlineData.nodes.filter(function(n) { return n.parentId === null; }).length === 1) {
+            alert('至少保留一个根节点');
+            return;
+        }
+        if (!confirm('确定删除「' + (node.name || '未命名') + '」及其子项吗？')) return;
+        var removeIds = [node.id];
+        (function collect(pid) {
+            outlineData.nodes.forEach(function(n) {
+                if (n.parentId === pid) { removeIds.push(n.id); collect(n.id); }
+            });
+        })(node.id);
+        outlineData.nodes = outlineData.nodes.filter(function(n) { return removeIds.indexOf(n.id) === -1; });
+        var siblings = getOutlineChildren(node.parentId);
+        siblings.forEach(function(s, idx) { s.order = idx; });
+        if (removeIds.indexOf(selectedId) !== -1) selectedId = null;
+        saveOutlineData();
+        renderTree();
+        updateEditor();
+    };
+    header.appendChild(rowDelete);
+    header.addEventListener('mouseenter', function() { rowDelete.style.display = 'inline'; });
+    header.addEventListener('mouseleave', function() { rowDelete.style.display = 'none'; });
     header.onclick = function(e) { if (toggle.contains(e.target)) return; selectNode(node.id); };
     header.ondblclick = function(e) { e.stopPropagation(); var newName = prompt('重命名：', node.name); if (newName && newName.trim()) { node.name = newName.trim(); saveOutlineData(); renderTree(); updateEditor(); } };
     header.oncontextmenu = function(e) { e.preventDefault(); e.stopPropagation();
@@ -2310,19 +2385,16 @@ function updateEditor() {
     var contentArea = document.getElementById('winContent');
     var wordCount = document.getElementById('winWordCount');
     var statusEl = document.getElementById('winStatus');
-    var deleteBtn = document.getElementById('winDelete');
     if (node) {
         titleInput.value = node.name || '';
         contentArea.value = node.content || '';
         wordCount.textContent = (node.content || '').length + ' 字';
         statusEl.textContent = '已选择：' + node.name;
-        deleteBtn.style.display = 'inline-block';
     } else {
         titleInput.value = '';
         contentArea.value = '';
         wordCount.textContent = '0 字';
         statusEl.textContent = '请选择一个节点';
-        deleteBtn.style.display = 'none';
     }
 }
 function saveNode() {
@@ -2470,8 +2542,6 @@ document.getElementById('winAddRoot').onclick = function() {
     }
 };
 document.getElementById('winRefresh').onclick = function() { renderTree(); updateEditor(); };
-document.getElementById('winSave').onclick = saveNode;
-document.getElementById('winDelete').onclick = deleteNode;
 document.getElementById('winSearch').oninput = function() {
     var keyword = this.value.trim().toLowerCase();
     var container = document.getElementById('outlineTree');
@@ -2488,29 +2558,36 @@ document.getElementById('winSearch').oninput = function() {
         }
     });
 };
-var saveTimer = null;
-document.getElementById('winContent').oninput = function() {
-    var node = getOutlineNode(selectedId);
-    if (node) {
-        node.content = this.value;
-        document.getElementById('winWordCount').textContent = this.value.length + ' 字';
-        document.getElementById('winStatus').textContent = '✏️ 未保存';
-        clearTimeout(saveTimer);
-        saveTimer = setTimeout(function() {
-            saveOutlineData();
-            document.getElementById('winStatus').textContent = '✅ 已保存';
-            setTimeout(function() { document.getElementById('winStatus').textContent = '已保存'; }, 1000);
-        }, 500);
+// ===== 实时保存：标题 / 正文改动后自动保存，状态栏显示已保存 / 未保存 =====
+(function bindOutlineAutoSave() {
+    var timer = null;
+    function setState(saved) {
+        var label = document.getElementById('winStatus');
+        var dot = document.getElementById('winSaveDot');
+        if (label) label.textContent = saved ? '已保存' : '未保存';
+        if (dot) {
+            if (saved) dot.classList.remove('is-unsaved');
+            else dot.classList.add('is-unsaved');
+            dot.title = saved ? '已保存' : '未保存';
+        }
     }
-};
-document.getElementById('winTitle').oninput = function() {
-    var node = getOutlineNode(selectedId);
-    if (node && this.value.trim()) {
-        node.name = this.value.trim();
-        saveOutlineData();
-        renderTree();
+    function scheduleSave() {
+        if (!selectedId) return;
+        setState(false);
+        if (timer) clearTimeout(timer);
+        timer = setTimeout(function() { saveNode(); setState(true); }, 400);
     }
-};
+    var titleEl = document.getElementById('winTitle');
+    if (titleEl) titleEl.addEventListener('input', scheduleSave);
+    var contentEl = document.getElementById('winContent');
+    if (contentEl) {
+        contentEl.addEventListener('input', function() {
+            var wc = document.getElementById('winWordCount');
+            if (wc) wc.textContent = contentEl.value.length + ' 字';
+            scheduleSave();
+        });
+    }
+})();
 document.addEventListener('keydown', function(e) {
     if ((e.ctrlKey || e.metaKey) && e.key === 's') { e.preventDefault(); saveNode(); }
 });

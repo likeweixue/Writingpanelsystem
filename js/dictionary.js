@@ -790,7 +790,7 @@ function renderCompactDictionaryPanel() {
                     <input type="text" id="compactDictMeaning" placeholder="简短释义..." style="padding:4px 12px;border:none;border-bottom:1px solid var(--border-color, rgba(0,0,0,0.05));font-size:12px;background:transparent;color:var(--text-color, #333);outline:none;flex-shrink:0;">
                     <textarea id="compactDictContent" style="flex:1;padding:10px 12px;border:none;outline:none;resize:none;font-size:13px;line-height:1.8;background:transparent;color:var(--text-color, #333);font-family:inherit;" placeholder="详细内容..."></textarea>
                     <div style="padding:3px 12px;border-top:1px solid var(--border-color, rgba(0,0,0,0.08));font-size:10px;color:#888;display:flex;justify-content:space-between;flex-shrink:0;">
-                        <span id="compactDictWordCount">0 字</span>
+                        <span style="display:inline-flex;align-items:center;gap:6px;"><span id="compactDictWordCount">0 字</span><span style="position:relative;display:inline-flex;align-items:center;"><span id="compactDictSaveState">已保存</span><span id="compactDictSaveDot" class="status-dot" title="已保存"></span></span></span>
                         <span id="compactDictStatus">已就绪</span>
                     </div>
                 </div>
@@ -836,7 +836,33 @@ function renderCompactDictionaryTree() {
                 div.style.fontWeight = '500';
             }
             div.setAttribute('data-id', entry.id);
-            div.innerHTML = '<span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + entry.word + '</span>';
+            var wordSpan = document.createElement('span');
+            wordSpan.style.cssText = 'flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;';
+            wordSpan.textContent = entry.word;
+            div.appendChild(wordSpan);
+            // 每行最右边的删除：红色文字，鼠标移上去才显示，避免列表太挤
+            var rowDelete = document.createElement('span');
+            rowDelete.className = 'compact-dict-delete';
+            rowDelete.textContent = '删除';
+            rowDelete.style.cssText = 'font-size:10px;color:#dc3545;flex-shrink:0;margin-left:6px;cursor:pointer;display:none;';
+            rowDelete.onclick = function(e) {
+                e.stopPropagation();
+                if (!confirm('确定删除「' + (entry.word || '未命名') + '」及其子项吗？')) return;
+                dictionaryData.entries = dictionaryData.entries.filter(function(x) { return x.id !== entry.id; });
+                if (dictionaryData.selectedId === entry.id) dictionaryData.selectedId = null;
+                saveDictionaryData();
+                renderCompactDictionaryTree();
+                updateCompactDictionaryEditor();
+                renderDictionaryStats();
+                renderCompactDictionaryStats();
+                if (document.getElementById('dictionaryTree')) {
+                    renderDictionaryTree();
+                    updateDictionaryEditor();
+                }
+            };
+            div.appendChild(rowDelete);
+            div.addEventListener('mouseenter', function() { rowDelete.style.display = 'inline'; });
+            div.addEventListener('mouseleave', function() { rowDelete.style.display = 'none'; });
             div.onclick = function() {
                 selectDictionaryEntry(entry.id);
             };
@@ -890,6 +916,8 @@ function updateCompactDictionaryEditor() {
         if (contentArea) contentArea.value = entry.content || '';
         if (statusEl) statusEl.textContent = '已选择：' + entry.word;
         if (wordCount) wordCount.textContent = (entry.content || '').length + ' 字';
+        // 打开某条数据时，保存状态回到「已保存」
+        setCompactDictSaveState(true);
     } else {
         if (wordInput) wordInput.value = '';
         if (catSelect) catSelect.value = '术语概念';
@@ -897,6 +925,18 @@ function updateCompactDictionaryEditor() {
         if (contentArea) contentArea.value = '';
         if (statusEl) statusEl.textContent = '请选择一个词条';
         if (wordCount) wordCount.textContent = '0 字';
+    }
+}
+
+// compact 面板的保存状态：已保存（绿点）/ 未保存（红点）
+function setCompactDictSaveState(saved) {
+    var label = document.getElementById('compactDictSaveState');
+    var dot = document.getElementById('compactDictSaveDot');
+    if (label) label.textContent = saved ? '已保存' : '未保存';
+    if (dot) {
+        if (saved) dot.classList.remove('is-unsaved');
+        else dot.classList.add('is-unsaved');
+        dot.title = saved ? '已保存' : '未保存';
     }
 }
 
@@ -1015,6 +1055,7 @@ function bindCompactDictionaryEvents() {
                 var content = contentArea.value;
                 addDictionaryEntry(word, category, meaning, content, []);
                 document.getElementById('compactDictStatus').textContent = '✅ 已添加';
+                setCompactDictSaveState(true);
                 setTimeout(function() {
                     document.getElementById('compactDictStatus').textContent = '已就绪';
                 }, 1500);
@@ -1031,6 +1072,7 @@ function bindCompactDictionaryEvents() {
             renderCompactDictionaryTree();
             updateCompactDictionaryEditor();
             document.getElementById('compactDictStatus').textContent = '✅ 已保存';
+            setCompactDictSaveState(true);
             setTimeout(function() {
                 document.getElementById('compactDictStatus').textContent = '已就绪';
             }, 1500);
@@ -1085,36 +1127,36 @@ function bindCompactDictionaryEvents() {
         entry.content = contentArea.value;
         saveDictionaryData();
         renderCompactDictionaryTree();
-        document.getElementById('compactDictStatus').textContent = '✅ 已保存';
-        setTimeout(function() {
-            document.getElementById('compactDictStatus').textContent = '已就绪';
-        }, 1000);
+        setCompactDictSaveState(true);
     }
     
     if (contentArea) {
         contentArea.oninput = function() {
             document.getElementById('compactDictWordCount').textContent = this.value.length + ' 字';
-            document.getElementById('compactDictStatus').textContent = '✏️ 未保存';
+            setCompactDictSaveState(false);
             clearTimeout(saveTimer);
-            saveTimer = setTimeout(autoSaveCompact, 500);
+            saveTimer = setTimeout(autoSaveCompact, 400);
         };
     }
     if (wordInput) {
         wordInput.oninput = function() {
+            setCompactDictSaveState(false);
             clearTimeout(saveTimer);
-            saveTimer = setTimeout(autoSaveCompact, 500);
+            saveTimer = setTimeout(autoSaveCompact, 400);
         };
     }
     if (meaningInput) {
         meaningInput.oninput = function() {
+            setCompactDictSaveState(false);
             clearTimeout(saveTimer);
-            saveTimer = setTimeout(autoSaveCompact, 500);
+            saveTimer = setTimeout(autoSaveCompact, 400);
         };
     }
     if (catSelect) {
         catSelect.onchange = function() {
+            setCompactDictSaveState(false);
             clearTimeout(saveTimer);
-            saveTimer = setTimeout(autoSaveCompact, 500);
+            saveTimer = setTimeout(autoSaveCompact, 400);
         };
     }
 }
@@ -1178,6 +1220,22 @@ function renderTree() {
             div.className = 'dict-entry-item' + (selectedId === entry.id ? ' active' : '');
             div.setAttribute('data-id', entry.id);
             div.innerHTML = '<span class="word">' + entry.word + '</span><span class="tag">' + (entry.tags && entry.tags.length > 0 ? entry.tags[0] : '') + '</span>';
+            // 每行最右边的删除：红色文字，鼠标移上去才显示
+            var rowDelete = document.createElement('span');
+            rowDelete.textContent = '删除';
+            rowDelete.style.cssText = 'font-size:10px;color:#dc3545;flex-shrink:0;margin-left:6px;cursor:pointer;display:none;';
+            rowDelete.onclick = function(e) {
+                e.stopPropagation();
+                if (!confirm('确定删除「' + (entry.word || '未命名') + '」及其子项吗？')) return;
+                dictionaryData.entries = dictionaryData.entries.filter(function(x) { return x.id !== entry.id; });
+                if (selectedId === entry.id) selectedId = null;
+                saveDictionaryData();
+                renderTree();
+                updateEditor();
+            };
+            div.appendChild(rowDelete);
+            div.addEventListener('mouseenter', function() { rowDelete.style.display = 'inline'; });
+            div.addEventListener('mouseleave', function() { rowDelete.style.display = 'none'; });
             div.onclick = function() { selectEntry(entry.id); };
             div.ondblclick = function() { 
                 var newWord = prompt('重命名：', entry.word);
@@ -1200,7 +1258,6 @@ function updateEditor() {
     var contentArea = document.getElementById('winContent');
     var statusEl = document.getElementById('winStatus');
     var wordCount = document.getElementById('winWordCount');
-    var deleteBtn = document.getElementById('winDelete');
     if (entry) {
         wordInput.value = entry.word || '';
         catSelect.value = entry.category || '术语概念';
@@ -1208,7 +1265,6 @@ function updateEditor() {
         contentArea.value = entry.content || '';
         statusEl.textContent = '已选择：' + entry.word;
         wordCount.textContent = (entry.content || '').length + ' 字';
-        deleteBtn.style.display = 'inline-block';
     } else {
         wordInput.value = '';
         catSelect.value = '术语概念';
@@ -1216,7 +1272,6 @@ function updateEditor() {
         contentArea.value = '';
         statusEl.textContent = '请选择一个词条';
         wordCount.textContent = '0 字';
-        deleteBtn.style.display = 'none';
     }
 }
 function saveNode() {
@@ -1329,8 +1384,6 @@ document.getElementById('winAddEntry').onclick = function() {
     document.getElementById('winWord').focus();
 };
 document.getElementById('winRefresh').onclick = function() { renderTree(); updateEditor(); };
-document.getElementById('winSave').onclick = saveNode;
-document.getElementById('winDelete').onclick = deleteNode;
 document.getElementById('winSearch').oninput = function() {
     var keyword = this.value.trim().toLowerCase();
     var container = document.getElementById('dictionaryTree');
@@ -1354,53 +1407,41 @@ document.getElementById('winSearch').oninput = function() {
         container.appendChild(div);
     });
 };
-var saveTimer = null;
-document.getElementById('winContent').oninput = function() {
-    var entry = getDictionaryEntry(selectedId);
-    if (entry) {
-        entry.content = this.value;
-        document.getElementById('winWordCount').textContent = this.value.length + ' 字';
-        document.getElementById('winStatus').textContent = '✏️ 未保存';
-        clearTimeout(saveTimer);
-        saveTimer = setTimeout(function() {
-            saveDictionaryData();
-            document.getElementById('winStatus').textContent = '✅ 已保存';
-            setTimeout(function() { document.getElementById('winStatus').textContent = '已保存'; }, 1000);
-        }, 500);
+// ===== 实时保存：词条名 / 释义 / 正文改动后自动保存，状态栏显示已保存 / 未保存 =====
+(function bindDictionaryAutoSave() {
+    var timer = null;
+    function setState(saved) {
+        var label = document.getElementById('winStatus');
+        var dot = document.getElementById('winSaveDot');
+        if (label) label.textContent = saved ? '已保存' : '未保存';
+        if (dot) {
+            if (saved) dot.classList.remove('is-unsaved');
+            else dot.classList.add('is-unsaved');
+            dot.title = saved ? '已保存' : '未保存';
+        }
     }
-};
-document.getElementById('winWord').oninput = function() {
-    var entry = getDictionaryEntry(selectedId);
-    if (entry && this.value.trim()) {
-        entry.word = this.value.trim();
-        clearTimeout(saveTimer);
-        saveTimer = setTimeout(function() {
-            saveDictionaryData();
-            renderTree();
-        }, 500);
+    function scheduleSave() {
+        var wordEl = document.getElementById('winWord');
+        // 没有选中词条时，只有填了词条名才允许自动新建
+        if (!selectedId && (!wordEl || !wordEl.value.trim())) return;
+        setState(false);
+        if (timer) clearTimeout(timer);
+        timer = setTimeout(function() { saveNode(); setState(true); }, 400);
     }
-};
-document.getElementById('winMeaning').oninput = function() {
-    var entry = getDictionaryEntry(selectedId);
-    if (entry) {
-        entry.meaning = this.value.trim();
-        clearTimeout(saveTimer);
-        saveTimer = setTimeout(function() {
-            saveDictionaryData();
-        }, 500);
-    }
-};
-document.getElementById('winCategory').onchange = function() {
-    var entry = getDictionaryEntry(selectedId);
-    if (entry) {
-        entry.category = this.value;
-        clearTimeout(saveTimer);
-        saveTimer = setTimeout(function() {
-            saveDictionaryData();
-            renderTree();
-        }, 500);
-    }
-};
+    ['winWord', 'winMeaning', 'winContent'].forEach(function (id) {
+        var el = document.getElementById(id);
+        if (!el) return;
+        el.addEventListener('input', function () {
+            if (id === 'winContent') {
+                var wc = document.getElementById('winWordCount');
+                if (wc) wc.textContent = el.value.length + ' 字';
+            }
+            scheduleSave();
+        });
+    });
+    var catEl = document.getElementById('winCategory');
+    if (catEl) catEl.addEventListener('change', scheduleSave);
+})();
 document.addEventListener('keydown', function(e) {
     if ((e.ctrlKey || e.metaKey) && e.key === 's') { e.preventDefault(); saveNode(); }
 });
@@ -1515,16 +1556,12 @@ console.log('词典窗口已打开');
     ${categoriesOptions}
 </select>
 </div>
-<div class="actions">
-<button class="save-btn" id="winSave">💾 保存</button>
-<button class="delete-btn" id="winDelete">🗑 删除</button>
-</div>
 </div>
 <div class="dictionary-editor-meaning">
 <input type="text" id="winMeaning" placeholder="简短释义...">
 </div>
 <textarea id="winContent" class="dictionary-editor-content" placeholder="详细内容..."></textarea>
-<div class="dictionary-status-bar"><span id="winWordCount">0 字</span><span id="winStatus">已就绪</span></div>
+<div class="dictionary-status-bar"><span id="winWordCount">0 字</span><span style="position:relative;display:inline-flex;align-items:center;"><span id="winStatus">已保存</span><span id="winSaveDot" class="status-dot" title="已保存"></span></span></div>
 </div>
 </div>
 <script>

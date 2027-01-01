@@ -958,33 +958,391 @@ function restartAutoBackup() {
     autoBackupTimer = setInterval(function () { performBackup('auto'); }, ms);
 }
 
-// 备份历史（增量模式）
-function showBackupLog() {
-    if (!(window.electron && window.electron.readBackupLog)) return;
-    window.electron.readBackupLog(appSettings.backup.path).then(function (res) {
-        var entries = (res && res.entries) || [];
-        var rows = entries.length ? entries.map(function (e) {
-            var add = e.added || 0, del = e.removed || 0;
-            var changes = (e.changes || []).slice(0, 8).map(function (c) {
-                return '<div style="font-size:12px; color:#666; padding:2px 0;">· ' + escapeHtml(c.file) + ' <span style="color:#1f7a3f;">+' + (c.added || 0) + '</span> <span style="color:#c62828;">-' + (c.removed || 0) + '</span></div>';
-            }).join('');
-            return '<div style="padding:10px 12px; border-bottom:1px solid rgba(0,0,0,0.06);">' +
-                '<div style="display:flex; justify-content:space-between; font-size:13px;"><span>' + escapeHtml(e.label || e.time) + '</span>' +
-                '<span><span style="color:#1f7a3f;">+' + add + '</span> / <span style="color:#c62828;">-' + del + '</span></span></div>' +
-                '<div style="font-size:11px; color:#888;">' + (e.files || 0) + ' 个文件' + (e.books ? ' · ' + e.books + ' 本书' : '') + '</div>' +
-                changes + '</div>';
-        }).join('') : '<div style="padding:20px; color:#888; font-size:13px;">还没有增量备份记录。开启「增量备份」并备份一次后，这里会记录每次改动的新增 / 删除行数。</div>';
+// ============================================================
+// 备份历史 · 版本对比面板
+// 入口仍是设置 → 备份 →「查看备份历史」（showBackupLog），面板改成三栏：
+//   左：记录列表（每条带「下载」）  中：该版本相对上一版本的真实差异  右：上一版本（原版本）全文
+// 内容来源见 collectChapterVersionRecords / collectGitBackupRecords
+// ============================================================
 
-        var html = '<div id="backupLogModal" style="position:fixed; inset:0; background:rgba(15,23,42,0.4); z-index:100001; display:flex; align-items:center; justify-content:center;">' +
-            '<div style="width:min(620px, 92vw); max-height:78vh; background:#fff; border-radius:14px; box-shadow:0 24px 60px rgba(15,23,42,0.3); display:flex; flex-direction:column; overflow:hidden;">' +
-            '<div style="display:flex; justify-content:space-between; align-items:center; padding:14px 18px; border-bottom:1px solid rgba(0,0,0,0.08);">' +
-            '<strong style="font-size:15px;">备份历史（增量）</strong><button id="backupLogClose" style="background:none;border:none;font-size:18px;cursor:pointer;">✕</button></div>' +
-            '<div style="flex:1; overflow-y:auto;">' + rows + '</div></div></div>';
-        document.body.insertAdjacentHTML('beforeend', html);
-        var modal = document.getElementById('backupLogModal');
-        modal.addEventListener('click', function (e) { if (e.target === modal) modal.remove(); });
-        document.getElementById('backupLogClose').onclick = function () { modal.remove(); };
+// 图标统一用项目自绘 SVG（WPS.icon），没有图标系统时退回纯文字
+function backupLogIcon(name, fallback) {
+    if (typeof WPS !== 'undefined' && WPS.icon) {
+        try { return WPS.icon(name); } catch (e) {}
+    }
+    return fallback || '';
+}
+
+// 章节历史快照存的是 HTML，比对 / 下载前先转成纯文本
+function backupLogHtmlToText(html) {
+    var raw = String(html == null ? '' : html);
+    if (!raw) return '';
+    if (typeof ChapterHistory !== 'undefined' && ChapterHistory.htmlToText) {
+        try { return ChapterHistory.htmlToText(raw); } catch (e) {}
+    }
+    // 兜底：简单去标签
+    var div = document.createElement('div');
+    div.innerHTML = raw.replace(/<\s*br\s*\/?>/gi, '\n');
+    var blocks = div.querySelectorAll('p,div,h1,h2,h3,li');
+    for (var i = 0; i < blocks.length; i++) blocks[i].appendChild(document.createTextNode('\n'));
+    return (div.textContent || '').replace(/\n{3,}/g, '\n\n').trim();
+}
+
+// 真实的行级 diff（LCS），返回 [{ type: 'same' | 'add' | 'del', text }]
+// 文本过大时退化成「整段替换」，避免 DP 把界面算卡死
+function diffBackupLines(oldText, newText) {
+    var a = String(oldText == null ? '' : oldText).split('\n');
+    var b = String(newText == null ? '' : newText).split('\n');
+    var ops = [];
+
+    // 先掐掉公共前缀 / 后缀，DP 只算中间真正变了的部分
+    var start = 0;
+    while (start < a.length && start < b.length && a[start] === b[start]) start++;
+    var endA = a.length, endB = b.length;
+    while (endA > start && endB > start && a[endA - 1] === b[endB - 1]) { endA--; endB--; }
+
+    for (var s = 0; s < start; s++) ops.push({ type: 'same', text: a[s] });
+
+    var midA = a.slice(start, endA);
+    var midB = b.slice(start, endB);
+    var n = midA.length, m = midB.length;
+
+    if (n * m > 4000000) {
+        // 太大：整段删除 + 整段新增，仍然是真实比对结果
+        if (n) ops.push({ type: 'del', text: midA.join('\n') });
+        if (m) ops.push({ type: 'add', text: midB.join('\n') });
+    } else {
+        var i, j;
+        var dp = [];
+        for (i = 0; i <= n; i++) dp.push(new Uint32Array(m + 1));
+        for (i = n - 1; i >= 0; i--) {
+            for (j = m - 1; j >= 0; j--) {
+                dp[i][j] = midA[i] === midB[j]
+                    ? dp[i + 1][j + 1] + 1
+                    : Math.max(dp[i + 1][j], dp[i][j + 1]);
+            }
+        }
+        i = 0; j = 0;
+        while (i < n && j < m) {
+            if (midA[i] === midB[j]) { ops.push({ type: 'same', text: midA[i] }); i++; j++; }
+            else if (dp[i + 1][j] >= dp[i][j + 1]) { ops.push({ type: 'del', text: midA[i] }); i++; }
+            else { ops.push({ type: 'add', text: midB[j] }); j++; }
+        }
+        while (i < n) { ops.push({ type: 'del', text: midA[i] }); i++; }
+        while (j < m) { ops.push({ type: 'add', text: midB[j] }); j++; }
+    }
+
+    for (var e = endA; e < a.length; e++) ops.push({ type: 'same', text: a[e] });
+    return ops;
+}
+
+// 把连续的同类行合成一块，减少 DOM 节点
+function groupBackupDiff(ops) {
+    var groups = [];
+    for (var i = 0; i < ops.length; i++) {
+        var last = groups[groups.length - 1];
+        if (last && last.type === ops[i].type) last.lines.push(ops[i].text);
+        else groups.push({ type: ops[i].type, lines: [ops[i].text] });
+    }
+    return groups;
+}
+
+// 左栏记录来源 1：localStorage 里的章节历史快照 chapter_versions_<书>_<章>
+// 每章按时间升序连成链，prev 指向上一条，即「上一版本」
+function collectChapterVersionRecords(records) {
+    var prefix = 'chapter_versions_';
+    var bookNames = {};
+    var chapterNames = {};
+    if (typeof books !== 'undefined' && books) {
+        for (var i = 0; i < books.length; i++) {
+            var bk = books[i];
+            var bid = String(bk.id);
+            bookNames[bid] = bk.title || '未命名书籍';
+            var vols = bk.volumes || [];
+            for (var v = 0; v < vols.length; v++) {
+                var chs = vols[v].chapters || [];
+                for (var c = 0; c < chs.length; c++) {
+                    chapterNames[bid + '|' + String(chs[c].id)] = chs[c].title || '未命名章节';
+                }
+            }
+        }
+    }
+
+    var keys = [];
+    for (var k = 0; k < localStorage.length; k++) {
+        var key = localStorage.key(k);
+        if (key && key.indexOf(prefix) === 0) keys.push(key);
+    }
+
+    for (var ki = 0; ki < keys.length; ki++) {
+        var rest = keys[ki].slice(prefix.length);
+        var sep = rest.indexOf('_');
+        var bookId = sep >= 0 ? rest.slice(0, sep) : rest;
+        var chapterId = sep >= 0 ? rest.slice(sep + 1) : '';
+        var list = null;
+        try { list = JSON.parse(localStorage.getItem(keys[ki]) || '[]'); } catch (e) { list = null; }
+        if (!list || !list.length) continue;
+
+        var vers = list.slice().sort(function (x, y) { return (x.t || 0) - (y.t || 0); });
+        var prevRec = null;
+        for (var vi = 0; vi < vers.length; vi++) {
+            var item = vers[vi];
+            var text = backupLogHtmlToText(item.content);
+            var rec = {
+                source: 'chapter',
+                t: item.t || 0,
+                timeText: item.time || (item.t ? new Date(item.t).toLocaleString() : ''),
+                bookTitle: bookNames[bookId] || '其他',
+                title: item.title || chapterNames[bookId + '|' + chapterId] || '未命名章节',
+                text: text,
+                words: item.words || text.replace(/\s/g, '').length,
+                prev: prevRec
+            };
+            records.push(rec);
+            prevRec = rec;
+        }
+    }
+}
+
+// 左栏记录来源 2：增量备份日志（<备份根>/.wpsgit/log.json）
+// 日志里只有每个文件的新增 / 删除行数，没有全文，因此 text 置 null 走降级展示
+function collectGitBackupRecords(entries, records) {
+    if (!entries || !entries.length) return;
+    var list = entries.slice().sort(function (x, y) {
+        return new Date(x.time || 0).getTime() - new Date(y.time || 0).getTime();
     });
+    var prevRec = null;
+    for (var i = 0; i < list.length; i++) {
+        var e = list[i];
+        var timeText = e.label || (e.time ? new Date(e.time).toLocaleString() : '');
+        var rec = {
+            source: 'git',
+            t: new Date(e.time || 0).getTime() || 0,
+            timeText: timeText,
+            title: '增量备份',
+            bookTitle: '',
+            text: null,
+            files: e.files || 0,
+            books: e.books || 0,
+            added: e.added || 0,
+            removed: e.removed || 0,
+            changes: e.changes || [],
+            prev: prevRec
+        };
+        records.push(rec);
+        prevRec = rec;
+    }
+}
+
+// 下载该版本全文：Blob + 临时 <a download>
+function backupVersionFileName(rec) {
+    var base = (rec.title || '未命名') + '_' + (rec.timeText || '');
+    base = base.replace(/[\\/:*?"<>|\r\n\t]/g, '-').replace(/\s+/g, ' ').trim();
+    if (base.length > 80) base = base.slice(0, 80);
+    return base + '.txt';
+}
+
+function downloadBackupVersionText(rec) {
+    if (!rec || typeof rec.text !== 'string') {
+        if (typeof wpsToast === 'function') wpsToast('这条备份记录没有保存全文，无法下载', 'warn');
+        return;
+    }
+    var blob = new Blob([rec.text], { type: 'text/plain;charset=utf-8' });
+    var url = URL.createObjectURL(blob);
+    var link = document.createElement('a');
+    link.href = url;
+    link.download = backupVersionFileName(rec);
+    link.style.display = 'none';
+    document.body.appendChild(link);
+    link.click();
+    setTimeout(function () {
+        URL.revokeObjectURL(url);
+        if (link.parentNode) link.parentNode.removeChild(link);
+    }, 500);
+}
+
+// 入口：设置 → 备份 →「查看备份历史」
+function showBackupLog() {
+    var records = [];
+    collectChapterVersionRecords(records);
+
+    function done(gitEntries) {
+        collectGitBackupRecords(gitEntries || [], records);
+        renderBackupLogPanel(records);
+    }
+
+    if (window.electron && window.electron.readBackupLog) {
+        window.electron.readBackupLog(appSettings.backup.path).then(function (res) {
+            done((res && res.entries) || []);
+        }).catch(function () { done([]); });
+    } else {
+        done([]);
+    }
+}
+
+function renderBackupLogPanel(records) {
+    var old = document.getElementById('backupLogModal');
+    if (old) old.remove();
+
+    records.sort(function (x, y) { return y.t - x.t; });
+    var total = records.length;
+    if (records.length > 400) records = records.slice(0, 400); // 只渲染最近的 400 条，避免一次铺几千行
+
+    var rows = records.map(function (r, i) {
+        var tag = r.source === 'git' ? '备份记录' : '章节版本';
+        var desc = r.source === 'git'
+            ? (r.files || 0) + ' 个文件 · +' + r.added + ' / -' + r.removed
+            : r.bookTitle + ' · ' + r.words + ' 字';
+        var action = (typeof r.text === 'string')
+            ? '<button type="button" class="wps-bk-dl" data-idx="' + i + '">下载</button>'
+            : '<span class="wps-bk-nodl">无全文</span>';
+        return '<div class="wps-bk-row" data-idx="' + i + '">' +
+            '<div class="wps-bk-row-main">' +
+            '<div class="wps-bk-row-time">' + escapeHtml(r.timeText || '时间未知') +
+            '<span class="wps-bk-tag">' + tag + '</span></div>' +
+            '<div class="wps-bk-row-desc">' + escapeHtml(desc) + '</div>' +
+            '</div>' + action + '</div>';
+    }).join('');
+
+    var emptyHtml = '<div class="wps-bk-empty">还没有备份 / 版本记录。<br>' +
+        '开启「增量备份」并备份一次，或在编辑器里保存章节（会自动记录章节历史快照）后，这里就会出现可对比的记录。</div>';
+
+    var html = '<div id="backupLogModal" class="wps-bk-modal">' +
+        '<div class="wps-bk-panel">' +
+        '<div class="wps-bk-head">' +
+        '<div class="wps-bk-title">' + backupLogIcon('history') + '备份历史 · 版本对比' +
+        '<span class="wps-bk-note">共 ' + total + ' 条记录' + (total > records.length ? '（只显示最近 ' + records.length + ' 条）' : '') + '</span></div>' +
+        '<button type="button" class="wps-bk-close" id="backupLogClose">' + backupLogIcon('x') + '</button>' +
+        '</div>' +
+        '<div class="wps-bk-cols">' +
+        '<div class="wps-bk-col wps-bk-col-list">' +
+        '<div class="wps-bk-col-head"><span>记录</span><span class="wps-bk-col-extra">' + records.length + '</span></div>' +
+        '<div class="wps-bk-col-body"><div class="wps-bk-list">' + (rows || emptyHtml) + '</div></div>' +
+        '</div>' +
+        '<div class="wps-bk-col wps-bk-col-mid">' +
+        '<div class="wps-bk-col-head wps-bk-mid-head"><span>差异</span><span class="wps-bk-col-extra">相对上一版本</span></div>' +
+        '<div class="wps-bk-col-body wps-bk-text wps-bk-mid-body">' +
+        '<div class="wps-bk-hint">左侧选一条记录，这里显示它相对上一版本的真实差异：绿色背景是新增，红色删除线是删除。</div></div>' +
+        '</div>' +
+        '<div class="wps-bk-col wps-bk-col-right">' +
+        '<div class="wps-bk-col-head wps-bk-right-head"><span>原版本</span><span class="wps-bk-col-extra"></span></div>' +
+        '<div class="wps-bk-col-body wps-bk-text wps-bk-right-body">' +
+        '<div class="wps-bk-hint">这里显示上一版本的原文，用来对照。</div></div>' +
+        '</div>' +
+        '</div></div></div>';
+
+    document.body.insertAdjacentHTML('beforeend', html);
+
+    var modal = document.getElementById('backupLogModal');
+    var closeBtn = document.getElementById('backupLogClose');
+    modal.addEventListener('click', function (e) { if (e.target === modal) modal.remove(); });
+    if (closeBtn) closeBtn.onclick = function () { modal.remove(); };
+
+    bindBackupLogPanel(modal, records);
+}
+
+function bindBackupLogPanel(panel, records) {
+    if (!panel) return;
+    var listEl = panel.querySelector('.wps-bk-list');
+    var midHead = panel.querySelector('.wps-bk-mid-head');
+    var midBody = panel.querySelector('.wps-bk-mid-body');
+    var rightHead = panel.querySelector('.wps-bk-right-head');
+    var rightBody = panel.querySelector('.wps-bk-right-body');
+
+    function setHead(el, label, extra) {
+        if (!el) return;
+        el.innerHTML = '<span>' + escapeHtml(label) + '</span>' +
+            '<span class="wps-bk-col-extra">' + escapeHtml(extra || '') + '</span>';
+    }
+
+    function select(index) {
+        var rec = records[index];
+        if (!rec) return;
+        var rows = listEl.querySelectorAll('.wps-bk-row');
+        for (var i = 0; i < rows.length; i++) {
+            if (i === index) rows[i].classList.add('active');
+            else rows[i].classList.remove('active');
+        }
+
+        var prev = rec.prev || null;
+
+        // 增量备份记录：只有增删行数统计，没有全文 → 明确说明并降级
+        if (rec.source === 'git') {
+            setHead(midHead, '差异', '增量备份记录');
+            var changeRows = (rec.changes || []).slice(0, 80).map(function (c) {
+                return '<div class="wps-bk-change">' + escapeHtml(c.file || '') +
+                    ' <span class="wps-bk-plus">+' + (c.added || 0) + '</span>' +
+                    ' <span class="wps-bk-minus">-' + (c.removed || 0) + '</span></div>';
+            }).join('');
+            midBody.innerHTML = '<div class="wps-bk-hint">增量备份日志只保存每个文件的新增 / 删除行数，没有保存全文，所以无法逐字比对。 ' +
+                '合计新增 ' + rec.added + ' 行、删除 ' + rec.removed + ' 行。</div>' +
+                (changeRows || '<div class="wps-bk-hint">这次备份没有记录到具体文件的改动。</div>');
+            setHead(rightHead, '原版本', rec.prev ? rec.prev.timeText : '无');
+            rightBody.innerHTML = '<div class="wps-bk-hint">这条记录没有保存全文，右栏没有可对照的原文。</div>';
+            return;
+        }
+
+        // 章节版本：与同章节的上一条快照做真实行级 diff
+        var prevText = prev ? (prev.text || '') : '';
+        var ops = diffBackupLines(prevText, rec.text || '');
+        var addedLines = 0, removedLines = 0;
+        for (var o = 0; o < ops.length; o++) {
+            if (ops[o].type === 'add') addedLines++;
+            else if (ops[o].type === 'del') removedLines++;
+        }
+
+        setHead(midHead, '差异', '+' + addedLines + ' / -' + removedLines + ' 行');
+
+        var hint = prev
+            ? ''
+            : '<div class="wps-bk-hint">这是该「' + escapeHtml(rec.title) + '」保存的最早版本，没有更早的版本可以对比，下面全部按新增显示。</div>';
+
+        if (addedLines === 0 && removedLines === 0) {
+            midBody.innerHTML = hint + '<div class="wps-bk-hint">这条记录与上一版本内容完全一样，没有改动。</div>';
+        } else {
+            var groups = groupBackupDiff(ops);
+            var html = '';
+            var rendered = 0;
+            for (var g = 0; g < groups.length; g++) {
+                var cls = groups[g].type === 'add' ? 'wps-bk-diff-add'
+                    : (groups[g].type === 'del' ? 'wps-bk-diff-del' : 'wps-bk-diff-same');
+                var text = groups[g].lines.join('\n');
+                if (rendered > 20000) { html += '<div class="wps-bk-hint">内容过长，后面的部分没有展开。</div>'; break; }
+                html += '<div class="' + cls + '">' + escapeHtml(text) + '</div>';
+                rendered += groups[g].lines.length;
+            }
+            midBody.innerHTML = hint + html;
+        }
+
+        if (prev) {
+            setHead(rightHead, '原版本', (prev.timeText || '') + ' · ' + (prev.words || 0) + ' 字');
+            rightBody.innerHTML = '<div class="wps-bk-prev">' +
+                (prev.text ? escapeHtml(prev.text) : '<span class="wps-bk-hint-inline">上一版本内容为空</span>') + '</div>';
+        } else {
+            setHead(rightHead, '原版本', '无');
+            rightBody.innerHTML = '<div class="wps-bk-hint">没有上一版本，右栏没有可对照的原文。</div>';
+        }
+    }
+
+    if (listEl) {
+        // 事件委托：点「下载」只下载，不触发整行选中
+        listEl.addEventListener('click', function (e) {
+            var target = e.target;
+            if (!target || !target.closest) return;
+            var dl = target.closest('.wps-bk-dl');
+            if (dl) {
+                e.stopPropagation();
+                var di = parseInt(dl.getAttribute('data-idx'), 10);
+                downloadBackupVersionText(records[di]);
+                return;
+            }
+            var row = target.closest('.wps-bk-row');
+            if (!row) return;
+            select(parseInt(row.getAttribute('data-idx'), 10));
+        });
+    }
+
+    if (records.length) select(0);
 }
 
 function decryptBackupFolderFlow() {

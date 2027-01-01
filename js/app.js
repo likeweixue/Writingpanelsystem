@@ -458,11 +458,25 @@ function initWindowControls() {
     var minBtn = document.getElementById('winMinBtn');
     var maxBtn = document.getElementById('winMaxBtn');
     var closeBtn = document.getElementById('winCloseBtn');
-    if (!controls || !minBtn || !maxBtn || !closeBtn) return;
+    if (!minBtn || !maxBtn || !closeBtn) return;
+
+    // 关闭按钮不依赖 electron 也要绑定：浏览器预览下同样能走退出确认流程
+    // 不再直接退出：先弹「保存进度 + 备份」确认框（闭关时仍走原拦截逻辑）
+    closeBtn.onclick = function () {
+        if (quitting) { quitWindowNow(); return; }
+        // 闭关中：保持原样，交给主进程拦截并提示「闭关中不能关闭窗口」
+        if (typeof seclusionActive !== 'undefined' && seclusionActive && controls && controls.close) {
+            controls.close();
+            return;
+        }
+        openQuitConfirm();
+    };
+
+    // 最小化 / 最大化依赖主进程，没有 electron 时不绑定
+    if (!controls) return;
 
     minBtn.onclick = function () { controls.minimize(); };
     maxBtn.onclick = function () { controls.toggleMaximize(); };
-    closeBtn.onclick = function () { controls.close(); };
 
     function applyMaximized(maximized) {
         maxBtn.classList.toggle('is-max', !!maximized);
@@ -471,6 +485,212 @@ function initWindowControls() {
 
     controls.isMaximized().then(applyMaximized);
     controls.onMaximizedChange(applyMaximized);
+}
+
+// ========== 退出确认框：保存进度 → 备份数据 → 成功动画 ==========
+// 模块级标志：true 表示用户已确认退出，用于绕过本拦截逻辑直接关窗
+var quitting = false;
+var quitRunning = false;      // 保存/备份是否还在进行
+var quitPendingExit = false;  // 进度未完成时用户就点了「退出」，等进度跑完再关
+var quitState = { save: 'idle', backup: 'idle' };  // idle / running / done / fail / skip
+var quitMsg = { save: '', backup: '' };
+
+// 真正执行关窗：Electron 下调 windowControls.close，浏览器里降级为 window.close
+function quitWindowNow() {
+    quitting = true;
+    removeQuitConfirm();
+    var controls = window.electron && window.electron.windowControls;
+    if (controls && controls.close) { controls.close(); return; }
+    try { window.close(); } catch (e) {}
+}
+
+// 绘制一个小对勾（自绘 SVG，不依赖 emoji / 贴图）
+function quitCheckSvg() {
+    return '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true">' +
+        '<path d="M4.5 12.5l5 5 10-11" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+}
+
+// 成功动效：蓝色圆圈 + 对勾，靠 stroke-dasharray / dashoffset 动画画出来
+function quitSuccessSvg() {
+    return '<svg class="quit-success-svg" viewBox="0 0 72 72" width="72" height="72" aria-hidden="true">' +
+        '<circle class="quit-success-ring" cx="36" cy="36" r="31" fill="none" stroke-width="3" stroke-linecap="round"/>' +
+        '<path class="quit-success-check" d="M22 37.5l11 10.5 17-20" fill="none" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>' +
+        '</svg>';
+}
+
+function quitStepHtml(key, label) {
+    return '<div class="quit-step" id="quitStep-' + key + '">' +
+        '<span class="quit-step-label">' + label + '</span>' +
+        '<span class="quit-step-status" id="quitStatus-' + key + '">未开始</span>' +
+        '<span class="quit-step-check" id="quitCheck-' + key + '">' + quitCheckSvg() + '</span>' +
+        '</div>';
+}
+
+// 更新某一步的状态（同时写状态表，便于弹窗关掉再打开时还原）
+function setQuitStepState(key, status, msg) {
+    quitState[key] = status;
+    quitMsg[key] = msg || '';
+    var step = document.getElementById('quitStep-' + key);
+    var statusEl = document.getElementById('quitStatus-' + key);
+    if (!step || !statusEl) return;
+    step.className = 'quit-step is-' + status;
+    if (status === 'running') statusEl.textContent = '进行中…';
+    else if (status === 'done') statusEl.textContent = '已完成';
+    else if (status === 'fail') statusEl.textContent = '失败：' + (msg || '未知错误');
+    else if (status === 'skip') statusEl.textContent = msg || '已跳过';
+    else statusEl.textContent = '未开始';
+}
+
+function openQuitConfirm() {
+    if (document.getElementById('quitMask')) return;
+
+    var html = '<div class="quit-card" role="dialog" aria-modal="true" aria-label="退出确认">' +
+        '<div class="quit-head">确定要退出写作面板系统吗？</div>' +
+        '<div class="quit-body">' +
+            '<div class="quit-steps">' +
+                quitStepHtml('save', '保存进度') +
+                quitStepHtml('backup', '备份数据') +
+            '</div>' +
+            '<div class="quit-anim">' + quitSuccessSvg() + '</div>' +
+        '</div>' +
+        '<div class="quit-tip" id="quitTip"></div>' +
+        '<div class="quit-foot">' +
+            '<button type="button" class="quit-btn" id="quitCancelBtn">取消</button>' +
+            '<button type="button" class="quit-btn is-primary" id="quitExitBtn">退出</button>' +
+        '</div>' +
+        '</div>';
+
+    var mask = document.createElement('div');
+    mask.className = 'quit-mask';
+    mask.id = 'quitMask';
+    mask.innerHTML = html;
+    document.body.appendChild(mask);
+
+    document.getElementById('quitCancelBtn').onclick = function () { removeQuitConfirm(); };
+    document.getElementById('quitExitBtn').onclick = function () { onQuitExitClick(this); };
+
+    // 还原已完成的状态：弹窗关掉再打开时不再重复跑一遍
+    setQuitStepState('save', quitState.save, quitMsg.save);
+    setQuitStepState('backup', quitState.backup, quitMsg.backup);
+    if (quitState.save === 'done' && quitState.backup !== 'fail' && quitState.backup !== 'running') {
+        mask.className = 'quit-mask is-done';
+    }
+    if (quitRunning) {
+        document.getElementById('quitTip').textContent = '正在保存并备份，请稍候…';
+        return;
+    }
+    if (quitState.save === 'idle') runQuitProgress();
+}
+
+function removeQuitConfirm() {
+    var mask = document.getElementById('quitMask');
+    if (mask) mask.parentNode.removeChild(mask);
+}
+
+// 串行：先保存进度，再备份数据；每步都更新状态
+function runQuitProgress() {
+    quitRunning = true;
+    quitPendingExit = false;
+    setQuitStepState('save', 'running');
+    // 先让「进行中」渲染出来，再执行同步的保存
+    setTimeout(function () {
+        var saveErr = doQuitSave();
+        setQuitStepState('save', saveErr ? 'fail' : 'done', saveErr);
+        setQuitStepState('backup', 'running');
+        setTimeout(function () {
+            doQuitBackup().then(function (r) {
+                if (r.skipped) setQuitStepState('backup', 'skip', r.reason);
+                else if (!r.success) setQuitStepState('backup', 'fail', r.error);
+                else setQuitStepState('backup', 'done');
+                finishQuitProgress();
+            });
+        }, 120);
+    }, 80);
+}
+
+// 第一步：保存当前章节 / 数据（复用现有保存函数）
+function doQuitSave() {
+    var err = null;
+    try {
+        if (typeof saveCurrentChapter === 'function') saveCurrentChapter();
+    } catch (e) {
+        err = (e && e.message) || '保存出错';
+    }
+    try {
+        if (typeof saveAllData === 'function') saveAllData();
+    } catch (e2) {
+        if (!err) err = (e2 && e2.message) || '保存出错';
+    }
+    return err;
+}
+
+// 第二步：备份（payload 与 js/settings.js 里 performBackup 一致，参数尽量复用现有函数）
+function doQuitBackup() {
+    var runBackup = window.electron && window.electron.runBackup;
+    if (!runBackup) {
+        return Promise.resolve({ skipped: true, reason: '浏览器预览不支持备份' });
+    }
+    var cfg = (typeof appSettings !== 'undefined' && appSettings.backup) ? appSettings.backup : {};
+    var rootPath = (cfg.path || '').trim();
+    if (!rootPath && typeof getDefaultBackupPath === 'function') {
+        try { rootPath = getDefaultBackupPath(); } catch (e) {}
+    }
+    if (!rootPath) { rootPath = './备份'; }
+    var options;
+    if (typeof backupOptions === 'function') {
+        try { options = backupOptions(); } catch (e2) {}
+    }
+    if (!options) options = { encrypt: !!cfg.encrypt, password: cfg.password || '', git: !!cfg.git };
+    var extras = [];
+    if (typeof collectBackupExtras === 'function') {
+        try { extras = collectBackupExtras(); } catch (e3) { extras = []; }
+    }
+    var payload = {
+        rootPath: rootPath,
+        books: (typeof books !== 'undefined' && books) ? books : [],
+        extras: extras,
+        options: options
+    };
+    return runBackup(payload).then(function (res) {
+        if (!res || !res.success) {
+            return { success: false, error: (res && res.error) || '未知错误' };
+        }
+        try { localStorage.setItem('last_backup_time', new Date().toISOString()); } catch (e4) {}
+        return { success: true };
+    }).catch(function (err) {
+        return { success: false, error: (err && err.message) || '备份出错' };
+    });
+}
+
+function finishQuitProgress() {
+    quitRunning = false;
+    var failed = quitState.save === 'fail' || quitState.backup === 'fail';
+    var mask = document.getElementById('quitMask');
+    if (mask && !failed) mask.className = 'quit-mask is-done';
+    var tip = document.getElementById('quitTip');
+    if (tip) {
+        tip.className = 'quit-tip' + (failed ? ' is-warn' : '');
+        tip.textContent = failed ? '数据可能未保存 / 未备份，仍要退出请点「退出」' : '保存与备份已完成';
+    }
+    if (failed && typeof wpsToast === 'function') {
+        wpsToast('退出前的保存或备份未完成，数据可能未保存', 'error');
+    }
+    // 进度没跑完时用户就点了「退出」：现在进度结束了，直接关窗
+    if (quitPendingExit) quitWindowNow();
+}
+
+function onQuitExitClick(btn) {
+    if (quitRunning) {
+        quitPendingExit = true;
+        if (btn) { btn.disabled = true; btn.textContent = '请稍候…'; }
+        var tip = document.getElementById('quitTip');
+        if (tip) {
+            tip.className = 'quit-tip';
+            tip.textContent = '正在保存并备份，请稍候…';
+        }
+        return;
+    }
+    quitWindowNow();
 }
 
 // ========== 快捷键系统 ==========

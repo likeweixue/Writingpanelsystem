@@ -363,6 +363,8 @@
             toTabBtn.onclick = function () {
                 var htmlCopy = pageUrl ? null : html;
                 win.remove();
+                // 与系统窗口标题栏一致：有原生标签页函数就用它，别再套 iframe
+                if (openNativeTab(name)) return;
                 openAsTabPage(name, htmlCopy, pageUrl ? { url: pageUrl } : null);
             };
         }
@@ -372,10 +374,10 @@
         if (toSidebarBtn) {
             toSidebarBtn.onclick = function () {
                 win.remove();
-                var sidePanel = document.getElementById('floatingToolPanel');
-                if (!sidePanel || sidePanel.getAttribute('data-tool') !== meta.tool) {
-                    if (typeof openToolSidebar === 'function') openToolSidebar(meta.tool);
-                }
+                // 与系统窗口标题栏同一套规则：优先原生侧栏，开不出来就退回该工具的标签页
+                if (openNativeSidebar(name)) return;
+                if (openNativeTab(name)) return;
+                if (typeof openToolSidebar === 'function') openToolSidebar(meta.tool);
             };
         }
 
@@ -536,8 +538,80 @@
     }
 
     // ===================== 面板窗口 → 主窗口的消息 =====================
-    // 面板窗口标题栏上的「在标签页中打开 / 折叠为侧栏小窗」会 postMessage 过来，
-    // 协议：{ type: 'wps-panel-to-tab' | 'wps-panel-to-sidebar', name, url }
+    // 面板名 → 它自己的「标签页」打开函数（名字不规律，只能显式列出来）
+    // 命中就用该工具原生整页渲染；没登记的面板才退回 openAsTabPage 的 iframe 标签页。
+    var TAB_OPENER = {
+        namegen: 'openNameGenPanel',
+        whiteboard: 'openWhiteboardPanel',
+        'chapter-history': 'openChapterHistoryTab'
+    };
+
+    // 面板名 → 它自己的侧栏打开函数（名字不规律，只能显式列出来）
+    var SIDEBAR_OPENER = {
+        outline: 'openOutlineSidebar',
+        characters: 'openCharacterSidebar',
+        setting: 'openSettingSidebar',
+        timeline: 'openTimelineSidebar',
+        relation: 'openRelationSidebar',
+        whiteboard: 'openWhiteboardSidebar',
+        notes: 'openNoteSidebar',
+        namegen: 'openNameGenSidebar',
+        dictionary: 'openDictionarySidebar',
+        painter: 'openPainterSidebar',
+        // 章节历史没有独立的侧栏函数，它的侧栏就是 openToolSidebar('history') 的三栏紧凑面板
+        'chapter-history': 'openChapterHistoryFloat'
+    };
+
+    /** 用该工具原生的标签页函数打开（整页渲染，不套 iframe）；没登记/失败返回 false */
+    function openNativeTab(name) {
+        var fnName = TAB_OPENER[name];
+        if (!fnName || typeof global[fnName] !== 'function') return false;
+        try {
+            global[fnName]();
+            return true;
+        } catch (e) {
+            console.warn('[PanelWindow] 打开原生标签页失败：', e);
+            return false;
+        }
+    }
+
+    /** 用该工具原生的侧栏函数打开；只有真的开出侧栏才返回 true */
+    function openNativeSidebar(name) {
+        var openerName = SIDEBAR_OPENER[name];
+        if (!openerName || typeof global[openerName] !== 'function') return false;
+        var meta = TOOL_META[name];
+        var tool = (meta && meta.tool) ? meta.tool : name;
+        var before = document.getElementById('floatingToolPanel');
+        var beforeTool = before ? before.getAttribute('data-tool') : '';
+
+        function sidebarOpen() {
+            var p = document.getElementById('floatingToolPanel');
+            return !!(p && p.getAttribute('data-tool') === tool);
+        }
+        function callOpener() {
+            var fn = global[openerName];
+            // openOutlineSidebar / openNameGenSidebar / openWhiteboardSidebar 等都是无参函数，
+            // 只认形参个数，别硬塞参数。
+            if (fn.length === 0) fn();
+            else fn(tool);
+        }
+
+        try {
+            callOpener();
+            // 原来就停在这个工具的侧栏上时，原生函数是「再点一次收起」的语义，
+            // 会把它关掉；这里再补一次，保证折叠过来后侧栏真的是打开状态。
+            if (!sidebarOpen() && beforeTool && beforeTool === tool) callOpener();
+        } catch (e) {
+            console.warn('[PanelWindow] 打开原生侧栏失败：', e);
+            return false;
+        }
+        return sidebarOpen();
+    }
+
+    /**
+     * 面板窗口标题栏上的「在标签页中打开 / 折叠为侧栏小窗」会 postMessage 过来，
+     * 协议：{ type: 'wps-panel-to-tab' | 'wps-panel-to-sidebar', name, url }
+     */
     function onPanelMessage(ev) {
         var data = ev && ev.data;
         if (!data || typeof data !== 'object') return;
@@ -545,9 +619,21 @@
         var url = (typeof data.url === 'string') ? data.url : '';
         if (!url) return;
         var name = data.name || 'panel';
-        if (data.type === 'wps-panel-to-tab') openAsTabPage(name, null, { url: url });
-        else openAsFloatingWindow(name, null, { url: url });
+
+        // 在标签页中打开：优先走该工具原生的标签页（正常整页），没有再退回 iframe 标签页
+        if (data.type === 'wps-panel-to-tab') {
+            if (openNativeTab(name)) return;
+            openAsTabPage(name, null, { url: url });
+            return;
+        }
+
+        // 折叠为侧栏小窗：回到这个工具原生的紧凑侧栏（不是把整页面板塞进小窗缩放）
+        if (openNativeSidebar(name)) return;
+        // 侧栏开不出来时不能「只关窗什么都不开」：先退回该工具的标签页，最后才用应用内浮窗
+        if (openNativeTab(name)) return;
+        openAsFloatingWindow(name, null, { url: url });
     }
+
     if (typeof global.addEventListener === 'function') {
         global.addEventListener('message', onPanelMessage);
     }

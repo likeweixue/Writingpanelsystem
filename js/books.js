@@ -532,11 +532,18 @@ function ensureBookPage(tab) {
 // 小窗当前浏览到的分卷/章节
 var dualPanelTarget = null;
 
-function openDualSidebar(volId, chId) {
+function openDualSidebar(volId, chId, force) {
     dualPanelTarget = { volId: volId, chId: chId };
-    if (typeof openToolSidebar === 'function') {
-        openToolSidebar('dual');
+    if (typeof openToolSidebar !== 'function') return;
+    // force = true：从标签页 / 浮窗「切换」过来时使用
+    // 侧栏里可能已经留着一个双开面板（例如从侧栏点「独立面板」展开的浮窗），
+    // 此时再调 openToolSidebar('dual') 会被当成「再点一次＝收起」，表现成只关不开，
+    // 所以先移除旧面板，保证这次是真的打开侧栏小窗
+    if (force) {
+        var oldPanel = document.getElementById('floatingToolPanel');
+        if (oldPanel && oldPanel.getAttribute('data-tool') === 'dual') oldPanel.remove();
     }
+    openToolSidebar('dual');
 }
 
 // 供 openToolSidebar('dual') 调用
@@ -666,6 +673,10 @@ function openDualReaderTab(bookId, volId, chId) {
         page = document.createElement('div');
         page.className = 'page dual-reader-page';
         page.setAttribute('data-page', tabId);
+        // 工具栏右侧按钮图标（与浮窗头部同一套 sprite 图标）
+        var btnIcon = function(name, fallback) {
+            return (typeof WPS !== 'undefined' && WPS.icon) ? WPS.icon(name) : fallback;
+        };
         page.innerHTML =
             '<div class="dual-reader">' +
             '<div class="dual-reader-catalog">' +
@@ -673,7 +684,14 @@ function openDualReaderTab(bookId, volId, chId) {
             '<div class="dual-reader-tree"></div>' +
             '</div>' +
             '<div class="dual-reader-main">' +
-            '<div class="dual-reader-toolbar"><span class="dual-reader-title"></span><span class="dual-reader-words"></span></div>' +
+            '<div class="dual-reader-toolbar">' +
+            '<span class="dual-reader-title" style="flex:1;min-width:0;"></span>' +
+            '<span class="dual-reader-words"></span>' +
+            '<span class="dual-reader-actions" style="display:flex;gap:2px;align-items:center;flex-shrink:0;">' +
+            '<button type="button" class="wps-panel-btn dual-reader-to-sidebar" title="折叠为侧栏小窗">' + btnIcon('panel-right', '▥') + '</button>' +
+            '<button type="button" class="wps-panel-btn dual-reader-close" title="关闭">' + btnIcon('x', '✕') + '</button>' +
+            '</span>' +
+            '</div>' +
             '<div class="dual-reader-body"></div>' +
             '</div>' +
             '</div>';
@@ -753,6 +771,19 @@ function renderDualReader(page, bookId, volId, chId) {
     // 记录当前浏览位置，切回标签页时保持
     page.setAttribute('data-vol-id', vol.id);
     page.setAttribute('data-chapter-id', ch ? ch.id : '');
+
+    // 工具栏右侧按钮：折叠为侧栏小窗 / 关闭（只有整页标签页里才有这组按钮）
+    var toSideBtn = page.querySelector('.dual-reader-to-sidebar');
+    if (toSideBtn) toSideBtn.onclick = function() {
+        var tabId = page.getAttribute('data-page');
+        if (typeof closeTab === 'function') closeTab(tabId);
+        // 等标签页切走后再打开侧栏小窗，并把当前浏览的卷 / 章带过去
+        setTimeout(function() { openDualSidebar(vol.id, ch ? ch.id : '', true); }, 60);
+    };
+    var dualCloseBtn = page.querySelector('.dual-reader-close');
+    if (dualCloseBtn) dualCloseBtn.onclick = function() {
+        if (typeof closeTab === 'function') closeTab(page.getAttribute('data-page'));
+    };
 }
 
 // 独立面板：在新窗口打开双开阅读器
@@ -942,7 +973,9 @@ function openDualFloatingWindow(bookId, volId, chId) {
     if (toSideBtn) toSideBtn.onclick = function() {
         var t = currentTarget();
         win.remove();
-        openDualSidebar(t.volId, t.chId);
+        // force=true：浮窗多半是从侧栏「独立面板」展开来的，侧栏里还留着双开面板，
+        // 不强制重开就会被当成「再点一次＝收起」，表现成只关不开
+        openDualSidebar(t.volId, t.chId, true);
     };
 
     renderDualReader(win, bookId, volId, chId);
@@ -1968,14 +2001,14 @@ function renderVolumeList() {
                 chDiv.querySelector('.chapter-rename').onclick = (function(ch) {
                     return function(e) {
                         e.stopPropagation();
-                        var newName = prompt('请输入新的章节名称', formatChapterTitle(ch.title));
-                        if (newName && newName.trim()) {
+                        // Electron 不支持 window.prompt，改用自建输入框
+                        askText('重命名章节', formatChapterTitle(ch.title), function(newName) {
                             ch.title = formatChapterTitle(newName.trim());
                             saveAllData();
                             renderVolumeList();
                             renderCurrentChapter();
                             renderBooks();
-                        }
+                        });
                     };
                 })(ch);
                 
@@ -2039,13 +2072,13 @@ function renderVolumeList() {
         volDiv.querySelector('.volume-rename').onclick = (function(vol) {
             return function(e) {
                 e.stopPropagation();
-                var newName = prompt('请输入新的分卷名称', vol.name);
-                if (newName && newName.trim()) {
+                // Electron 不支持 window.prompt，改用自建输入框
+                askText('重命名分卷', vol.name, function(newName) {
                     vol.name = newName.trim();
                     saveAllData();
                     renderVolumeList();
                     renderBooks();
-                }
+                });
             };
         })(vol);
         
@@ -2138,6 +2171,8 @@ function showChapterContextMenu(e, volId, chId) {
     menu.onclick = function(ev) {
         var btn = ev.target.closest ? ev.target.closest('button[data-act]') : null;
         if (!btn) return;
+        // 不能冒泡到 document 的「点外面就关菜单」监听，否则「移动」的二级菜单会被立刻关掉
+        ev.stopPropagation();
         var act = btn.getAttribute('data-act');
         if (act === 'move') { renderMoveVolumeMenu(menu, volId, chId); return; }
         menu.remove();
@@ -2167,6 +2202,7 @@ function renderMoveVolumeMenu(menu, volId, chId) {
     menu.onclick = function(ev) {
         var btn = ev.target.closest ? ev.target.closest('button[data-move-to]') : null;
         if (!btn) return;
+        ev.stopPropagation();
         var targetVolId = btn.getAttribute('data-move-to');
         menu.remove();
         moveChapterToVolume(volId, chId, targetVolId);
@@ -3711,7 +3747,7 @@ function batchMoveChapters() {
     var modal = document.createElement('div');
     modal.style.cssText = 'position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.5); z-index: 20000; display: flex; align-items: center; justify-content: center;';
     modal.innerHTML = 
-        '<div style="background: #fff; border-radius: 12px; padding: 24px; width: 320px; box-shadow: 0 4px 20px rgba(0,0,0,0.2);">' +
+        '<div style="background: #fff; border-radius: 0; padding: 24px; width: 320px; box-shadow: 0 4px 20px rgba(0,0,0,0.2);">' +
         '<h3 style="margin: 0 0 16px 0;">移动选中章节</h3>' +
         '<p style="margin-bottom: 12px; color: #666;">共选中 ' + selected.length + ' 个章节</p>' +
         '<label style="display: block; margin-bottom: 8px;">目标分卷：</label>' +
@@ -3947,4 +3983,44 @@ if (typeof originalSaveCurrentChapterForFee === 'function') {
         originalSaveCurrentChapterForFee();
         updateFeeDisplay();
     };
+}
+// ========== 自建文本输入框 ==========
+// Electron（和 Android WebView）都不实现 window.prompt，
+// 所有「重命名 / 新建」流程都改成这个回调式输入框。
+function askText(title, defaultValue, onOk) {
+    var mask = document.createElement('div');
+    mask.style.cssText = 'position:fixed;inset:0;z-index:21000;background:rgba(0,0,0,0.28);display:flex;align-items:center;justify-content:center;';
+    mask.innerHTML =
+        '<div style="width:340px;background:#fff;border-radius:0;padding:18px;box-shadow:0 12px 32px rgba(0,0,0,0.22);">' +
+        '<div style="font-size:14px;font-weight:600;color:#333;margin-bottom:12px;">' + escapeHtml(title) + '</div>' +
+        '<input id="wpsAskInput" type="text" style="width:100%;box-sizing:border-box;padding:9px 12px;border:1px solid #ddd;border-radius:4px;font-size:14px;outline:none;color:#333;background:#fff;">' +
+        '<div style="display:flex;gap:10px;justify-content:flex-end;margin-top:16px;">' +
+        '<button type="button" id="wpsAskCancel" style="padding:7px 16px;border:1px solid #ddd;background:#fff;border-radius:4px;font-size:13px;cursor:pointer;color:#666;">取消</button>' +
+        '<button type="button" id="wpsAskOk" style="padding:7px 16px;border:none;background:#007aff;color:#fff;border-radius:4px;font-size:13px;cursor:pointer;">确定</button>' +
+        '</div></div>';
+    document.body.appendChild(mask);
+
+    var input = mask.querySelector('#wpsAskInput');
+    input.value = (defaultValue === undefined || defaultValue === null) ? '' : defaultValue;
+
+    function close() {
+        if (mask.parentNode) mask.parentNode.removeChild(mask);
+        document.removeEventListener('keydown', onKey, true);
+    }
+    function ok() {
+        var value = input.value;
+        close();
+        if (value && value.trim()) onOk(value);
+    }
+    function onKey(e) {
+        if (e.key === 'Escape') { e.stopPropagation(); close(); }
+    }
+    mask.querySelector('#wpsAskCancel').onclick = close;
+    mask.querySelector('#wpsAskOk').onclick = ok;
+    input.addEventListener('keydown', function(e) {
+        if (e.key === 'Enter') { e.preventDefault(); ok(); }
+    });
+    mask.addEventListener('click', function(e) { if (e.target === mask) close(); });
+    document.addEventListener('keydown', onKey, true);
+    setTimeout(function() { input.focus(); input.select(); }, 30);
 }

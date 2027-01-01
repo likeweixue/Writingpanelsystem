@@ -315,7 +315,7 @@ function openChapterHistoryWindow() {
         'document.getElementById("midBody").textContent=v.text||"（空）";};' +
         'listEl.appendChild(b);});' +
         'if(V.length){listEl.firstChild.click();}' +
-        '<\\/script></body></html>';
+        '</script></body></html>';
 
     openPanelWindow({ name: 'chapter-history', html: html, width: 1180, height: 760 });
 }

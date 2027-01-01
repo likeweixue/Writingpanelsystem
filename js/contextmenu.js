@@ -312,36 +312,58 @@ function clearMark() {
 
 function openCustomColorPicker(e) {
     if (e) e.stopPropagation();
-    
+
+    // 打开系统调色盘会抢走选区，先把当前选中的文字记下来
+    var sel = window.getSelection();
+    var savedRange = (sel && sel.rangeCount > 0) ? sel.getRangeAt(0).cloneRange() : null;
+    var anchorX = (e && typeof e.clientX === 'number') ? e.clientX : 20;
+    var anchorY = (e && typeof e.clientY === 'number') ? e.clientY : 20;
+
     var input = document.createElement('input');
     input.type = 'color';
     input.value = customColor;
-    input.style.cssText = 'position:fixed;top:-9999px;left:-9999px;opacity:0;pointer-events:none;';
+    // 必须真的在视口里、且不设 pointer-events:none，Chromium 才肯弹出调色盘
+    input.style.cssText = 'position:fixed;left:' + anchorX + 'px;top:' + anchorY + 'px;' +
+        'width:1px;height:1px;padding:0;border:0;opacity:0.01;z-index:2147483647;';
     document.body.appendChild(input);
-    
+
     var removed = false;
-    
+
     function cleanup() {
         if (!removed && input.parentNode) {
             input.remove();
             removed = true;
         }
     }
-    
+
+    function restoreSelection() {
+        if (!savedRange) return;
+        try {
+            var s = window.getSelection();
+            s.removeAllRanges();
+            s.addRange(savedRange);
+        } catch (err) {}
+    }
+
     input.onchange = function() {
         customColor = this.value;
+        restoreSelection();
         applyMarkColor(customColor);
         cleanup();
         var menu = document.getElementById('customContextMenu');
         if (menu) menu.remove();
     };
-    
-    input.oncancel = function() {
-        cleanup();
-    };
-    
-    // 触发点击打开颜色选择器
-    input.click();
+
+    input.addEventListener('cancel', cleanup);
+
+    // 新版 Chromium 用 showPicker()，老版本退回 click()
+    var opened = false;
+    if (typeof input.showPicker === 'function') {
+        try { input.showPicker(); opened = true; } catch (err) { opened = false; }
+    }
+    if (!opened) {
+        try { input.click(); } catch (err) {}
+    }
     
     // 安全清理：如果用户没有选择颜色，5秒后自动清理
     setTimeout(function() {

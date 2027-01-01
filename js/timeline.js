@@ -466,7 +466,7 @@ function renderTimelinePage() {
                 <div id="timelineTree" style="flex:1;overflow-y:auto;padding:8px 4px;"></div>
                 <div style="padding:8px 12px;border-top:1px solid var(--border-color, rgba(0,0,0,0.08));font-size:11px;color:#888;display:flex;justify-content:space-between;flex-shrink:0;">
                     <span>事件: <span id="timelineNodeCount">0</span></span>
-                    <span>💡 双击重命名 · 右键菜单</span>
+                    <span>双击重命名 · 右键菜单</span>
                 </div>
                 <div id="timelineResizeHandle" style="position:absolute;right:-4px;top:0;width:6px;height:100%;cursor:ew-resize;background:transparent;z-index:10;transition:background 0.2s;"></div>
             </div>
@@ -821,15 +821,14 @@ function renderCompactTimelinePanel() {
                 <div style="flex:1;display:flex;flex-direction:column;overflow:hidden;min-width:150px;">
                     <div style="padding:6px 12px;border-bottom:1px solid var(--border-color, rgba(0,0,0,0.08));flex-shrink:0;display:flex;gap:6px;align-items:center;">
                         <input type="text" id="compactTimelineTitle" placeholder="事件名称" style="flex:1;font-size:15px;font-weight:600;border:none;background:transparent;outline:none;color:var(--text-color, #333);">
-                        <button id="compactTimelineSaveBtn" title="保存" style="background:#9b784e;color:white;border:none;border-radius:4px;cursor:pointer;font-size:11px;padding:2px 10px;">💾</button>
                     </div>
                     <div style="padding:2px 12px;border-bottom:1px solid var(--border-color, rgba(0,0,0,0.05));flex-shrink:0;display:flex;align-items:center;gap:6px;">
-                        <span style="font-size:11px;color:#888;">📅</span>
+                        <span style="font-size:11px;color:#888;">日期</span>
                         <input type="text" id="compactTimelineDate" placeholder="日期" style="flex:1;padding:2px 6px;border:1px solid var(--border-color, #ddd);border-radius:4px;font-size:12px;background:transparent;color:var(--text-color, #333);">
                     </div>
                     <textarea id="compactTimelineContent" style="flex:1;padding:10px 12px;border:none;outline:none;resize:none;font-size:13px;line-height:1.8;background:transparent;color:var(--text-color, #333);font-family:inherit;" placeholder="事件描述..."></textarea>
                     <div style="padding:3px 12px;border-top:1px solid var(--border-color, rgba(0,0,0,0.08));font-size:10px;color:#888;display:flex;justify-content:space-between;flex-shrink:0;">
-                        <span id="compactTimelineWordCount">0 字</span>
+                        <span style="display:inline-flex;align-items:center;gap:6px;"><span id="compactTimelineWordCount">0 字</span><span style="position:relative;display:inline-flex;align-items:center;"><span id="compactTimelineSaveState">已保存</span><span id="compactTimelineSaveDot" class="status-dot" title="已保存"></span></span></span>
                         <span id="compactTimelineStatus">已就绪</span>
                     </div>
                 </div>
@@ -897,9 +896,31 @@ function createCompactTimelineNode(node, depth) {
     if (node.type === 'event' && node.date) {
         var dateSpan = document.createElement('span');
         dateSpan.style.cssText = 'font-size:9px;color:#888;flex-shrink:0;margin-left:4px;';
-        dateSpan.textContent = '📅' + node.date;
+        dateSpan.textContent = node.date;
         header.appendChild(dateSpan);
     }
+    // 每行最右边的删除：红色文字，鼠标移上去才显示，避免列表太挤
+    var rowDelete = document.createElement('span');
+    rowDelete.className = 'compact-timeline-delete';
+    rowDelete.textContent = '删除';
+    rowDelete.style.cssText = 'font-size:10px;color:#dc3545;flex-shrink:0;margin-left:6px;cursor:pointer;display:none;';
+    rowDelete.onclick = function(e) {
+        e.stopPropagation();
+        if (!confirm('确定删除「' + (node.name || '未命名') + '」及其子项吗？')) return;
+        var removeIds = [node.id];
+        (function collect(pid) {
+            timelineData.nodes.forEach(function(n) {
+                if (n.parentId === pid) { removeIds.push(n.id); collect(n.id); }
+            });
+        })(node.id);
+        timelineData.nodes = timelineData.nodes.filter(function(n) { return removeIds.indexOf(n.id) === -1; });
+        if (removeIds.indexOf(timelineData.selectedId) !== -1) timelineData.selectedId = null;
+        saveTimelineData();
+        renderCompactTimelineTree();
+    };
+    header.appendChild(rowDelete);
+    header.addEventListener('mouseenter', function() { rowDelete.style.display = 'inline'; });
+    header.addEventListener('mouseleave', function() { rowDelete.style.display = 'none'; });
     header.onclick = function(e) {
         if (toggle.contains(e.target)) return;
         timelineData.selectedId = node.id;
@@ -1103,7 +1124,7 @@ function bindCompactTimelineEvents() {
             updateTimelineEditor();
             renderCompactTimelineTree();
             updateCompactTimelineEditor();
-            document.getElementById('compactTimelineStatus').textContent = '✅ 已保存';
+            document.getElementById('compactTimelineSaveState').textContent = '已保存';
             setTimeout(function() {
                 document.getElementById('compactTimelineStatus').textContent = '已就绪';
             }, 1500);
@@ -1135,21 +1156,28 @@ function bindCompactTimelineEvents() {
     var dateInput = document.getElementById('compactTimelineDate');
     var contentArea = document.getElementById('compactTimelineContent');
     var saveTimer = null;
+    function setCompactSaveState(saved) {
+        var label = document.getElementById('compactTimelineSaveState');
+        var dot = document.getElementById('compactTimelineSaveDot');
+        if (label) label.textContent = saved ? '已保存' : '未保存';
+        if (dot) {
+            if (saved) dot.classList.remove('is-unsaved');
+            else dot.classList.add('is-unsaved');
+            dot.title = saved ? '已保存' : '未保存';
+        }
+    }
     if (contentArea) {
         contentArea.oninput = function() {
             var node = getTimelineNode(timelineData.selectedId);
             if (node) {
                 node.content = this.value;
                 document.getElementById('compactTimelineWordCount').textContent = this.value.length + ' 字';
-                document.getElementById('compactTimelineStatus').textContent = '✏️ 未保存';
+                setCompactSaveState(false);
                 clearTimeout(saveTimer);
                 saveTimer = setTimeout(function() {
                     saveTimelineData();
-                    document.getElementById('compactTimelineStatus').textContent = '✅ 已保存';
-                    setTimeout(function() {
-                        document.getElementById('compactTimelineStatus').textContent = '已就绪';
-                    }, 1000);
-                }, 500);
+                    setCompactSaveState(true);
+                }, 400);
             }
         };
     }
@@ -1197,6 +1225,28 @@ function openTimelineInNewWindow() {
     var selectedId = timelineData.selectedId ? JSON.stringify(timelineData.selectedId) : 'null';
     
     var jsCode = `
+// 面板文档可能是 blob: / about:srcdoc 等 opaque origin，此时访问 localStorage 会抛
+// SecurityError（Access is denied for this document），渲染中途抛错会让整棵树变空。
+// 统一走 safeLS：不可用时退化为内存存储，保证渲染与保存都不中断。
+var safeLS = (function () {
+    var mem = {}, usable = true;
+    try { window.localStorage.getItem('__panel_probe__'); } catch (e) { usable = false; }
+    return {
+        getItem: function (k) {
+            if (usable) { try { return window.localStorage.getItem(k); } catch (e) {} }
+            return Object.prototype.hasOwnProperty.call(mem, k) ? mem[k] : null;
+        },
+        setItem: function (k, v) {
+            if (usable) { try { window.localStorage.setItem(k, v); return; } catch (e) {} }
+            mem[k] = String(v);
+        },
+        removeItem: function (k) {
+            if (usable) { try { window.localStorage.removeItem(k); return; } catch (e) {} }
+            delete mem[k];
+        }
+    };
+})();
+
 function getTimelineChildren(parentId) {
     return timelineData.nodes.filter(function(n) { return n.parentId === parentId; }).sort(function(a,b) { return (a.order||0)-(b.order||0); });
 }
@@ -1206,7 +1256,7 @@ function getTimelineNode(id) {
 function saveTimelineData() {
     var key = 'openwrite_timeline_' + (currentBookId || 'global');
     var data = { nodes: timelineData.nodes, selectedId: selectedId, nextId: timelineData.nextId || 100 };
-    localStorage.setItem(key, JSON.stringify(data));
+    safeLS.setItem(key, JSON.stringify(data));
     if (window.WPSPanel) { try { window.WPSPanel.notify('timeline', { nodes: timelineData.nodes, selectedId: selectedId, nextId: timelineData.nextId }); } catch(e) {} }
 }
 function selectNode(id) { selectedId = id; renderTree(); updateEditor(); saveTimelineData(); }
@@ -1216,7 +1266,10 @@ function renderTree() {
     container.innerHTML = '';
     var roots = timelineData.nodes.filter(function(n) { return n.parentId === null; }).sort(function(a,b) { return (a.order||0)-(b.order||0); });
     if (roots.length === 0) { container.innerHTML = '<div style="padding:20px;text-align:center;color:#888;font-size:13px;">暂无时间线节点</div>'; return; }
-    roots.forEach(function(root) { container.appendChild(createNodeElement(root, 0)); });
+    roots.forEach(function(root) {
+        // 单个节点渲染失败不能拖垮整棵树（缺字段/存储不可用等）
+        try { container.appendChild(createNodeElement(root, 0)); } catch (e) { console.warn('[panel] 节点渲染失败：', e); }
+    });
     document.getElementById('winNodeCount').textContent = timelineData.nodes.length;
 }
 function createNodeElement(node, depth) {
@@ -1232,12 +1285,12 @@ function createNodeElement(node, depth) {
     var toggle = document.createElement('span');
     toggle.className = 'toggle';
     if (hasChildren) {
-        var isExpanded = localStorage.getItem('timeline_expanded_' + node.id) !== 'false';
+        var isExpanded = safeLS.getItem('timeline_expanded_' + node.id) !== 'false';
         toggle.textContent = isExpanded ? '▾' : '▸';
         toggle.onclick = function(e) { e.stopPropagation();
-            var current = localStorage.getItem('timeline_expanded_' + node.id);
+            var current = safeLS.getItem('timeline_expanded_' + node.id);
             var newState = current === 'false' ? 'true' : 'false';
-            localStorage.setItem('timeline_expanded_' + node.id, newState);
+            safeLS.setItem('timeline_expanded_' + node.id, newState);
             renderTree();
         };
     } else { toggle.textContent = '·'; toggle.style.color = '#ccc'; }
@@ -1256,6 +1309,34 @@ function createNodeElement(node, depth) {
         dateSpan.textContent = '📅 ' + node.date;
         header.appendChild(dateSpan);
     }
+    // 每行最右边的删除：红色文字，鼠标移上去才显示
+    var rowDelete = document.createElement('span');
+    rowDelete.textContent = '删除';
+    rowDelete.style.cssText = 'font-size:10px;color:#dc3545;flex-shrink:0;margin-left:6px;cursor:pointer;display:none;';
+    rowDelete.onclick = function(e) {
+        e.stopPropagation();
+        if (node.parentId === null && timelineData.nodes.filter(function(n) { return n.parentId === null; }).length === 1) {
+            alert('至少保留一个根分类');
+            return;
+        }
+        if (!confirm('确定删除「' + (node.name || '未命名') + '」及其子项吗？')) return;
+        var removeIds = [node.id];
+        (function collect(pid) {
+            timelineData.nodes.forEach(function(n) {
+                if (n.parentId === pid) { removeIds.push(n.id); collect(n.id); }
+            });
+        })(node.id);
+        timelineData.nodes = timelineData.nodes.filter(function(n) { return removeIds.indexOf(n.id) === -1; });
+        var siblings = getTimelineChildren(node.parentId);
+        siblings.forEach(function(s, idx) { s.order = idx; });
+        if (removeIds.indexOf(selectedId) !== -1) selectedId = null;
+        saveTimelineData();
+        renderTree();
+        updateEditor();
+    };
+    header.appendChild(rowDelete);
+    header.addEventListener('mouseenter', function() { rowDelete.style.display = 'inline'; });
+    header.addEventListener('mouseleave', function() { rowDelete.style.display = 'none'; });
     header.onclick = function(e) { if (toggle.contains(e.target)) return; selectNode(node.id); };
     header.ondblclick = function(e) { e.stopPropagation(); var newName = prompt('重命名：', node.name); if (newName && newName.trim()) { node.name = newName.trim(); saveTimelineData(); renderTree(); updateEditor(); } };
     header.oncontextmenu = function(e) { e.preventDefault(); e.stopPropagation();
@@ -1284,7 +1365,7 @@ function createNodeElement(node, depth) {
                         timelineData.nextId = (timelineData.nextId || 100) + 1;
                         timelineData.nodes.push(newNode);
                         selectedId = newNode.id;
-                        localStorage.setItem('timeline_expanded_' + node.id, 'true');
+                        safeLS.setItem('timeline_expanded_' + node.id, 'true');
                         saveTimelineData();
                         renderTree();
                         updateEditor();
@@ -1298,7 +1379,7 @@ function createNodeElement(node, depth) {
                         timelineData.nextId = (timelineData.nextId || 100) + 1;
                         timelineData.nodes.push(newNode);
                         selectedId = newNode.id;
-                        localStorage.setItem('timeline_expanded_' + node.id, 'true');
+                        safeLS.setItem('timeline_expanded_' + node.id, 'true');
                         saveTimelineData();
                         renderTree();
                         updateEditor();
@@ -1342,7 +1423,7 @@ function createNodeElement(node, depth) {
     if (children.length > 0) {
         var childrenDiv = document.createElement('div');
         childrenDiv.className = 'timeline-tree-children';
-        var isExpanded = localStorage.getItem('timeline_expanded_' + node.id) !== 'false';
+        var isExpanded = safeLS.getItem('timeline_expanded_' + node.id) !== 'false';
         childrenDiv.style.display = isExpanded ? 'block' : 'none';
         children.forEach(function(child) { childrenDiv.appendChild(createNodeElement(child, depth + 1)); });
         div.appendChild(childrenDiv);
@@ -1356,15 +1437,14 @@ function updateEditor() {
     var contentArea = document.getElementById('winContent');
     var wordCount = document.getElementById('winWordCount');
     var statusEl = document.getElementById('winStatus');
-    var deleteBtn = document.getElementById('winDelete');
     var dateRow = document.querySelector('.timeline-date-row');
+    if (!titleInput || !contentArea) return;
     if (node) {
         titleInput.value = node.name || '';
         dateInput.value = node.date || '';
         contentArea.value = node.content || '';
         wordCount.textContent = (node.content || '').length + ' 字';
         statusEl.textContent = '已选择：' + node.name;
-        deleteBtn.style.display = 'inline-block';
         if (dateRow) dateRow.style.display = 'flex';
     } else {
         titleInput.value = '';
@@ -1372,7 +1452,6 @@ function updateEditor() {
         contentArea.value = '';
         wordCount.textContent = '0 字';
         statusEl.textContent = '请选择一个节点';
-        deleteBtn.style.display = 'none';
         if (dateRow) dateRow.style.display = 'none';
     }
 }
@@ -1451,7 +1530,7 @@ document.getElementById('winAddEventBtn').onclick = function() {
             timelineData.nextId = (timelineData.nextId || 100) + 1;
             timelineData.nodes.push(newNode);
             selectedId = newNode.id;
-            localStorage.setItem('timeline_expanded_' + selectedId, 'true');
+            safeLS.setItem('timeline_expanded_' + selectedId, 'true');
             saveTimelineData();
             renderTree();
             updateEditor();
@@ -1496,7 +1575,7 @@ document.getElementById('winAddFolderBtn').onclick = function() {
             timelineData.nextId = (timelineData.nextId || 100) + 1;
             timelineData.nodes.push(newNode);
             selectedId = newNode.id;
-            localStorage.setItem('timeline_expanded_' + selectedId, 'true');
+            safeLS.setItem('timeline_expanded_' + selectedId, 'true');
             saveTimelineData();
             renderTree();
             updateEditor();
@@ -1523,8 +1602,29 @@ document.getElementById('winAddFolderBtn').onclick = function() {
     }
 };
 document.getElementById('winRefresh').onclick = function() { renderTree(); updateEditor(); };
-document.getElementById('winSave').onclick = saveNode;
-document.getElementById('winDelete').onclick = deleteNode;
+// 实时保存：标题 / 日期 / 正文改动后自动保存，并在右下角显示已保存 / 未保存
+(function bindTimelineAutoSave() {
+    var timer = null;
+    function setState(saved) {
+        var label = document.getElementById('winStatus');
+        var dot = document.getElementById('winSaveDot');
+        if (label) label.textContent = saved ? '已保存' : '未保存';
+        if (dot) {
+            if (saved) dot.classList.remove('is-unsaved');
+            else dot.classList.add('is-unsaved');
+            dot.title = saved ? '已保存' : '未保存';
+        }
+    }
+    ['winTitle', 'winDate', 'winContent'].forEach(function (id) {
+        var el = document.getElementById(id);
+        if (!el) return;
+        el.addEventListener('input', function () {
+            setState(false);
+            if (timer) clearTimeout(timer);
+            timer = setTimeout(function () { saveNode(); setState(true); }, 400);
+        });
+    });
+})();
 document.getElementById('winSearch').oninput = function() {
     var keyword = this.value.trim().toLowerCase();
     var container = document.getElementById('timelineTree');
@@ -1664,16 +1764,16 @@ console.log('时间线窗口已打开');
 <div class="timeline-container">
 <div class="timeline-sidebar">
 <div class="timeline-sidebar-header">
-<span>⏱️ 时间线目录</span>
+<span>时间线目录</span>
 <div>
-<button id="winAddRoot" title="新增时代">📂</button>
-<button id="winRefresh" title="刷新">🔄</button>
+<button id="winAddRoot" title="新增时代">新增</button>
+<button id="winRefresh" title="刷新">刷新</button>
 </div>
 </div>
-<div class="timeline-search"><input type="text" id="winSearch" placeholder="🔍 搜索时间线..."></div>
+<div class="timeline-search"><input type="text" id="winSearch" placeholder="搜索时间线..."></div>
 <div class="timeline-add-buttons">
-    <button class="add-event" id="winAddEventBtn">➕ 事件</button>
-    <button class="add-folder" id="winAddFolderBtn">📁 分类</button>
+    <button class="add-event" id="winAddEventBtn">+ 事件</button>
+    <button class="add-folder" id="winAddFolderBtn">分类</button>
 </div>
 <div id="timelineTree"></div>
 <div class="timeline-status"><span>事件: <span id="winNodeCount">0</span></span><span>💡 双击重命名 · 右键菜单</span></div>
@@ -1681,17 +1781,13 @@ console.log('时间线窗口已打开');
 <div class="timeline-editor">
 <div class="timeline-editor-header">
 <input type="text" id="winTitle" placeholder="事件名称">
-<div style="display:flex;gap:8px;">
-<button class="save-btn" id="winSave">💾 保存</button>
-<button class="delete-btn" id="winDelete">🗑 删除</button>
-</div>
 </div>
 <div class="timeline-date-row">
-<span>📅 日期：</span>
+<span>日期：</span>
 <input type="text" id="winDate" placeholder="如：太古历1000年">
 </div>
 <textarea id="winContent" class="timeline-editor-content" placeholder="事件描述..."></textarea>
-<div class="timeline-status-bar"><span id="winWordCount">0 字</span><span id="winStatus">已就绪</span></div>
+<div class="timeline-status-bar"><span id="winWordCount">0 字</span><span style="position:relative;display:inline-flex;align-items:center;"><span id="winStatus">已保存</span><span id="winSaveDot" class="status-dot" title="已保存"></span></span></div>
 </div>
 </div>
 <script>

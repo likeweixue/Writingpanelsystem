@@ -36,6 +36,28 @@ function painterEsc(str) {
         .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
+// 独立面板是另开的一个文档，用不到主页面的 #wps-i-* 图标雪碧图，
+// 所以这里直接返回内联线性 SVG 字符串（项目规范：界面只用 SVG 图标，不用 emoji）
+function svgIcon(name) {
+    var ICONS = {
+        // 齿轮：两个圆 + 一圈短线
+        settings: '<circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="7.5"/>' +
+            '<path d="M12 2.5v2"/><path d="M12 19.5v2"/><path d="M2.5 12h2"/><path d="M19.5 12h2"/>' +
+            '<path d="M5.3 5.3l1.4 1.4"/><path d="M17.3 17.3l1.4 1.4"/><path d="M18.7 5.3l-1.4 1.4"/><path d="M6.7 17.3l-1.4 1.4"/>',
+        // 在标签页中打开
+        'layout-panel-left': '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/>',
+        // 独立面板（新窗口打开）
+        'maximize-2': '<path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="M21 3l-7 7"/><path d="M3 21l7-7"/>',
+        // 关闭
+        'x': '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>'
+    };
+    var inner = ICONS[name];
+    if (!inner) return '';
+    return '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+        'stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+        inner + '</svg>';
+}
+
 function renderCompactPainterPanel() {
     loadPainterSettings();
     var s = painterSettings;
@@ -238,6 +260,10 @@ textarea { height: 84px; resize: vertical; }
 .row { display: flex; gap: 8px; }
 .row > * { flex: 1; }
 button { padding: 7px 0; border: none; border-radius: 4px; background: #9b784e; color: #fff; cursor: pointer; font-size: 12px; font-weight: 600; }
+/* header 里的工具条按钮：只做图标，不继承按钮的底色 */
+.wps-panel-btn { background: none; color: #555; padding: 4px; line-height: 0; border-radius: 4px; font-weight: 400; }
+.wps-panel-btn:hover { background: rgba(0,0,0,0.06); }
+.wps-panel-btn[aria-expanded="true"] { background: rgba(155,120,78,0.14); color: #9b784e; }
 .tabs { display: flex; gap: 8px; margin-bottom: 8px; }
 .tabs button { background: rgba(0,0,0,0.06); color: #333; font-weight: 400; }
 .tabs button.active { background: #9b784e; color: #fff; font-weight: 600; }
@@ -246,7 +272,18 @@ button { padding: 7px 0; border: none; border-radius: 4px; background: #9b784e; 
 </style>
 </head>
 <body>
-<header><span>🎨 画师</span><span style="font-size:11px;color:#888;font-weight:400;">独立面板</span></header>
+<header>
+    <div style="display:flex;align-items:baseline;gap:8px;">
+        <span>画师</span>
+        <span style="font-size:11px;color:#888;font-weight:400;">独立面板</span>
+    </div>
+    <div style="display:flex;gap:4px;align-items:center;">
+        <button type="button" id="painterSettingsToggle" class="wps-panel-btn" title="API 设置">${svgIcon('settings')}</button>
+        <button type="button" id="floatingPanelToTabBtn" class="wps-panel-btn" title="在标签页中打开">${svgIcon('layout-panel-left')}</button>
+        <button type="button" id="compactPainterExpandBtn" class="wps-panel-btn" title="独立面板（新窗口打开）" style="display:none;">${svgIcon('maximize-2')}</button>
+        <button type="button" id="compactPainterCloseBtn" class="wps-panel-btn" title="关闭面板">${svgIcon('x')}</button>
+    </div>
+</header>
 <main>
     <div class="tabs">
         <button id="modeImage" class="active">文生图</button>
@@ -256,7 +293,7 @@ button { padding: 7px 0; border: none; border-radius: 4px; background: #9b784e; 
     <textarea id="prompt" placeholder="描述你想要的画面或角色外貌…"></textarea>
     <div style="margin-top:10px;"><button id="generate">生成</button></div>
     <div id="result"><span style="color:#888;">输入描述后点击生成。</span></div>
-    <details style="margin-top:16px;border-top:1px solid rgba(0,0,0,0.08);padding-top:10px;">
+    <details id="apiSettingsDetails" style="margin-top:16px;border-top:1px solid rgba(0,0,0,0.08);padding-top:10px;">
         <summary style="font-size:11px;color:#888;cursor:pointer;">API 设置</summary>
         <label>接口地址</label><input id="baseUrl" value="${painterEsc(s.baseUrl)}">
         <label>API Key</label><input id="apiKey" type="password" value="${painterEsc(s.apiKey)}">
@@ -298,7 +335,7 @@ $('saveSettings').onclick = function() {
 $('generate').onclick = function() {
     var prompt = $('prompt').value.trim();
     if (!prompt) { setResult('<span style="color:#dc3545;">请先输入描述</span>'); return; }
-    var baseUrl = $('baseUrl').value.trim().replace(/\/+$/, '');
+    var baseUrl = $('baseUrl').value.trim().replace(/\\/+$/, '');
     var apiKey = $('apiKey').value.trim();
     if (!apiKey) { setResult('<span style="color:#dc3545;">请先填写 API Key</span>'); return; }
     var headers = { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + apiKey };
@@ -335,6 +372,49 @@ $('generate').onclick = function() {
         setResult('<div style="white-space:pre-wrap;">' + esc(text) + '</div>');
     }).catch(function(err) { setResult('<span style="color:#dc3545;">' + esc(err.message) + '</span>'); });
 };
+
+// ===== header 工具条 =====
+// 设置：展开 / 收起 API 设置（details.open），并用 aria-expanded 表示状态
+var settingsBtn = $('painterSettingsToggle');
+var settingsBox = $('apiSettingsDetails');
+function paintSettingsBtn() {
+    if (settingsBtn && settingsBox) {
+        settingsBtn.setAttribute('aria-expanded', settingsBox.open ? 'true' : 'false');
+    }
+}
+if (settingsBtn && settingsBox) {
+    paintSettingsBtn();
+    settingsBtn.onclick = function() {
+        settingsBox.open = !settingsBox.open;
+        paintSettingsBtn();
+    };
+    settingsBox.addEventListener('toggle', paintSettingsBtn);
+}
+// 在标签页中打开：交给主窗口转成整页标签，然后关掉自己；没有 opener 时什么都不做
+var toTabBtn = $('floatingPanelToTabBtn');
+if (toTabBtn) {
+    toTabBtn.onclick = function() {
+        if (!window.opener) return;
+        try {
+            window.opener.postMessage({ type: 'wps-panel-to-tab', name: 'painter', url: location.href }, '*');
+        } catch (e) {
+            return;
+        }
+        window.close();
+    };
+}
+// 独立面板：真窗口里本来就已经是独立面板，按钮隐藏（见 header 的 display:none）
+// 关闭面板：优先走 Electron 的自绘标题栏控制，退回去 window.close()
+var closeBtn = $('compactPainterCloseBtn');
+if (closeBtn) {
+    closeBtn.onclick = function() {
+        if (window.electron && window.electron.windowControls && window.electron.windowControls.close) {
+            window.electron.windowControls.close();
+        } else {
+            window.close();
+        }
+    };
+}
 </script>
 </body>
 </html>`;
@@ -342,13 +422,21 @@ $('generate').onclick = function() {
 
 function openPainterInNewWindow() {
     var html = buildPainterStandaloneHtml();
-    if (window.electron && typeof window.electron.writePanelFile === 'function') {
-        window.electron.writePanelFile('painter_' + Date.now(), html).then(function(res) {
-            if (!res || !res.success || !res.url) { openPainterFloatWindow(html); return; }
-            var win = window.open(res.url, '_blank', 'width=760,height=760,resizable=yes,scrollbars=yes');
-            if (win) { try { win.focus(); } catch (e) {} } else { openPainterFloatWindow(html); }
-        }).catch(function() { openPainterFloatWindow(html); });
-        return;
+    // 默认走统一的「真系统窗口」入口：可以拖到软件外面、拖到另一块屏幕，
+    // 并且自动注入自绘标题栏（在标签页中打开 / 折叠为侧栏 / 最小化 / 最大化 / 关闭）
+    if (typeof openPanelWindow === 'function') {
+        try {
+            openPanelWindow({ name: 'painter', html: html, width: 760, height: 640 }).then(function(ok) {
+                if (!ok) openPainterFloatWindow(html);
+            }).catch(function() {
+                openPainterFloatWindow(html);
+            });
+            return;
+        } catch (e) {
+            // openPanelWindow 不可用时退回应用内浮窗
+            openPainterFloatWindow(html);
+            return;
+        }
     }
     openPainterFloatWindow(html);
 }

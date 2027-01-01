@@ -1182,7 +1182,7 @@ function openRelationInNewWindow() {
 <button id="winAddEntity" title="新增实体">➕</button>
 <button id="winAddFolder" title="新增分类">📁</button>
 <button id="winAddRelation" title="建立关系">🔗</button>
-<button id="winDelete" title="删除">🗑</button>
+<button id="winDelete" title="删除" style="color:#dc3545;">删除</button>
 <button id="winRefresh" title="刷新">🔄</button>
 </div>
 </div>
