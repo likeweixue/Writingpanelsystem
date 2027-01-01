@@ -13,6 +13,7 @@ var PAGE_META = {
     stats: { title: '数据', icon: 'chart-no-axes-column' },
     settings: { title: '设置', icon: 'settings' },
     outside: { title: '外面', icon: 'globe' },
+    templates: { title: '模板', icon: 'layout-panel-left' },
     about: { title: '关于', icon: 'info' },
     jianghu: { title: '江湖', icon: 'compass' },
     xuefu: { title: '学府', icon: 'graduation-cap' }
@@ -441,6 +442,17 @@ function switchPage(pageId) {
         return;
     }
 
+    if (pageId === 'templates') {
+        pageDiv.style.padding = '0';
+        pageDiv.innerHTML = '<div id="templatesContainer" style="height:100%; overflow:auto;"></div>';
+        pagesContainer.appendChild(pageDiv);
+        switchToTab(tabId);
+        setTimeout(function () {
+            if (typeof renderTemplatesPage === 'function') renderTemplatesPage();
+        }, 30);
+        return;
+    }
+
     if (pageId === 'jianghu') {
         pageDiv.innerHTML = '<div id="jianghuContainer" style="height:100%; overflow:auto;"></div>';
         pagesContainer.appendChild(pageDiv);
@@ -475,6 +487,10 @@ function refreshPageTab(pageId) {
         setTimeout(function () {
             settingsInitialized = false;
             if (typeof renderSettingsPage === 'function') renderSettingsPage();
+        }, 30);
+    } else if (pageId === 'templates') {
+        setTimeout(function () {
+            if (typeof renderTemplatesPage === 'function') renderTemplatesPage();
         }, 30);
     }
 }
@@ -769,7 +785,7 @@ function compareVersion(a, b) {
 }
 
 function currentAppVersion() {
-    return (window.electron && window.electron.appVersion) || '1.19.1';
+    return (window.electron && window.electron.appVersion) || '1.20.0-beta';
 }
 
 // 打开「检查更新」面板（类 Word 弹窗）
