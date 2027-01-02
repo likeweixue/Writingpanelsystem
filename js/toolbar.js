@@ -1338,12 +1338,15 @@ function openExportPanel() {
     var toolbarRect = mainToolbar && mainToolbar.classList.contains('visible')
         ? mainToolbar.getBoundingClientRect() : null;
     var topPos = toolbarRect && toolbarRect.height > 0 ? Math.round(toolbarRect.bottom) : 80;
+    var currentBook = typeof getCurrentBook === 'function' ? getCurrentBook() : null;
+    var defaultCoverTitle = currentBook && currentBook.title ? currentBook.title : '';
     
     var html = '<div id="exportSlidePanel" style="position: fixed; right: 0; top: ' + topPos + 'px; width: 340px; height: calc(100vh - ' + topPos + 'px); background: var(--panel-bg, rgba(255, 255, 255, 0.95)); backdrop-filter: blur(8px); border-radius: 0px; z-index: 1000; display: flex; flex-direction: column; animation: wpsSlideInRight 0.24s ease-out;">' +
         '<div class="right-slide-panel-header" style="padding: 16px; border-bottom: 1px solid var(--border-color, rgba(0,0,0,0.1)); display: flex; justify-content: space-between; align-items: center;"><h3 style="margin:0;">导出</h3><button class="right-slide-panel-close" style="background:none; border:none; font-size:20px; cursor:pointer; color: var(--text-color, #333);">✕</button></div>' +
         '<div class="right-slide-panel-content" style="flex:1; overflow-y:auto; padding: 20px;">' +
         '<div style="margin-bottom: 16px;"><label style="display: block; margin-bottom: 8px; font-weight: 500;">📄 导出格式：</label><select id="exportFormatSelect" style="width: 100%; padding: 10px; border-radius: 8px; border: 1px solid #ddd; background: #f8f8f8;">' +
-        '<option value="txt">TXT 文本格式</option><option value="docx">DOCX 文档格式</option></select></div>' +
+        '<option value="txt">TXT 文本格式</option><option value="docx">DOCX 文档格式</option><option value="chm">CHM 电子书格式</option></select></div>' +
+        buildChmSettingsHtml(defaultCoverTitle) +
         '<div style="height:1px; background:var(--border-color, #eee); margin:8px 0 16px 0;"></div>' +
         '<button id="exportChapterBtn" class="btn-primary" style="width:100%; padding:12px; margin-bottom:12px; background:#9b784e; color:white; border:none; border-radius:8px; cursor:pointer;">📄 导出本章</button>' +
         '<button id="exportBookBtn" class="btn-secondary" style="width:100%; padding:12px; background:#6c757d; color:white; border:none; border-radius:8px; cursor:pointer;">📚 导出全书</button>' +
@@ -1351,9 +1354,468 @@ function openExportPanel() {
     
     document.body.insertAdjacentHTML('beforeend', html);
     var panelEl = document.getElementById('exportSlidePanel');
-    panelEl.querySelector('.right-slide-panel-close').onclick = function() { panelEl.remove(); };
-    panelEl.querySelector('#exportChapterBtn').onclick = function() { var format = document.getElementById('exportFormatSelect').value; exportChapter(format); panelEl.remove(); };
-    panelEl.querySelector('#exportBookBtn').onclick = function() { var format = document.getElementById('exportFormatSelect').value; exportBookWithStructure(format); panelEl.remove(); };
+    panelEl.querySelector('.right-slide-panel-close').onclick = function() { releaseChmPreviewUrl(); panelEl.remove(); };
+    
+    var formatSelect = panelEl.querySelector('#exportFormatSelect');
+    var chmSettings = panelEl.querySelector('#chmExportSettings');
+    var chapterBtn = panelEl.querySelector('#exportChapterBtn');
+    var bookBtn = panelEl.querySelector('#exportBookBtn');
+    
+    // 选中 CHM 时显示专属设置，并隐藏只对 txt/docx 有意义的「导出本章」
+    function syncExportFormatUi() {
+        var isChm = formatSelect.value === 'chm';
+        if (chmSettings) chmSettings.style.display = isChm ? 'block' : 'none';
+        if (chapterBtn) chapterBtn.style.display = isChm ? 'none' : 'block';
+        if (bookBtn) bookBtn.textContent = isChm ? '导出 CHM 电子书' : '📚 导出全书';
+    }
+    if (formatSelect) formatSelect.onchange = syncExportFormatUi;
+    syncExportFormatUi();
+    bindChmSettingsEvents(panelEl);
+    
+    if (chapterBtn) chapterBtn.onclick = function() {
+        var format = formatSelect ? formatSelect.value : 'txt';
+        if (format === 'chm') {
+            var chmConfig = readChmExportConfig();
+            releaseChmPreviewUrl();
+            panelEl.remove();
+            exportToChm(chmConfig);
+            return;
+        }
+        exportChapter(format);
+        panelEl.remove();
+    };
+    if (bookBtn) bookBtn.onclick = function() {
+        var format = formatSelect ? formatSelect.value : 'txt';
+        if (format === 'chm') {
+            var chmConfig = readChmExportConfig();
+            releaseChmPreviewUrl();
+            panelEl.remove();
+            exportToChm(chmConfig);
+            return;
+        }
+        exportBookWithStructure(format);
+        panelEl.remove();
+    };
+}
+
+// ========== CHM 电子书导出 ==========
+// 流程：面板设置 → 生成 index.html / ch_N.html / 背景图 → 交给 WpsChmWriter.build() 打包 → 存盘
+var chmPreviewObjectUrl = null;   // 背景图预览的 blob 地址，关闭面板 / 换图 / 移除时回收
+
+function releaseChmPreviewUrl() {
+    if (chmPreviewObjectUrl) {
+        try { URL.revokeObjectURL(chmPreviewObjectUrl); } catch (e) {}
+        chmPreviewObjectUrl = null;
+    }
+}
+
+// 选中「CHM 电子书格式」时显示的专属设置块（border-radius:0，跟随主题变量）
+function buildChmSettingsHtml(defaultTitle) {
+    var accent = 'var(--wps-accent, #2563eb)';
+    var border = 'var(--wps-card-border, #e5e7eb)';
+    var inputStyle = 'width:100%; box-sizing:border-box; padding:8px 10px; border-radius:0; border:1px solid ' + border + '; background:var(--wps-card-bg, #fff); color:var(--wps-text, #333); font-size:13px;';
+    var labelStyle = 'display:block; font-size:12px; font-weight:600; margin-bottom:6px; color:var(--wps-text, #333);';
+    var tipStyle = 'font-size:11px; color:var(--wps-text-muted, #888); margin-top:4px; line-height:1.5;';
+    
+    return '<div id="chmExportSettings" style="display:none; margin-bottom:16px; padding:12px; border-radius:0; border:1px solid ' + border + '; background:var(--wps-card-bg, #fff); color:var(--wps-text, #333);">' +
+        '<div style="display:flex; align-items:center; gap:8px; margin-bottom:12px;">' +
+        '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" style="flex-shrink:0;">' +
+        '<path d="M2.2 2.6h4.1c.6 0 1.1.2 1.5.6.4-.4.9-.6 1.5-.6h4.5v10.3H9.3c-.5 0-.9.2-1.2.5-.3-.3-.7-.5-1.2-.5H2.2z" fill="none" stroke="' + accent + '" stroke-width="1.2" stroke-linejoin="round"/>' +
+        '<path d="M7.8 3.5v9.4" stroke="' + accent + '" stroke-width="1.2"/>' +
+        '</svg>' +
+        '<span style="font-size:13px; font-weight:600;">CHM 电子书设置</span></div>' +
+        '<label for="chmColumnsInput" style="' + labelStyle + '">每行章节数</label>' +
+        '<input id="chmColumnsInput" type="number" min="1" max="8" step="1" value="3" style="' + inputStyle + '">' +
+        '<div style="' + tipStyle + '">首页目录每行显示几个章节</div>' +
+        '<label for="chmCoverTitleInput" style="' + labelStyle + ' margin-top:12px;">封面标题</label>' +
+        '<input id="chmCoverTitleInput" type="text" value="' + escapeXml(defaultTitle || '') + '" placeholder="默认使用当前书名" style="' + inputStyle + '">' +
+        '<div style="' + tipStyle + '">首页顶部显示的书名，留空则用当前书名</div>' +
+        '<label for="chmBgInput" style="' + labelStyle + ' margin-top:12px;">首页背景图片</label>' +
+        '<input id="chmBgInput" type="file" accept="image/*" style="width:100%; box-sizing:border-box; padding:6px; border-radius:0; border:1px solid ' + border + '; background:transparent; color:var(--wps-text-muted, #888); font-size:12px;">' +
+        '<div id="chmBgPreviewWrap" style="display:none; align-items:center; gap:8px; margin-top:8px;">' +
+        '<img id="chmBgPreview" alt="背景预览" style="display:block; width:56px; height:40px; object-fit:cover; border-radius:0; border:1px solid ' + border + '; background:var(--wps-card-bg, #fff);">' +
+        '<button id="chmBgRemoveBtn" type="button" style="border-radius:0; border:1px solid ' + border + '; background:transparent; color:var(--wps-text, #333); font-size:12px; padding:4px 10px; cursor:pointer;">移除</button>' +
+        '</div>' +
+        '<div style="' + tipStyle + '">可不填；不填则首页使用纯色背景</div>' +
+        '</div>';
+}
+
+// 背景图选择 / 预览 / 移除
+function bindChmSettingsEvents(panelEl) {
+    var bgInput = panelEl.querySelector('#chmBgInput');
+    var previewWrap = panelEl.querySelector('#chmBgPreviewWrap');
+    var previewImg = panelEl.querySelector('#chmBgPreview');
+    var removeBtn = panelEl.querySelector('#chmBgRemoveBtn');
+    if (bgInput) {
+        bgInput.onchange = function() {
+            var file = this.files && this.files.length ? this.files[0] : null;
+            releaseChmPreviewUrl();
+            if (!file) {
+                if (previewWrap) previewWrap.style.display = 'none';
+                if (previewImg) previewImg.removeAttribute('src');
+                return;
+            }
+            if (!/^image\//i.test(file.type || '')) {
+                if (typeof wpsToast === 'function') wpsToast('请选择图片文件作为首页背景', 'warn');
+                bgInput.value = '';
+                if (previewWrap) previewWrap.style.display = 'none';
+                if (previewImg) previewImg.removeAttribute('src');
+                return;
+            }
+            chmPreviewObjectUrl = URL.createObjectURL(file);
+            if (previewImg) previewImg.src = chmPreviewObjectUrl;
+            if (previewWrap) previewWrap.style.display = 'flex';
+        };
+    }
+    if (removeBtn && bgInput) {
+        removeBtn.onclick = function() {
+            bgInput.value = '';
+            releaseChmPreviewUrl();
+            if (previewImg) previewImg.removeAttribute('src');
+            if (previewWrap) previewWrap.style.display = 'none';
+        };
+    }
+}
+
+// 读取面板上的 CHM 设置（必须在面板被移除前同步调用）
+function readChmExportConfig() {
+    var columnsInput = document.getElementById('chmColumnsInput');
+    var titleInput = document.getElementById('chmCoverTitleInput');
+    var bgInput = document.getElementById('chmBgInput');
+    var columns = 3;
+    if (columnsInput) {
+        columns = parseInt(columnsInput.value, 10);
+        if (!(columns >= 1 && columns <= 8)) columns = 3;
+    }
+    return {
+        columns: columns,
+        coverTitle: titleInput ? String(titleInput.value || '').trim() : '',
+        bgFile: bgInput && bgInput.files && bgInput.files.length ? bgInput.files[0] : null
+    };
+}
+
+function chmEscapeHtml(value) {
+    return String(value == null ? '' : value)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+}
+
+// 正文清洗：保留段落结构，去掉脚本 / 样式 / 图片 / 链接等 CHM 里不可用的引用
+// （blob: / data: 一律不写进 CHM，图片替换成文字标记）
+function sanitizeChmChapterContent(content) {
+    var raw = String(content == null ? '' : content);
+    if (raw.indexOf('<') === -1) {
+        var lines = raw.split(/\r?\n/);
+        var paragraphs = [];
+        for (var i = 0; i < lines.length; i++) {
+            var line = lines[i].replace(/^\s+|\s+$/g, '');
+            if (line) paragraphs.push('<p>' + chmEscapeHtml(line) + '</p>');
+        }
+        return paragraphs.join('');
+    }
+    
+    var wrap = document.createElement('div');
+    wrap.innerHTML = raw;
+    
+    var junk = wrap.querySelectorAll('script,style,link,iframe,object,embed,video,audio,canvas,svg,form,input,button,textarea,select');
+    for (var j = junk.length - 1; j >= 0; j--) {
+        if (junk[j].parentNode) junk[j].parentNode.removeChild(junk[j]);
+    }
+    
+    var images = wrap.querySelectorAll('img');
+    for (var k = images.length - 1; k >= 0; k--) {
+        if (images[k].parentNode) images[k].parentNode.replaceChild(document.createTextNode('［图片］'), images[k]);
+    }
+    
+    var links = wrap.querySelectorAll('a');
+    for (var m = links.length - 1; m >= 0; m--) {
+        var link = links[m];
+        while (link.firstChild) link.parentNode.insertBefore(link.firstChild, link);
+        if (link.parentNode) link.parentNode.removeChild(link);
+    }
+    
+    var all = wrap.querySelectorAll('*');
+    for (var n = 0; n < all.length; n++) {
+        var el = all[n];
+        var names = [];
+        for (var a = 0; a < el.attributes.length; a++) names.push(el.attributes[a].name);
+        for (var b = 0; b < names.length; b++) {
+            var attrName = names[b].toLowerCase();
+            var attrValue = el.getAttribute(names[b]) || '';
+            if (attrName.indexOf('on') === 0 ||
+                /blob:|javascript:|data:/i.test(attrValue) ||
+                (attrName === 'style' && /url\(/i.test(attrValue))) {
+                el.removeAttribute(names[b]);
+            }
+        }
+    }
+    return wrap.innerHTML;
+}
+
+// 单章页面：标题 + 卷名/书名 + 正文段落
+function buildChmChapterPage(info) {
+    var content = info.contentHtml || '<p>（本章暂无正文）</p>';
+    var css = 'body{margin:0;padding:24px 28px 48px 28px;background:#faf8f4;color:#1f2328;font-family:"Microsoft YaHei","PingFang SC",SimSun,serif;font-size:15px;line-height:1.9;}' +
+        '.chm-back{margin-bottom:14px;font-size:12px;}' +
+        '.chm-back a{color:#8a6a3a;text-decoration:none;}' +
+        'h1{margin:0 0 6px 0;font-size:22px;line-height:1.5;}' +
+        '.chm-meta{margin-bottom:20px;padding-bottom:10px;border-bottom:1px solid #e2ddd4;font-size:12px;color:#8a8078;}' +
+        '.chm-content p{margin:0 0 12px 0;text-indent:2em;}' +
+        '.chm-content img{max-width:100%;}';
+    return '<!DOCTYPE html>\n<html lang="zh-CN">\n<head>\n<meta charset="utf-8">\n' +
+        '<title>' + chmEscapeHtml(info.title) + ' - ' + chmEscapeHtml(info.bookTitle) + '</title>\n' +
+        '<style>' + css + '</style>\n</head>\n<body>\n' +
+        '<div class="chm-back"><a href="index.html">返回目录</a></div>\n' +
+        '<h1>' + chmEscapeHtml(info.title) + '</h1>\n' +
+        '<div class="chm-meta">' + chmEscapeHtml(info.bookTitle) + ' · ' + chmEscapeHtml(info.volumeName) + '</div>\n' +
+        '<div class="chm-content">' + content + '</div>\n' +
+        '</body>\n</html>';
+}
+
+// 首页目录：书名封面（可带背景图 + 半透明遮罩）+ 按卷分组的 CSS Grid 章节格子
+function buildChmIndexPage(info) {
+    var lines = [];
+    lines.push('<!DOCTYPE html>');
+    lines.push('<html lang="zh-CN">');
+    lines.push('<head>');
+    lines.push('<meta charset="utf-8">');
+    lines.push('<title>' + chmEscapeHtml(info.bookTitle) + '</title>');
+    lines.push('<style>');
+    lines.push('body{margin:0;padding:0;background:#faf8f4;color:#1f2328;font-family:"Microsoft YaHei","PingFang SC",SimSun,serif;font-size:15px;line-height:1.8;}');
+    lines.push('.chm-cover{position:relative;padding:56px 40px;color:#ffffff;background-color:#3f3830;background-size:cover;background-position:center center;background-repeat:no-repeat;}');
+    lines.push('.chm-cover-mask{position:absolute;top:0;right:0;bottom:0;left:0;background:rgba(0,0,0,0.45);}');
+    lines.push('.chm-cover-inner{position:relative;z-index:1;}');
+    lines.push('.chm-cover h1{margin:0 0 8px 0;font-size:30px;line-height:1.4;letter-spacing:1px;text-shadow:0 1px 3px rgba(0,0,0,0.45);}');
+    lines.push('.chm-cover p{margin:0;font-size:13px;color:rgba(255,255,255,0.88);}');
+    lines.push('.chm-body{padding:28px 40px 56px 40px;}');
+    lines.push('.chm-volume{margin-bottom:28px;}');
+    lines.push('.chm-volume-title{margin:0 0 12px 0;padding-bottom:8px;border-bottom:1px solid #e2ddd4;font-size:16px;font-weight:700;color:#5a4a36;}');
+    lines.push('.chm-grid{display:grid;grid-template-columns: repeat(' + info.columns + ', 1fr);gap:12px;}');
+    lines.push('.chm-cell{display:block;padding:12px 14px;border:1px solid #e2ddd4;background:#ffffff;color:#1f2328;text-decoration:none;font-size:14px;line-height:1.6;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}');
+    lines.push('.chm-cell:hover{border-color:#8a6a3a;background:#fdfaf4;}');
+    lines.push('.chm-empty{margin:0;font-size:13px;color:#8a8078;}');
+    lines.push('</style>');
+    lines.push('</head>');
+    lines.push('<body>');
+    lines.push('<div class="chm-cover"' + (info.bgPath ? ' style="background-image:url(\'' + chmEscapeHtml(info.bgPath) + '\');"' : '') + '>');
+    lines.push('<div class="chm-cover-mask"></div>');
+    lines.push('<div class="chm-cover-inner">');
+    lines.push('<h1>' + chmEscapeHtml(info.coverTitle) + '</h1>');
+    lines.push('<p>共 ' + info.sections.length + ' 卷 · ' + info.totalChapters + ' 章</p>');
+    lines.push('</div>');
+    lines.push('</div>');
+    lines.push('<div class="chm-body">');
+    for (var i = 0; i < info.sections.length; i++) {
+        var section = info.sections[i];
+        lines.push('<div class="chm-volume">');
+        lines.push('<h2 class="chm-volume-title">' + chmEscapeHtml(section.name) + '</h2>');
+        if (!section.items.length) {
+            lines.push('<p class="chm-empty">（本卷暂无章节）</p>');
+        } else {
+            lines.push('<div class="chm-grid">');
+            for (var k = 0; k < section.items.length; k++) {
+                var item = section.items[k];
+                lines.push('<a class="chm-cell" href="' + chmEscapeHtml(item.path) + '" title="' + chmEscapeHtml(item.title) + '">' + chmEscapeHtml(item.title) + '</a>');
+            }
+            lines.push('</div>');
+        }
+        lines.push('</div>');
+    }
+    lines.push('</div>');
+    lines.push('</body>');
+    lines.push('</html>');
+    return lines.join('\n');
+}
+
+function chmImageExtension(file) {
+    var type = String((file && file.type) || '').toLowerCase();
+    if (type === 'image/jpeg' || type === 'image/jpg') return 'jpg';
+    if (type === 'image/gif') return 'gif';
+    if (type === 'image/webp') return 'webp';
+    if (type === 'image/bmp') return 'bmp';
+    return 'png';
+}
+
+function readImageFileAsBytes(file, callback) {
+    var reader = new FileReader();
+    reader.onload = function() {
+        try { callback(null, new Uint8Array(reader.result)); }
+        catch (err) { callback(err); }
+    };
+    reader.onerror = function() { callback(reader.error || new Error('文件读取失败')); };
+    reader.readAsArrayBuffer(file);
+}
+
+// Uint8Array → Base64（分块，避免超长参数爆栈）
+function uint8ToBase64(bytes) {
+    var chunk = 0x8000;
+    var parts = [];
+    for (var i = 0; i < bytes.length; i += chunk) {
+        parts.push(String.fromCharCode.apply(null, bytes.subarray(i, i + chunk)));
+    }
+    return btoa(parts.join(''));
+}
+
+// 保存 CHM：Electron 走 save-binary-file IPC；浏览器降级为 Blob 下载
+function saveChmFile(fileName, bytes, callback) {
+    callback = callback || function() {};
+    if (window.electron && typeof window.electron.saveBinaryFile === 'function') {
+        var base64;
+        try { base64 = uint8ToBase64(bytes); }
+        catch (err) { callback(err); return; }
+        window.electron.saveBinaryFile(fileName, base64, 'chm').then(function(result) {
+            if (result && result.success) callback(null, { success: true, filePath: result.filePath });
+            else if (result && result.canceled) callback(null, { canceled: true });
+            else callback(new Error((result && result.error) || '保存失败'));
+        }, function(err) {
+            callback(err || new Error('保存失败'));
+        });
+        return;
+    }
+    try {
+        var blob = new Blob([bytes], { type: 'application/x-chm' });
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement('a');
+        a.href = url;
+        a.download = fileName;
+        a.style.display = 'none';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(function() { try { URL.revokeObjectURL(url); } catch (e) {} }, 3000);
+        callback(null, { success: true, filePath: fileName, downloaded: true });
+    } catch (err) {
+        callback(err);
+    }
+}
+
+// 导出全书为 CHM 电子书
+function exportToChm(config) {
+    config = config || {};
+    var toast = function(message, type) {
+        if (typeof wpsToast === 'function') wpsToast(message, type);
+        else console.log(message);
+    };
+    
+    if (!window.WpsChmWriter || typeof window.WpsChmWriter.build !== 'function') {
+        toast('CHM 生成器未加载（js/chm-writer.js），无法导出', 'error');
+        return;
+    }
+    var book = typeof getCurrentBook === 'function' ? getCurrentBook() : null;
+    if (!book) { toast('请先打开一本书籍', 'warn'); return; }
+    
+    var bookTitle = String(book.title == null ? '' : book.title).trim();
+    if (!bookTitle) { toast('书名不能为空，请先填写书名后再导出 CHM', 'warn'); return; }
+    
+    var columns = parseInt(config.columns, 10);
+    if (!(columns >= 1 && columns <= 8)) columns = 3;
+    
+    var coverTitle = String(config.coverTitle == null ? '' : config.coverTitle).trim() || bookTitle;
+    
+    var sourceVolumes = book.volumes || [];
+    var volumes = [];
+    var totalChapters = 0;
+    var untitledCount = 0;
+    var emptyCount = 0;
+    for (var v = 0; v < sourceVolumes.length; v++) {
+        var vol = sourceVolumes[v] || {};
+        var volName = String(vol.name == null ? '' : vol.name).trim() || ('第' + (v + 1) + '卷');
+        var chapters = [];
+        var list = vol.chapters || [];
+        for (var c = 0; c < list.length; c++) {
+            var chapter = list[c] || {};
+            var chapterTitle = String(chapter.title == null ? '' : chapter.title).trim();
+            if (!chapterTitle) {
+                chapterTitle = '第' + (c + 1) + '章';
+                untitledCount++;
+            }
+            var contentHtml = sanitizeChmChapterContent(chapter.content);
+            if (!contentHtml) emptyCount++;
+            chapters.push({ title: chapterTitle, contentHtml: contentHtml });
+            totalChapters++;
+        }
+        volumes.push({ name: volName, chapters: chapters });
+    }
+    if (!totalChapters) { toast('这本书还没有任何章节，无法导出 CHM', 'warn'); return; }
+    
+    var fileName = sanitizeFileName(coverTitle) + '.chm';
+    
+    function buildAndSave(bgBytes, bgPath) {
+        var files = [];
+        var sections = [];
+        var hhc = [];
+        var pageNo = 0;
+        for (var i = 0; i < volumes.length; i++) {
+            var volume = volumes[i];
+            var items = [];
+            var nodes = [];
+            for (var j = 0; j < volume.chapters.length; j++) {
+                pageNo++;
+                var pagePath = 'ch_' + pageNo + '.html';
+                files.push({
+                    path: pagePath,
+                    data: buildChmChapterPage({
+                        bookTitle: bookTitle,
+                        volumeName: volume.name,
+                        title: volume.chapters[j].title,
+                        contentHtml: volume.chapters[j].contentHtml
+                    })
+                });
+                items.push({ title: volume.chapters[j].title, path: pagePath });
+                nodes.push({ title: volume.chapters[j].title, path: pagePath, children: [] });
+            }
+            sections.push({ name: volume.name, items: items });
+            hhc.push({ title: volume.name, path: '', children: nodes });
+        }
+        files.unshift({
+            path: 'index.html',
+            data: buildChmIndexPage({
+                bookTitle: bookTitle,
+                coverTitle: coverTitle,
+                columns: columns,
+                sections: sections,
+                totalChapters: totalChapters,
+                bgPath: bgPath || ''
+            })
+        });
+        if (bgBytes && bgPath) files.push({ path: bgPath, data: bgBytes });
+        
+        var bin = null;
+        try {
+            bin = window.WpsChmWriter.build(files, {
+                title: coverTitle,
+                defaultPage: 'index.html',
+                hhc: hhc
+            });
+        } catch (err) {
+            toast('CHM 生成失败：' + ((err && err.message) || err), 'error');
+            return;
+        }
+        if (!bin || !bin.length) { toast('CHM 生成失败：写入器返回空数据', 'error'); return; }
+        
+        if (untitledCount || emptyCount) {
+            var notes = [];
+            if (untitledCount) notes.push(untitledCount + ' 个章节无标题（已按序编号）');
+            if (emptyCount) notes.push(emptyCount + ' 个章节无正文（已写占位段落）');
+            toast('CHM 提示：' + notes.join('，'), 'warn');
+        }
+        
+        saveChmFile(fileName, bin, function(err, result) {
+            if (err) { toast('CHM 保存失败：' + ((err && err.message) || err), 'error'); return; }
+            if (result && result.canceled) { toast('已取消保存 CHM', 'warn'); return; }
+            toast('已导出 CHM：' + fileName);
+        });
+    }
+    
+    var bgFile = config.bgFile || null;
+    if (!bgFile) { buildAndSave(null, ''); return; }
+    readImageFileAsBytes(bgFile, function(err, bytes) {
+        if (err) { toast('读取首页背景图片失败：' + ((err && err.message) || err), 'error'); return; }
+        if (!bytes || !bytes.length) { toast('首页背景图片内容为空，已改用纯色背景', 'warn'); buildAndSave(null, ''); return; }
+        buildAndSave(bytes, 'images/bg.' + chmImageExtension(bgFile));
+    });
 }
 
 // 导出当前章节（支持 TXT 和 DOCX）

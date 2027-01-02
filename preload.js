@@ -53,6 +53,9 @@ contextBridge.exposeInMainWorld('electron', {
     
     // 保存 ZIP 文件
     saveZipFile: (fileName, data) => ipcRenderer.invoke('save-zip-file', { fileName, data }),
+
+    // 保存二进制文件（CHM 电子书等）：content 为 Base64
+    saveBinaryFile: (fileName, base64, type) => ipcRenderer.invoke('save-binary-file', { fileName, base64, type }),
     
     platform: process.platform,
 

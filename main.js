@@ -717,6 +717,31 @@ ipcMain.handle('save-file-dialog', async (event, { fileName, content, type }) =>
     return { success: false, canceled: true };
 });
 
+// 保存二进制文件（CHM 电子书等，内容用 Base64 传输）
+ipcMain.handle('save-binary-file', async (event, { fileName, base64, type } = {}) => {
+    const kind = String(type || 'bin').toLowerCase();
+    const filterMap = {
+        chm: { name: 'CHM 电子书', extensions: ['chm'] }
+    };
+    const primary = filterMap[kind] || { name: '所有文件', extensions: ['*'] };
+    const result = await dialog.showSaveDialog({
+        title: '保存文件',
+        defaultPath: path.join(app.getPath('downloads'), fileName || ('未命名.' + kind)),
+        filters: [primary, { name: '所有文件', extensions: ['*'] }]
+    });
+
+    if (!result.canceled && result.filePath) {
+        try {
+            fs.writeFileSync(result.filePath, Buffer.from(String(base64 || ''), 'base64'));
+            return { success: true, filePath: result.filePath };
+        } catch (err) {
+            console.error('保存二进制文件失败:', err);
+            return { success: false, error: err.message };
+        }
+    }
+    return { success: false, canceled: true };
+});
+
 // 保存 ZIP 文件
 ipcMain.handle('save-zip-file', async (event, { fileName, data }) => {
     const result = await dialog.showSaveDialog({
