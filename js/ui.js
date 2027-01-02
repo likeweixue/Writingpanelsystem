@@ -898,7 +898,7 @@ function compareVersion(a, b) {
 }
 
 function currentAppVersion() {
-    return (window.electron && window.electron.appVersion) || '1.20.0-beta6';
+    return (window.electron && window.electron.appVersion) || '1.20.0';
 }
 
 // 打开「检查更新」面板（类 Word 弹窗）

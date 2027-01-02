@@ -1758,6 +1758,7 @@ var toolNewWindowMap = {
     relation: window.openRelationInNewWindow,
     whiteboard: window.openWhiteboardInNewWindow,
     namegen: window.openNameGenInNewWindow,
+    painter: window.openPainterInNewWindow,
     notes: window.openNoteInNewWindow,
     dictionary: window.openDictionaryInNewWindow
 };
@@ -1802,7 +1803,6 @@ for (var i = 0; i < tools.length; i++) {
         
         var tool = this.getAttribute('data-tool');
         var openFn = toolSidebarMap[tool];
-        console.log('🔧 点击工具:', tool);  // ← 添加这行日志
         
         if (typeof openFn !== 'function') {
             console.warn('未找到工具侧边栏函数:', tool);
@@ -1867,7 +1867,9 @@ for (var i = 0; i < tools.length; i++) {
                     alert('打开「' + tool + '」失败，请重试');
                 }
             } else {
-                console.warn('[侧边栏] 工具未注册新窗口入口:', tool);
+                // 双开、章节历史这类工具没有独立窗口实现，退回浮动面板，不打扰用户
+                var sidebarFn = toolSidebarMap[tool];
+                if (typeof sidebarFn === 'function') sidebarFn();
             }
         };
     }
