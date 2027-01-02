@@ -99,6 +99,7 @@
                 <button class="menu-item" data-page="settings"><span class="menu-icon" data-wps-icon="settings"></span>设置</button>
                 <button class="menu-item" data-page="outside"><span class="menu-icon" data-wps-icon="globe"></span>外面</button>
                 <button class="menu-item" data-page="templates"><span class="menu-icon" data-wps-icon="layout-panel-left"></span>模板</button>
+                <button class="menu-item" data-page="materials"><span class="menu-icon wps-icon-slot"><svg class="wps-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 4.5h5.2l1.8 2h8.5a.5.5 0 0 1 .5.5v12a.5.5 0 0 1-.5.5H4a.5.5 0 0 1-.5-.5V5a.5.5 0 0 1 .5-.5Z"/><path d="M7.5 11h9"/><path d="M7.5 14.5h5.5"/></svg></span>素材</button>
                 <button class="menu-item" data-page="about"><span class="menu-icon" data-wps-icon="info"></span>关于</button>
             </nav>
         </div>
@@ -414,6 +415,8 @@ if (coverInput) {
 <script src="js/navigator.js"></script>      <!-- 导航面板：所有功能一览，点击直达并高亮 -->
 <script src="js/stats.js"></script>
 <script src="js/templates.js"></script>   <!-- 模板：写作方法模板列表 + 详情大面板 -->
+<script src="js/chm.js"></script>         <!-- CHM 解析（纯 JS，无依赖） -->
+<script src="js/materials.js"></script>   <!-- 素材：打开并阅读 .chm 素材 -->
 
 
 </body>

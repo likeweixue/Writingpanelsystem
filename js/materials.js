@@ -1,0 +1,1000 @@
+/*!
+ * materials.js —— 素材页：打开并阅读 .chm 素材
+ *
+ * 依赖 js/chm.js（window.WpsChm）：
+ *   var h = WpsChm.open(arrayBuffer);
+ *   h.error / h.files / h.getFile(path) / h.getText(path) / h.getIndex() / h.stats
+ *
+ * 设计要点：
+ *   1. 正文统一走 iframe + srcdoc + sandbox="allow-same-origin"（不开放 allow-scripts），
+ *      CHM 自带的样式只作用于 iframe 内部，不会污染主界面，脚本一律不执行。
+ *   2. 正文在注入前会做清洗：删 script / iframe / object / 外链样式、去掉所有 on* 事件属性、
+ *      把相对图片与 CSS 里的 url() 换成 blob: 地址（读取自 CHM 内部文件）。
+ *   3. blob: 地址在切换文件 / 关闭素材时统一 revokeObjectURL，避免内存泄漏。
+ *   4. Electron 下支持「最近打开」：主进程 read-binary-file / open-chm-dialog 两个 IPC；
+ *      浏览器下静默降级为只有文件选择。
+ */
+(function (global) {
+    'use strict';
+
+    var LS_RECENT = 'wps_materials_recent';
+    var LS_LAST = 'wps_materials_last';
+    var MAX_RECENT = 8;
+    var BIG_FILE = 50 * 1024 * 1024; // 50MB 以上给「正在解析…」提示
+
+    var MIME = {
+        jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', gif: 'image/gif',
+        bmp: 'image/bmp', webp: 'image/webp', svg: 'image/svg+xml', ico: 'image/x-icon',
+        css: 'text/css', js: 'text/javascript', woff: 'font/woff', woff2: 'font/woff2',
+        ttf: 'font/ttf', otf: 'font/otf', eot: 'application/vnd.ms-fontobject',
+        mp3: 'audio/mpeg', wav: 'audio/wav', mp4: 'video/mp4'
+    };
+
+    var ICONS = {
+        book: '<path d="M4 4.5h5.2l1.8 2h8.5a.5.5 0 0 1 .5.5v12a.5.5 0 0 1-.5.5H4a.5.5 0 0 1-.5-.5V5a.5.5 0 0 1 .5-.5Z"/><path d="M7.5 11h9"/><path d="M7.5 14.5h5.5"/>',
+        file: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M8.5 13h7"/><path d="M8.5 16.5h4.5"/>',
+        search: '<circle cx="11" cy="11" r="7"/><path d="m20.5 20.5-4-4"/>',
+        close: '<path d="M6 6l12 12"/><path d="M18 6 6 18"/>',
+        chevron: '<path d="m9 6 6 6-6 6"/>',
+        alert: '<path d="M12 9v5"/><path d="M12 17.5h.01"/><path d="M10.3 3.9 2.6 17a2 2 0 0 0 1.7 3h15.4a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/>'
+    };
+
+    function icon(name, size) {
+        var s = size || 16;
+        return '<svg class="mat-svg" width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" ' +
+            'stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" ' +
+            'aria-hidden="true" focusable="false">' + (ICONS[name] || '') + '</svg>';
+    }
+
+    function esc(value) {
+        return String(value == null ? '' : value)
+            .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+
+    function toast(msg, type) {
+        if (typeof global.wpsToast === 'function') global.wpsToast(msg, type);
+    }
+
+    function fmtSize(bytes) {
+        var n = Number(bytes) || 0;
+        if (n < 1024) return n + ' B';
+        if (n < 1024 * 1024) return (n / 1024).toFixed(1) + ' KB';
+        return (n / 1024 / 1024).toFixed(1) + ' MB';
+    }
+
+    /* ===== 页面状态 ===== */
+    var st = {
+        handle: null,        // WpsChm.open() 的返回值
+        name: '',
+        filePath: '',        // Electron 下的绝对路径（浏览器模式为空）
+        size: 0,
+        tree: [],            // getIndex() 结果
+        flat: [],            // 扁平化后的目录节点（带 id / depth / parentId）
+        flatById: {},
+        collapsed: {},       // 折叠状态：id -> true（默认全部展开）
+        pathMap: {},         // 小写路径 -> 真实路径
+        titleByPath: {},     // 小写路径 -> 目录标题
+        textCache: {},       // 小写路径 -> 纯文本（搜索用）
+        current: '',         // 当前阅读的文件路径
+        blobs: [],           // 当前正文用到的 blob URL
+        query: '',
+        results: [],
+        loading: false,
+        loadingText: '',
+        lastError: '',
+        triedRestore: false
+    };
+
+    /* ===================================================================
+     * 一、本地记录（最近打开 / 上次阅读位置）
+     * ================================================================= */
+
+    function loadRecent() {
+        try {
+            var raw = localStorage.getItem(LS_RECENT);
+            var list = raw ? JSON.parse(raw) : [];
+            return Object.prototype.toString.call(list) === '[object Array]' ? list : [];
+        } catch (e) { return []; }
+    }
+
+    function pushRecent(entry) {
+        if (!entry || !entry.path) return;
+        try {
+            var list = loadRecent().filter(function (x) { return x && x.path !== entry.path; });
+            list.unshift(entry);
+            localStorage.setItem(LS_RECENT, JSON.stringify(list.slice(0, MAX_RECENT)));
+        } catch (e) { /* 存储满 / 隐私模式：忽略 */ }
+    }
+
+    function loadLast() {
+        try {
+            var raw = localStorage.getItem(LS_LAST);
+            return raw ? JSON.parse(raw) : null;
+        } catch (e) { return null; }
+    }
+
+    function saveLast() {
+        if (!st.handle) return;
+        try {
+            localStorage.setItem(LS_LAST, JSON.stringify({
+                filePath: st.filePath || '',
+                name: st.name,
+                file: st.current || '',
+                time: Date.now()
+            }));
+        } catch (e) { /* 忽略 */ }
+    }
+
+    /* ===================================================================
+     * 二、路径解析 / blob 资源
+     * ================================================================= */
+
+    function dirOf(p) {
+        if (!p) return '';
+        return String(p).replace(/\\/g, '/').replace(/\/?[^\/]*$/, '');
+    }
+
+    /** 把 CHM 内部的相对路径（含 ../）解析成 CHM 里的真实文件路径，解析不出来返回 '' */
+    function resolveChmPath(rel, basePath) {
+        if (!rel) return '';
+        var s = String(rel).trim();
+        if (!s || s.charAt(0) === '#') return '';
+        if (/^\s*(javascript|vbscript|data|mailto|tel|about|file):/i.test(s)) return '';
+        if (/^[a-z][a-z0-9+.\-]*:\/\//i.test(s) || s.indexOf('//') === 0) return ''; // 外部地址
+        s = s.split('#')[0].split('?')[0];
+        try { s = decodeURIComponent(s); } catch (e) { /* 保留原样 */ }
+        s = s.replace(/\\/g, '/');
+        var parts = s.charAt(0) === '/' ? [] : (dirOf(basePath) ? dirOf(basePath).split('/') : []);
+        var segs = s.replace(/^\/+/, '').split('/');
+        for (var i = 0; i < segs.length; i++) {
+            var seg = segs[i];
+            if (!seg || seg === '.') continue;
+            if (seg === '..') { if (parts.length) parts.pop(); continue; }
+            parts.push(seg);
+        }
+        return st.pathMap[parts.join('/').toLowerCase()] || '';
+    }
+
+    function mimeOf(p) {
+        var m = /\.([a-z0-9]+)$/i.exec(String(p || ''));
+        return (m && MIME[m[1].toLowerCase()]) || 'application/octet-stream';
+    }
+
+    function blobUrlFor(chmPath, sink) {
+        try {
+            var bytes = st.handle && st.handle.getFile(chmPath);
+            if (!bytes || !bytes.length) return '';
+            var url = URL.createObjectURL(new Blob([bytes], { type: mimeOf(chmPath) }));
+            if (sink) sink.push(url);
+            return url;
+        } catch (e) {
+            return '';
+        }
+    }
+
+    function revokeBlobs(list) {
+        if (!list || !list.length) return;
+        for (var i = 0; i < list.length; i++) {
+            try { URL.revokeObjectURL(list[i]); } catch (e) { /* 忽略 */ }
+        }
+    }
+
+    /* ===================================================================
+     * 三、正文清洗
+     * ================================================================= */
+
+    /** 把 CSS 里的 url(...) 换成 blob，@import 直接丢弃（避免任何远程请求） */
+    function rewriteCssUrls(css, basePath, sink) {
+        if (!css) return '';
+        var out = String(css).replace(/@import[^;]*;?/gi, '');
+        out = out.replace(/url\(\s*(['"]?)([^'")]*)\1\s*\)/gi, function (m, q, u) {
+            var raw = String(u || '').trim();
+            if (!raw) return m;
+            if (/^data:/i.test(raw)) return m;       // 内联数据：无请求，保留
+            if (/^['"]?#/.test(raw)) return m;       // 文档内锚点
+            var real = resolveChmPath(raw, basePath);
+            if (!real) return 'none';                // 远程 / 找不到：清掉，避免外链请求
+            var url = blobUrlFor(real, sink);
+            return url ? 'url("' + url + '")' : 'none';
+        });
+        return out;
+    }
+
+    /**
+     * 清洗一页 CHM HTML，返回可直接塞进 iframe srcdoc 的完整文档
+     * @returns {{ html: string, blobs: string[] }}
+     */
+    function sanitizeChmHtml(html, basePath) {
+        var blobs = [];
+        var doc = null;
+        try {
+            doc = new DOMParser().parseFromString(String(html == null ? '' : html), 'text/html');
+        } catch (e) { doc = null; }
+
+        var head = '<meta charset="utf-8">';
+        if (!doc || !doc.documentElement || !doc.body) {
+            return { html: '<!DOCTYPE html><html><head>' + head + '</head><body></body></html>', blobs: blobs };
+        }
+
+        var styleBlocks = [];
+
+        /* 1) 样式表：本地 <link> 内联进来（url() 相对 CSS 自己的位置解析），其余 link 一律删除 */
+        var links = doc.querySelectorAll('link');
+        for (var li = 0; li < links.length; li++) {
+            var link = links[li];
+            var rel = (link.getAttribute('rel') || '').toLowerCase();
+            var href = link.getAttribute('href') || '';
+            if (rel.indexOf('stylesheet') >= 0) {
+                var cssPath = resolveChmPath(href, basePath);
+                if (cssPath) {
+                    var css = '';
+                    try { css = st.handle ? st.handle.getText(cssPath) : ''; } catch (e) { css = ''; }
+                    if (css) styleBlocks.push(rewriteCssUrls(css, cssPath, blobs));
+                }
+            }
+            if (link.parentNode) link.parentNode.removeChild(link);
+        }
+
+        /* 2) 页面内已有的 <style>：同样改写 url() */
+        var styles = doc.querySelectorAll('style');
+        for (var si = 0; si < styles.length; si++) {
+            styleBlocks.push(rewriteCssUrls(styles[si].textContent || '', basePath, blobs));
+            if (styles[si].parentNode) styles[si].parentNode.removeChild(styles[si]);
+        }
+
+        /* 3) 删除会执行代码 / 拉远程资源的节点 */
+        var killSel = 'script,iframe,frame,frameset,object,embed,applet,noscript,base,meta,portal';
+        var kill = doc.querySelectorAll(killSel);
+        for (var ki = 0; ki < kill.length; ki++) {
+            if (kill[ki].parentNode) kill[ki].parentNode.removeChild(kill[ki]);
+        }
+
+        /* 4) 表单拆掉外壳（防止按回车触发导航），内容保留 */
+        var forms = doc.querySelectorAll('form');
+        for (var fi = 0; fi < forms.length; fi++) {
+            var form = forms[fi];
+            while (form.firstChild) form.parentNode.insertBefore(form.firstChild, form);
+            if (form.parentNode) form.parentNode.removeChild(form);
+        }
+
+        /* 5) 全量属性清理：on* 事件、脚本伪协议、可能触发请求的属性 */
+        var all = doc.querySelectorAll('*');
+        for (var ai = 0; ai < all.length; ai++) {
+            var el = all[ai];
+            var attrs = [];
+            for (var an = 0; an < el.attributes.length; an++) attrs.push(el.attributes[an]);
+            for (var bi = 0; bi < attrs.length; bi++) {
+                var name = String(attrs[bi].name || '').toLowerCase();
+                var value = attrs[bi].value || '';
+                if (name.indexOf('on') === 0) { el.removeAttribute(attrs[bi].name); continue; }
+                if (name === 'srcset' || name === 'srcdoc' || name === 'formaction' ||
+                    name === 'action' || name === 'ping' || name === 'manifest' ||
+                    name === 'http-equiv' || name === 'nonce' || name === 'integrity') {
+                    el.removeAttribute(attrs[bi].name);
+                    continue;
+                }
+                if (name === 'href' || name === 'src' || name === 'data' || name === 'xlink:href') {
+                    if (/^\s*(javascript|vbscript):/i.test(value)) el.removeAttribute(attrs[bi].name);
+                }
+            }
+        }
+
+        /* 6) 行内 style 里的 url() */
+        var styled = doc.querySelectorAll('[style]');
+        for (var ti = 0; ti < styled.length; ti++) {
+            styled[ti].setAttribute('style', rewriteCssUrls(styled[ti].getAttribute('style') || '', basePath, blobs));
+        }
+
+        /* 7) 图片 / 媒体 / 背景图 -> blob */
+        var media = doc.querySelectorAll('img[src],input[src],source[src],video[poster],audio[src]');
+        for (var mi = 0; mi < media.length; mi++) {
+            var node = media[mi];
+            var srcAttr = node.hasAttribute('src') ? 'src' : 'poster';
+            var srcVal = node.getAttribute(srcAttr) || '';
+            var real = resolveChmPath(srcVal, basePath);
+            if (real) {
+                var url = blobUrlFor(real, blobs);
+                if (url) node.setAttribute(srcAttr, url);
+                else node.removeAttribute(srcAttr);
+            } else {
+                node.removeAttribute(srcAttr); // 远程图片：直接去掉，不发请求
+            }
+        }
+        var bgNodes = doc.querySelectorAll('[background]');
+        for (var pi = 0; pi < bgNodes.length; pi++) {
+            var bgReal = resolveChmPath(bgNodes[pi].getAttribute('background'), basePath);
+            if (bgReal) {
+                var bgUrl = blobUrlFor(bgReal, blobs);
+                if (bgUrl) bgNodes[pi].setAttribute('background', bgUrl);
+                else bgNodes[pi].removeAttribute('background');
+            } else {
+                bgNodes[pi].removeAttribute('background');
+            }
+        }
+
+        /* 8) 站内链接：去掉 href，改成 data-chm-link 交给外层接管；外部链接直接失效 */
+        var anchors = doc.querySelectorAll('a[href]');
+        for (var hi = 0; hi < anchors.length; hi++) {
+            var a = anchors[hi];
+            var ahref = a.getAttribute('href') || '';
+            if (/^\s*#/.test(ahref)) continue; // 页内锚点保留
+            var target = resolveChmPath(ahref, basePath);
+            a.removeAttribute('href');
+            if (target) {
+                a.setAttribute('data-chm-link', target);
+                a.setAttribute('class', ((a.getAttribute('class') || '') + ' mat-chm-link').trim());
+            }
+        }
+
+        /* 9) body 的呈现属性（背景色 / 文字色 / class）保留，背景图换成 blob */
+        var bodyAttrs = '';
+        var keep = ['bgcolor', 'text', 'link', 'vlink', 'alink', 'class', 'id', 'leftmargin', 'topmargin', 'marginwidth', 'marginheight'];
+        for (var k = 0; k < keep.length; k++) {
+            if (doc.body.hasAttribute(keep[k])) {
+                bodyAttrs += ' ' + keep[k] + '="' + esc(doc.body.getAttribute(keep[k])) + '"';
+            }
+        }
+        if (doc.body.hasAttribute('background')) {
+            var bodyBg = resolveChmPath(doc.body.getAttribute('background'), basePath);
+            if (bodyBg) {
+                var bodyBgUrl = blobUrlFor(bodyBg, blobs);
+                if (bodyBgUrl) bodyAttrs += ' background="' + esc(bodyBgUrl) + '"';
+            }
+        }
+
+        var baseCss = 'html{background:transparent}img{max-width:100%;height:auto}a.mat-chm-link{cursor:pointer}';
+        if (!doc.body.hasAttribute('bgcolor') && !doc.body.hasAttribute('background')) {
+            // 原文没指定底色时兜底白底黑字，避免深色主题下看不清
+            baseCss += 'body{background:#ffffff;color:#111827}';
+        }
+
+        var out = '<!DOCTYPE html><html><head>' + head +
+            '<style>' + baseCss + '</style>' +
+            styleBlocks.map(function (css) { return '<style>' + css + '</style>'; }).join('') +
+            '</head><body' + bodyAttrs + '>' + doc.body.innerHTML + '</body></html>';
+
+        return { html: out, blobs: blobs };
+    }
+
+    /* ===================================================================
+     * 四、目录树
+     * ================================================================= */
+
+    function buildFlat(nodes, depth, parentId, out) {
+        for (var i = 0; i < nodes.length; i++) {
+            var n = nodes[i] || {};
+            var id = parentId + '-' + i;
+            var kids = n.children || [];
+            var node = {
+                id: id,
+                title: n.title || '(无标题)',
+                path: st.pathMap[String(n.path || '').toLowerCase()] || n.path || '',
+                depth: depth,
+                parentId: parentId,
+                hasKids: kids.length > 0
+            };
+            out.push(node);
+            st.flatById[id] = node;
+            if (node.path) {
+                st.titleByPath[String(node.path).toLowerCase()] = node.title;
+            }
+            if (node.hasKids) buildFlat(kids, depth + 1, id, out);
+        }
+        return out;
+    }
+
+    function isNodeVisible(node) {
+        var p = node.parentId;
+        var guard = 0;
+        while (p && st.flatById[p] && guard++ < 64) {
+            if (st.collapsed[p]) return false;
+            p = st.flatById[p].parentId;
+        }
+        return true;
+    }
+
+    function renderTree() {
+        var host = document.getElementById('matTree');
+        if (!host) return;
+        if (!st.flat.length) {
+            host.innerHTML = '<div class="mat-tree-empty">这个 CHM 里没有目录信息</div>';
+            return;
+        }
+        var rows = [];
+        for (var i = 0; i < st.flat.length; i++) {
+            var node = st.flat[i];
+            if (!isNodeVisible(node)) continue;
+            var collapsed = !!st.collapsed[node.id];
+            var active = node.path && st.current && node.path === st.current;
+            rows.push(
+                '<div class="mat-row' + (active ? ' is-active' : '') + '" data-node="' + node.id + '" ' +
+                'style="padding-left:' + (8 + node.depth * 14) + 'px" title="' + esc(node.title) + '">' +
+                '<span class="mat-caret' + (node.hasKids ? '' : ' is-empty') + (collapsed ? '' : ' is-open') + '">' +
+                (node.hasKids ? icon('chevron', 13) : '') + '</span>' +
+                '<span class="mat-row-title">' + esc(node.title) + '</span>' +
+                '</div>'
+            );
+        }
+        host.innerHTML = rows.join('');
+    }
+
+    /* ===================================================================
+     * 五、正文渲染
+     * ================================================================= */
+
+    function showChapter(path) {
+        if (!st.handle || !path) return;
+        var real = st.pathMap[String(path).toLowerCase()] || path;
+        var frame = document.getElementById('matFrame');
+        if (!frame) return;
+
+        var rendered;
+        try {
+            var html = st.handle.getText(real);
+            rendered = sanitizeChmHtml(html, real);
+        } catch (e) {
+            toast('这个文件读不出来：' + real, 'error');
+            return;
+        }
+
+        var old = st.blobs;
+        st.blobs = rendered.blobs || [];
+        st.current = real;
+
+        frame.onload = function () {
+            try {
+                var d = frame.contentDocument;
+                if (!d || d.__matLinked) return;
+                d.__matLinked = true;
+                d.addEventListener('click', function (ev) {
+                    var t = ev.target;
+                    var a = t && t.closest ? t.closest('a[data-chm-link]') : null;
+                    if (!a) return;
+                    ev.preventDefault();
+                    var target = a.getAttribute('data-chm-link');
+                    if (target) showChapter(target);
+                });
+            } catch (e) { /* 拿不到 contentDocument 就只读展示 */ }
+        };
+        frame.srcdoc = rendered.html;
+
+        // 新内容已经接管，回收上一页的 blob
+        revokeBlobs(old);
+
+        st.lastError = '';
+        renderTree();
+        updateContentHead();
+        saveLast();
+    }
+
+    function updateContentHead() {
+        var headEl = document.getElementById('matContentTitle');
+        if (!headEl) return;
+        var title = st.titleByPath[String(st.current).toLowerCase()] || '';
+        headEl.textContent = st.current ? (title ? title : st.current) : '还没有选择章节';
+        var sub = document.getElementById('matContentPath');
+        if (sub) sub.textContent = st.current || '';
+    }
+
+    /* ===================================================================
+     * 六、全文搜索
+     * ================================================================= */
+
+    function plainTextOf(path) {
+        var key = String(path).toLowerCase();
+        if (st.textCache[key] != null) return st.textCache[key];
+        var text = '';
+        try {
+            text = st.handle.getText(path) || '';
+        } catch (e) { text = ''; }
+        text = text
+            .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+            .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+            .replace(/<[^>]*>/g, ' ')
+            .replace(/&nbsp;/gi, ' ')
+            .replace(/&lt;/gi, '<')
+            .replace(/&gt;/gi, '>')
+            .replace(/&amp;/gi, '&')
+            .replace(/\s+/g, ' ')
+            .trim();
+        st.textCache[key] = text;
+        return text;
+    }
+
+    function runSearch(query) {
+        var q = String(query || '').trim();
+        st.query = q;
+        st.results = [];
+        if (!q || !st.handle) {
+            renderSearchPanel();
+            return;
+        }
+        var needle = q.toLowerCase();
+        var files = st.handle.files.filter(function (f) {
+            return /\.(html?|txt|xml|hhc|hhk)$/i.test(f.path) && !/^#/.test(f.path);
+        });
+        var max = Math.min(files.length, 600);
+        for (var i = 0; i < max; i++) {
+            var f = files[i];
+            var text = plainTextOf(f.path);
+            if (!text) continue;
+            var lower = text.toLowerCase();
+            var idx = lower.indexOf(needle);
+            if (idx < 0) continue;
+            var count = 1;
+            var scan = idx + needle.length;
+            while (scan < lower.length && count < 999) {
+                var next = lower.indexOf(needle, scan);
+                if (next < 0) break;
+                count++;
+                scan = next + needle.length;
+            }
+            var from = Math.max(0, idx - 24);
+            st.results.push({
+                path: st.pathMap[String(f.path).toLowerCase()] || f.path,
+                title: st.titleByPath[String(f.path).toLowerCase()] || f.path,
+                snippet: (from > 0 ? '…' : '') + text.substr(from, 90) + '…',
+                count: count
+            });
+        }
+        st.results.sort(function (a, b) { return b.count - a.count; });
+        st.results = st.results.slice(0, 60);
+        renderSearchPanel();
+    }
+
+    function renderSearchPanel() {
+        var panel = document.getElementById('matSearchPanel');
+        if (!panel) return;
+        if (!st.query) {
+            panel.innerHTML = '';
+            panel.classList.remove('is-open');
+            return;
+        }
+        panel.classList.add('is-open');
+        if (!st.results.length) {
+            panel.innerHTML = '<div class="mat-result-empty">没有找到「' + esc(st.query) + '」</div>';
+            return;
+        }
+        var html = ['<div class="mat-result-head">找到 ' + st.results.length + ' 个文件命中「' + esc(st.query) + '」</div>'];
+        for (var i = 0; i < st.results.length; i++) {
+            var r = st.results[i];
+            var snippet = esc(r.snippet).replace(
+                new RegExp(esc(st.query).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'),
+                function (m) { return '<mark>' + m + '</mark>'; }
+            );
+            html.push(
+                '<button type="button" class="mat-result" data-path="' + esc(r.path) + '">' +
+                '<span class="mat-result-title">' + esc(r.title) + '<em>' + r.count + ' 处</em></span>' +
+                '<span class="mat-result-snippet">' + snippet + '</span>' +
+                '</button>'
+            );
+        }
+        panel.innerHTML = html.join('');
+    }
+
+    /* ===================================================================
+     * 七、打开 / 关闭
+     * ================================================================= */
+
+    function showLoading(text) {
+        st.loading = true;
+        st.loadingText = text || '正在解析…';
+        renderMaterialsPage();
+    }
+
+    function base64ToBytes(b64) {
+        var bin = atob(String(b64 || ''));
+        var bytes = new Uint8Array(bin.length);
+        for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        return bytes;
+    }
+
+    /**
+     * 打开一份 CHM（核心入口，接受 ArrayBuffer，方便在控制台里直接喂数据测试）
+     * @param {ArrayBuffer|Uint8Array} buffer
+     * @param {string} [name] 显示用的文件名
+     * @param {string} [filePath] Electron 下的绝对路径（用于最近打开）
+     */
+    function openBuffer(buffer, name, filePath) {
+        if (!buffer) { toast('没有读到文件内容', 'error'); return; }
+        if (!global.WpsChm || typeof global.WpsChm.open !== 'function') {
+            toast('CHM 解析模块未加载', 'error');
+            st.lastError = 'CHM 解析模块未加载，请检查 js/chm.js';
+            renderMaterialsPage();
+            return;
+        }
+        var total = buffer.byteLength || (buffer.length || 0);
+        var big = total > BIG_FILE;
+        if (big) showLoading('正在解析 ' + fmtSize(total) + ' 的素材，请稍候…');
+        setTimeout(function () {
+            doOpen(buffer, name, filePath, total);
+        }, big ? 60 : 0);
+    }
+
+    function doOpen(buffer, name, filePath, total) {
+        var h = null;
+        try {
+            h = global.WpsChm.open(buffer);
+        } catch (e) {
+            st.loading = false;
+            st.handle = null;
+            st.lastError = '解析失败：' + (e && e.message ? e.message : e);
+            renderMaterialsPage();
+            toast(st.lastError, 'error');
+            return;
+        }
+
+        st.loading = false;
+
+        if (!h || h.error) {
+            st.handle = null;
+            st.current = '';
+            st.tree = [];
+            st.flat = [];
+            st.flatById = {};
+            st.lastError = '暂不支持该 CHM 版本或文件已损坏（' + ((h && h.error) || '未知错误') + '）';
+            renderMaterialsPage();
+            toast('无法打开这个 CHM', 'error');
+            return;
+        }
+
+        st.handle = h;
+        st.name = name || (filePath ? String(filePath).split(/[\\\/]/).pop() : '未命名素材');
+        st.filePath = filePath || '';
+        st.size = total || 0;
+        st.lastError = '';
+        st.query = '';
+        st.results = [];
+        st.collapsed = {};
+        st.textCache = {};
+        st.titleByPath = {};
+        st.flatById = {};
+        revokeBlobs(st.blobs);
+        st.blobs = [];
+
+        st.pathMap = {};
+        for (var i = 0; i < h.files.length; i++) {
+            st.pathMap[String(h.files[i].path).toLowerCase()] = h.files[i].path;
+        }
+
+        try {
+            st.tree = h.getIndex() || [];
+        } catch (e) {
+            st.tree = [];
+        }
+        st.flat = buildFlat(st.tree, 0, 'n', []);
+
+        // 优先恢复上次阅读的章节
+        var last = loadLast();
+        var target = '';
+        if (last && last.filePath === st.filePath && last.file) {
+            target = st.pathMap[String(last.file).toLowerCase()] || '';
+        }
+        if (!target) target = firstReadablePath();
+
+        st.current = '';
+        renderMaterialsPage();
+        if (target) showChapter(target);
+
+        if (st.filePath) {
+            pushRecent({
+                name: st.name,
+                path: st.filePath,
+                size: st.size,
+                file: st.current || '',
+                time: Date.now()
+            });
+        }
+        toast('已打开《' + st.name + '》');
+    }
+
+    function firstReadablePath() {
+        // 优先目录树里第一个有路径的节点
+        for (var i = 0; i < st.flat.length; i++) {
+            if (st.flat[i].path && /\.html?$/i.test(st.flat[i].path)) return st.flat[i].path;
+        }
+        for (var j = 0; j < st.handle.files.length; j++) {
+            if (/\.html?$/i.test(st.handle.files[j].path)) return st.handle.files[j].path;
+        }
+        return '';
+    }
+
+    function openFromPath(filePath, fileName) {
+        var el = global.electron;
+        if (!el || typeof el.readBinaryFile !== 'function') return;
+        showLoading('正在读取文件…');
+        el.readBinaryFile(filePath).then(function (res) {
+            st.loading = false;
+            if (!res || !res.success) {
+                st.lastError = '读取文件失败：' + ((res && res.error) || '未知错误');
+                renderMaterialsPage();
+                toast(st.lastError, 'error');
+                return;
+            }
+            var bytes = base64ToBytes(res.base64);
+            openBuffer(bytes.buffer, res.fileName || fileName || '', filePath);
+        }).catch(function (err) {
+            st.loading = false;
+            st.lastError = '读取文件失败：' + (err && err.message ? err.message : err);
+            renderMaterialsPage();
+            toast(st.lastError, 'error');
+        });
+    }
+
+    function openWithDialog() {
+        var el = global.electron;
+        if (el && typeof el.openChmDialog === 'function' && typeof el.readBinaryFile === 'function') {
+            el.openChmDialog().then(function (res) {
+                if (!res || res.canceled || !res.success) return;
+                openFromPath(res.filePath, res.fileName);
+            }).catch(function (err) {
+                toast('打开文件失败：' + (err && err.message ? err.message : err), 'error');
+            });
+            return;
+        }
+        var input = document.getElementById('matFileInput');
+        if (input) input.click();
+    }
+
+    function onFilePicked(input) {
+        var file = input && input.files && input.files[0];
+        if (!file) return;
+        showLoading('正在读取 ' + file.name + '…');
+        try {
+            if (typeof file.arrayBuffer === 'function') {
+                file.arrayBuffer().then(function (buf) {
+                    openBuffer(buf, file.name, '');
+                }).catch(function (err) {
+                    st.loading = false;
+                    renderMaterialsPage();
+                    toast('读取文件失败：' + (err && err.message ? err.message : err), 'error');
+                });
+            } else {
+                var reader = new FileReader();
+                reader.onload = function (ev) { openBuffer(ev.target.result, file.name, ''); };
+                reader.onerror = function () {
+                    st.loading = false;
+                    renderMaterialsPage();
+                    toast('读取文件失败', 'error');
+                };
+                reader.readAsArrayBuffer(file);
+            }
+        } catch (e) {
+            st.loading = false;
+            renderMaterialsPage();
+            toast('读取文件失败：' + (e && e.message ? e.message : e), 'error');
+        }
+        input.value = '';
+    }
+
+    function closeMaterials() {
+        revokeBlobs(st.blobs);
+        st.blobs = [];
+        st.handle = null;
+        st.name = '';
+        st.filePath = '';
+        st.size = 0;
+        st.tree = [];
+        st.flat = [];
+        st.flatById = {};
+        st.pathMap = {};
+        st.titleByPath = {};
+        st.textCache = {};
+        st.current = '';
+        st.query = '';
+        st.results = [];
+        st.lastError = '';
+        st.loading = false;
+        st.triedRestore = true; // 用户主动关掉后不再自动恢复
+        try { localStorage.removeItem(LS_LAST); } catch (e) { /* 忽略 */ }
+        renderMaterialsPage();
+    }
+
+    /* ===================================================================
+     * 八、页面渲染
+     * ================================================================= */
+
+    function renderMaterialsPage() {
+        var container = document.getElementById('materialsContainer');
+        if (!container) return;
+
+        // 重建 DOM 会丢掉 iframe 内容，重建后按需恢复当前章节
+        var reopenPath = st.handle ? st.current : '';
+
+        if (!st.handle && !st.loading && !st.lastError) maybeRestore();
+
+        if (st.loading) {
+            container.innerHTML = '<div class="mat-page"><div class="mat-center">' +
+                '<div class="mat-loading"><span class="mat-spinner"></span>' +
+                '<span>' + esc(st.loadingText || '正在解析…') + '</span></div>' +
+                '<p class="mat-hint">大体积素材首次解析需要一点时间，请稍候</p>' +
+                '</div></div>';
+            return;
+        }
+
+        if (!st.handle) {
+            container.innerHTML = renderIdle();
+            bindIdle(container);
+            return;
+        }
+
+        container.innerHTML = renderReader();
+        bindReader(container);
+        renderTree();
+        updateContentHead();
+        renderSearchPanel();
+        if (reopenPath) showChapter(reopenPath);
+    }
+
+    function maybeRestore() {
+        if (st.triedRestore) return;
+        st.triedRestore = true;
+        var el = global.electron;
+        if (!el || typeof el.readBinaryFile !== 'function') return;
+        var last = loadLast();
+        if (last && last.filePath) openFromPath(last.filePath, last.name);
+    }
+
+    function renderIdle() {
+        var recent = loadRecent();
+        var recentHtml = '';
+        if (recent.length) {
+            recentHtml = '<div class="mat-recent">' +
+                '<div class="mat-recent-head">最近打开</div>' +
+                recent.map(function (item) {
+                    return '<button type="button" class="mat-recent-item" data-path="' + esc(item.path) + '">' +
+                        '<span class="mat-recent-icon">' + icon('file', 15) + '</span>' +
+                        '<span class="mat-recent-text">' +
+                        '<strong>' + esc(item.name || item.path) + '</strong>' +
+                        '<em>' + esc(item.path) + '</em>' +
+                        '</span></button>';
+                }).join('') +
+                '</div>';
+        }
+
+        var errorHtml = '';
+        if (st.lastError) {
+            errorHtml = '<div class="mat-error">' + icon('alert', 16) +
+                '<span>' + esc(st.lastError) + '</span></div>';
+        }
+
+        return '<div class="mat-page">' +
+            '<div class="mat-center">' +
+            '<div class="mat-empty-card">' +
+            '<div class="mat-empty-icon">' + icon('book', 34) + '</div>' +
+            '<h3 class="mat-empty-title">打开 .chm 素材开始阅读</h3>' +
+            '<p class="mat-empty-desc">目录、正文和图片按素材原样呈现；素材里的脚本一律不会执行。</p>' +
+            errorHtml +
+            '<div class="mat-empty-actions">' +
+            '<button type="button" class="mat-btn mat-btn-primary" id="matOpenBtn">打开 CHM</button>' +
+            '<input type="file" id="matFileInput" accept=".chm" class="mat-file-input">' +
+            '</div>' +
+            recentHtml +
+            '</div></div></div>';
+    }
+
+    function bindIdle(container) {
+        var openBtn = container.querySelector('#matOpenBtn');
+        if (openBtn) openBtn.onclick = openWithDialog;
+        var input = container.querySelector('#matFileInput');
+        if (input) input.onchange = function () { onFilePicked(input); };
+        var recent = container.querySelector('.mat-recent');
+        if (recent) {
+            recent.onclick = function (ev) {
+                var btn = ev.target && ev.target.closest ? ev.target.closest('.mat-recent-item') : null;
+                if (!btn) return;
+                var p = btn.getAttribute('data-path');
+                if (!p) return;
+                if (global.electron && typeof global.electron.readBinaryFile === 'function') {
+                    openFromPath(p, '');
+                } else {
+                    toast('浏览器里无法直接读取本地路径，请用「打开 CHM」选择文件', 'warn');
+                }
+            };
+        }
+    }
+
+    function renderReader() {
+        var h = st.handle;
+        var fileCount = 0;
+        for (var i = 0; i < h.files.length; i++) {
+            if (!/^#/.test(h.files[i].path)) fileCount++;
+        }
+        var htmlCount = (h.stats && h.stats.htmlCount) || 0;
+        var meta = fileCount + ' 个文件 · ' + htmlCount + ' 个章节' + (st.size ? ' · ' + fmtSize(st.size) : '');
+
+        return '<div class="mat-page">' +
+            '<div class="mat-bar">' +
+            '<div class="mat-file-info">' +
+            '<strong class="mat-file-name" title="' + esc(st.name) + '">' + esc(st.name) + '</strong>' +
+            '<span class="mat-file-meta">' + esc(meta) + '</span>' +
+            '</div>' +
+            '<div class="mat-search">' +
+            '<span class="mat-search-icon">' + icon('search', 15) + '</span>' +
+            '<input type="text" id="matSearchInput" class="mat-search-input" placeholder="在这个素材里搜索关键词" value="' + esc(st.query) + '">' +
+            '<div class="mat-search-panel" id="matSearchPanel"></div>' +
+            '</div>' +
+            '<button type="button" class="mat-btn" id="matCloseBtn">' + icon('close', 14) + '关闭</button>' +
+            '</div>' +
+            '<div class="mat-body">' +
+            '<div class="mat-tree-wrap"><div class="mat-tree" id="matTree"></div></div>' +
+            '<div class="mat-content">' +
+            '<div class="mat-content-head">' +
+            '<span class="mat-content-title" id="matContentTitle"></span>' +
+            '<span class="mat-content-path" id="matContentPath"></span>' +
+            '</div>' +
+            '<iframe id="matFrame" class="mat-frame" sandbox="allow-same-origin" referrerpolicy="no-referrer" title="素材正文"></iframe>' +
+            '</div>' +
+            '</div>' +
+            '</div>';
+    }
+
+    function bindReader(container) {
+        var closeBtn = container.querySelector('#matCloseBtn');
+        if (closeBtn) closeBtn.onclick = closeMaterials;
+
+        var tree = container.querySelector('#matTree');
+        if (tree) {
+            tree.onclick = function (ev) {
+                var row = ev.target && ev.target.closest ? ev.target.closest('.mat-row') : null;
+                if (!row) return;
+                var id = row.getAttribute('data-node');
+                var node = st.flatById[id];
+                if (!node) return;
+                if (node.hasKids) {
+                    st.collapsed[id] = !st.collapsed[id];
+                    renderTree();
+                    return;
+                }
+                if (node.path) showChapter(node.path);
+            };
+        }
+
+        var input = container.querySelector('#matSearchInput');
+        var timer = null;
+        if (input) {
+            input.oninput = function () {
+                if (timer) clearTimeout(timer);
+                var value = input.value;
+                timer = setTimeout(function () { runSearch(value); }, 200);
+            };
+            input.onkeydown = function (ev) {
+                if (ev.key === 'Escape') {
+                    input.value = '';
+                    runSearch('');
+                }
+            };
+        }
+
+        var panel = container.querySelector('#matSearchPanel');
+        if (panel) {
+            panel.onclick = function (ev) {
+                var btn = ev.target && ev.target.closest ? ev.target.closest('.mat-result') : null;
+                if (!btn) return;
+                var p = btn.getAttribute('data-path');
+                if (!p) return;
+                showChapter(p);
+                panel.classList.remove('is-open');
+            };
+        }
+    }
+
+    /* ===================================================================
+     * 九、对外暴露
+     * ================================================================= */
+
+    global.renderMaterialsPage = renderMaterialsPage;
+    global.WpsMaterials = {
+        openBuffer: openBuffer,
+        openFromPath: openFromPath,
+        openWithDialog: openWithDialog,
+        close: closeMaterials,
+        showChapter: showChapter,
+        search: runSearch,
+        sanitizeChmHtml: sanitizeChmHtml,
+        resolveChmPath: resolveChmPath,
+        state: st
+    };
+
+})(typeof window !== 'undefined' ? window : this);

@@ -90,7 +90,13 @@ contextBridge.exposeInMainWorld('electron', {
     // ===== 显示提示框 =====
     showAlert: (message) => {
         return ipcRenderer.invoke('show-alert', { message });
-    }
+    },
+
+    // ===== 素材：读取任意绝对路径的二进制文件（.chm），返回 Base64 =====
+    readBinaryFile: (filePath) => ipcRenderer.invoke('read-binary-file', { filePath }),
+
+    // ===== 素材：系统文件选择框挑 .chm，返回 { success, filePath, fileName, size } =====
+    openChmDialog: () => ipcRenderer.invoke('open-chm-dialog')
 });
 
 console.log('preload.js 已加载，electron API 已暴露');

@@ -32,6 +32,7 @@ var appSettings = {
         menuStats: true,
         menuOutside: true,
         menuTemplates: true,
+        menuMaterials: true,
         menuAbout: true,
         toolbar: true,      // 写作界面工具栏（导出 / 主题 / 字体那栏）
         leftSidebar: true,  // 左侧章节栏
@@ -129,7 +130,7 @@ function applyUiVisibility() {
     body.classList.toggle('wps-hide-toolbar', ui.toolbar === false);
     body.classList.toggle('wps-hide-left', ui.leftSidebar === false);
     body.classList.toggle('wps-hide-right', ui.rightSidebar === false);
-    var menus = ['books', 'stats', 'outside', 'about'];
+    var menus = ['books', 'stats', 'outside', 'templates', 'materials', 'about'];
     for (var i = 0; i < menus.length; i++) {
         var page = menus[i];
         var key = 'menu' + page.charAt(0).toUpperCase() + page.slice(1);
@@ -1522,6 +1523,7 @@ function renderUiTab() {
                 ${uiSwitchRow('menuSettings', '设置', '设置入口，为了保证随时能改回来，始终显示', true)}
                 ${uiSwitchRow('menuOutside', '外面', '外面页面')}
                 ${uiSwitchRow('menuTemplates', '模板', '人物、情节、世界观、结构模板库')}
+                ${uiSwitchRow('menuMaterials', '素材', '打开并阅读 .chm 素材文件')}
                 ${uiSwitchRow('menuAbout', '关于', '关于本软件')}
             </div>
 
@@ -1537,7 +1539,7 @@ function renderUiTab() {
 
 function bindUiEvents() {
     var labels = {
-        menuBooks: '书籍', menuStats: '数据', menuOutside: '外面', menuTemplates: '模板', menuAbout: '关于',
+        menuBooks: '书籍', menuStats: '数据', menuOutside: '外面', menuTemplates: '模板', menuMaterials: '素材', menuAbout: '关于',
         toolbar: '顶部工具栏', leftSidebar: '左侧边栏', rightSidebar: '右侧边栏'
     };
     var inputs = document.querySelectorAll('#settingsContent input[data-ui]');

@@ -753,6 +753,53 @@ ipcMain.handle('write-panel-file', async (event, { name, html }) => {
     }
 });
 
+// ===== 素材页：读取本地二进制文件（.chm 素材）=====
+// 渲染进程拿不到真实文件路径，这里按绝对路径读出内容，用 Base64 回传（跨进程结构化克隆最稳）
+ipcMain.handle('read-binary-file', async (event, { filePath } = {}) => {
+    try {
+        if (!filePath) return { success: false, error: '没有提供文件路径' };
+        if (typeof filePath !== 'string') return { success: false, error: '文件路径格式不正确' };
+        const stat = fs.statSync(filePath);
+        if (!stat.isFile()) return { success: false, error: '不是一个文件：' + filePath };
+        const buf = fs.readFileSync(filePath);
+        return {
+            success: true,
+            base64: buf.toString('base64'),
+            size: buf.length,
+            fileName: path.basename(filePath),
+            filePath: filePath
+        };
+    } catch (err) {
+        return { success: false, error: err.message || String(err) };
+    }
+});
+
+// ===== 素材页：选择 .chm 文件（返回绝对路径，供「最近打开」持久化）=====
+ipcMain.handle('open-chm-dialog', async () => {
+    try {
+        const result = await dialog.showOpenDialog(mainWindow, {
+            title: '打开 CHM 素材',
+            properties: ['openFile'],
+            filters: [
+                { name: 'CHM 素材', extensions: ['chm'] },
+                { name: '所有文件', extensions: ['*'] }
+            ]
+        });
+        if (result.canceled || !result.filePaths || !result.filePaths.length) {
+            return { success: false, canceled: true };
+        }
+        const filePath = result.filePaths[0];
+        return {
+            success: true,
+            filePath: filePath,
+            fileName: path.basename(filePath),
+            size: (() => { try { return fs.statSync(filePath).size; } catch (e) { return 0; } })()
+        };
+    } catch (err) {
+        return { success: false, error: err.message || String(err) };
+    }
+});
+
 // ===== 新增：显示提示框（用于替代 alert） =====
 ipcMain.handle('show-alert', async (event, { message }) => {
     await dialog.showMessageBox({

@@ -14,6 +14,7 @@ var PAGE_META = {
     settings: { title: '设置', icon: 'settings' },
     outside: { title: '外面', icon: 'globe' },
     templates: { title: '模板', icon: 'layout-panel-left' },
+    materials: { title: '素材', icon: 'folder' },
     about: { title: '关于', icon: 'info' },
     jianghu: { title: '江湖', icon: 'compass' },
     xuefu: { title: '学府', icon: 'graduation-cap' }
@@ -453,6 +454,18 @@ function switchPage(pageId) {
         return;
     }
 
+    if (pageId === 'materials') {
+        pageDiv.style.padding = '0';
+        pageDiv.style.overflow = 'hidden';
+        pageDiv.innerHTML = '<div id="materialsContainer" style="height:100%; overflow:hidden;"></div>';
+        pagesContainer.appendChild(pageDiv);
+        switchToTab(tabId);
+        setTimeout(function () {
+            if (typeof renderMaterialsPage === 'function') renderMaterialsPage();
+        }, 30);
+        return;
+    }
+
     if (pageId === 'jianghu') {
         pageDiv.innerHTML = '<div id="jianghuContainer" style="height:100%; overflow:auto;"></div>';
         pagesContainer.appendChild(pageDiv);
@@ -491,6 +504,10 @@ function refreshPageTab(pageId) {
     } else if (pageId === 'templates') {
         setTimeout(function () {
             if (typeof renderTemplatesPage === 'function') renderTemplatesPage();
+        }, 30);
+    } else if (pageId === 'materials') {
+        setTimeout(function () {
+            if (typeof renderMaterialsPage === 'function') renderMaterialsPage();
         }, 30);
     }
 }
@@ -785,7 +802,7 @@ function compareVersion(a, b) {
 }
 
 function currentAppVersion() {
-    return (window.electron && window.electron.appVersion) || '1.20.0-beta';
+    return (window.electron && window.electron.appVersion) || '1.20.0-beta2';
 }
 
 // 打开「检查更新」面板（类 Word 弹窗）
