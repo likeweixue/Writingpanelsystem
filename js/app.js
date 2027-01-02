@@ -12,6 +12,7 @@ function init() {
     updateViewModeBtn();
     initBookSizeSlider();
     bindMenuEvents();
+    initNavCollapse();
     bindButtons();
     renderTabs();
     renderBooks();
@@ -106,6 +107,48 @@ function bindMenuEvents() {
             }
         };
     }
+}
+
+// ========== 左侧菜单栏折叠 / 展开 ==========
+// 折叠状态持久化到 localStorage：wps_nav_collapsed = '1' 折叠 / '0' 展开
+var NAV_COLLAPSE_KEY = 'wps_nav_collapsed';
+
+function initNavCollapse() {
+    var sidebar = document.getElementById('sidebarMenu');
+    var btn = document.getElementById('navCollapseBtn');
+    if (!sidebar || !btn) return;
+
+    var collapsed = false;
+    try { collapsed = localStorage.getItem(NAV_COLLAPSE_KEY) === '1'; } catch (e) {}
+
+    function labelOf(item) {
+        var label = item.querySelector('.menu-label');
+        return label ? (label.textContent || '').replace(/^\s+|\s+$/g, '') : '';
+    }
+
+    function apply(isCollapsed) {
+        // 折叠后宽度收到 56px（CSS 里 .sidebar-menu.nav-collapsed），内容区在 flex 布局里自动让位
+        sidebar.classList.toggle('nav-collapsed', isCollapsed);
+        var text = isCollapsed ? '展开菜单栏' : '收起菜单栏';
+        btn.setAttribute('title', text);
+        btn.setAttribute('aria-label', text);
+        btn.setAttribute('aria-expanded', isCollapsed ? 'false' : 'true');
+
+        // 折叠后文字隐藏，用 title 补上菜单名；展开后去掉，避免多余的悬浮提示
+        var items = sidebar.querySelectorAll('.menu-item');
+        for (var i = 0; i < items.length; i++) {
+            if (isCollapsed) items[i].setAttribute('title', labelOf(items[i]));
+            else items[i].removeAttribute('title');
+        }
+    }
+
+    apply(collapsed);
+
+    btn.onclick = function () {
+        collapsed = !collapsed;
+        apply(collapsed);
+        try { localStorage.setItem(NAV_COLLAPSE_KEY, collapsed ? '1' : '0'); } catch (e) {}
+    };
 }
 
 function bindButtons() {

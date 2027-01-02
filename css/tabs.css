@@ -3893,3 +3893,435 @@ body.theme-dark .wps-bk-minus {
 body.theme-dark .mat-frame {
     background: #ffffff;
 }
+
+/* ============================================================
+   设置 / 关于：撑满窗口的大面板
+   与模板详情大面板（.tpl-panel）同一套视觉：inset:12px、直角、主题变量配色
+   z-index 低于模板面板（20000），不遮挡 toast（1000000）
+   ============================================================ */
+
+.page.page-big-panel {
+    position: fixed !important;
+    top: 12px;
+    left: 12px;
+    right: 12px;
+    bottom: 12px;
+    width: calc(100vw - 24px);
+    height: calc(100vh - 24px);
+    /* inset 与宽高双保险：部分主题给 .page 设过内联定位 */
+    inset: 12px;
+    z-index: 19000;
+    display: none;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 1px solid var(--wps-card-border, #e5e7eb);
+    border-radius: 0 !important;
+    background: var(--wps-card-bg, #ffffff);
+    color: var(--wps-text, #1f2937);
+    box-shadow: 0 18px 48px rgba(15, 23, 42, 0.24);
+    overflow: hidden;
+}
+
+/* 只有当前标签页显示面板；切到别的标签页时自动收起（跟随标签页体系） */
+.page.page-big-panel.active {
+    display: flex;
+}
+
+/* 面板内部的纵向布局：tabbar 固定顶部，内容区各自滚动 */
+.page.page-big-panel > div {
+    min-height: 0;
+}
+
+/* 面板自带边框，顶部灰条不再需要额外留白 */
+.page.page-big-panel .settings-tabbar {
+    margin-top: 0;
+    flex: 0 0 auto;
+}
+
+/* 大面板右上角关闭按钮（自绘 SVG ×） */
+.wps-big-panel-close {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    margin: 0 4px 0 2px;
+    border: 1px solid transparent;
+    border-radius: 0;
+    background: transparent;
+    color: var(--wps-text-muted, #6b7280);
+    cursor: pointer;
+}
+
+.wps-big-panel-close svg {
+    width: 15px;
+    height: 15px;
+}
+
+.wps-big-panel-close:hover {
+    border-color: var(--wps-card-border, #e5e7eb);
+    color: var(--wps-text, #1f2937);
+}
+
+body.theme-dark .wps-big-panel-close:hover {
+    border-color: var(--wps-card-border, #2f2f45);
+    color: var(--wps-text, #e7e9f3);
+}
+
+/* ============================================================
+   左侧菜单栏折叠
+   折叠态类名 .nav-collapsed；状态存 localStorage 键 wps_nav_collapsed
+   ============================================================ */
+
+body .sidebar-menu {
+    transition: width 0.18s ease, min-width 0.18s ease;
+    /* 未加 theme-* 类时 style.css 用 calc(100vh - 45px) + 15px 上边距，底部会超出视口 12px，
+       这里预留底部内边距，避免折叠按钮被视口裁掉 */
+    padding-bottom: 12px;
+}
+
+/* 菜单项文字：折叠时整块隐藏，只留图标 */
+body .sidebar-menu .menu-label {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* 折叠按钮：菜单栏底部一条，直角、跟随主题 */
+body .nav-collapse-btn {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    width: auto;
+    margin: 0 8px 6px;
+    padding: 9px 0;
+    border: 1px solid var(--wps-card-border, rgba(0, 0, 0, 0.08));
+    border-radius: 0;
+    background: transparent;
+    color: var(--wps-text-muted, #6b7280);
+    cursor: pointer;
+    transition: background 0.12s, color 0.12s;
+}
+
+body .nav-collapse-btn:hover {
+    background: rgba(0, 0, 0, 0.05);
+    color: var(--wps-text, #1f2937);
+}
+
+body .nav-collapse-btn .nav-collapse-icon {
+    width: 17px;
+    height: 17px;
+    flex: 0 0 auto;
+}
+
+/* 默认（展开态）只显示「向左收」箭头 */
+body .nav-collapse-btn .nav-collapse-icon-expand {
+    display: none;
+}
+
+body.theme-dark .nav-collapse-btn:hover {
+    background: rgba(255, 255, 255, 0.07);
+}
+
+body.has-custom-bg .nav-collapse-btn {
+    border-color: rgba(255, 255, 255, 0.22);
+    color: rgba(255, 255, 255, 0.75);
+}
+
+body.has-custom-bg .nav-collapse-btn:hover {
+    background: rgba(255, 255, 255, 0.12);
+    color: #ffffff;
+}
+
+/* ---------- 折叠态 ---------- */
+
+body .sidebar-menu.nav-collapsed {
+    width: 56px !important;
+    min-width: 56px !important;
+}
+
+body .sidebar-menu.nav-collapsed .logo-text {
+    display: none;
+}
+
+body .sidebar-menu.nav-collapsed .logo-area {
+    justify-content: center;
+    padding: 16px 0 !important;
+}
+
+body .sidebar-menu.nav-collapsed .menu-item {
+    justify-content: center;
+    gap: 0;
+    margin: 2px 8px;
+    padding: 9px 0;
+}
+
+body .sidebar-menu.nav-collapsed .menu-label {
+    display: none;
+}
+
+body .sidebar-menu.nav-collapsed .nav-collapse-btn {
+    margin: 0 8px 6px;
+    padding: 9px 0;
+}
+
+/* 折叠态改用「向右展开」箭头 */
+body .sidebar-menu.nav-collapsed .nav-collapse-btn .nav-collapse-icon-collapse {
+    display: none;
+}
+
+body .sidebar-menu.nav-collapsed .nav-collapse-btn .nav-collapse-icon-expand {
+    display: inline-flex;
+}
+
+/* ============================================================
+   素材：阅读大面板 / 历史记录列表 / 导入确认弹窗
+   与模板详情面板 .tpl-panel 同一套视觉：inset:12px、直角、主题变量配色
+   z-index 19000（低于模板面板 20000，不遮挡 toast 1000000），弹窗 19600
+   ============================================================ */
+
+/* 阅读面板：铺满窗口，左侧菜单栏被自然盖住 */
+.mat-page.mat-panel {
+    position: fixed;
+    top: 12px;
+    left: 12px;
+    right: 12px;
+    bottom: 12px;
+    /* inset 与宽高双保险 */
+    inset: 12px;
+    width: calc(100vw - 24px);
+    height: calc(100vh - 24px);
+    z-index: 19000;
+    margin: 0;
+    padding: 0;
+    border: 1px solid var(--wps-card-border, #e5e7eb);
+    border-radius: 0;
+    background: var(--wps-card-bg, #ffffff);
+    color: var(--wps-text, #1f2937);
+    box-shadow: 0 18px 48px rgba(15, 23, 42, 0.24);
+    overflow: hidden;
+}
+
+/* 面板右上角关闭按钮（自绘 SVG ×） */
+.mat-panel-close {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    margin: 0 0 0 2px;
+    border: 1px solid transparent;
+    border-radius: 0;
+    background: transparent;
+    color: var(--wps-text-muted, #6b7280);
+    cursor: pointer;
+}
+
+.mat-panel-close:hover {
+    border-color: var(--wps-card-border, #e5e7eb);
+    color: var(--wps-text, #1f2937);
+}
+
+/* 空状态中间区：改成历史记录列表（顶部对齐，不再居中那张大卡片） */
+.mat-center.is-hist {
+    align-items: stretch;
+    justify-content: flex-start;
+    padding: 18px 20px 24px;
+    gap: 12px;
+}
+
+.mat-hist {
+    width: 100%;
+    max-width: 780px;
+    margin: 0 auto;
+    border: 1px solid var(--wps-card-border, #e5e7eb);
+    border-radius: 0;
+    background: var(--wps-card-bg, #ffffff);
+}
+
+.mat-hist-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--wps-card-border, #e5e7eb);
+    background: var(--wps-card-head-bg, #f7f8fa);
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--wps-text, #1f2937);
+}
+
+.mat-hist-head em {
+    font-style: normal;
+    font-weight: 400;
+    font-size: 11px;
+    color: var(--wps-text-muted, #6b7280);
+}
+
+.mat-hist-empty {
+    padding: 18px 12px;
+    font-size: 12.5px;
+    line-height: 1.7;
+    color: var(--wps-text-muted, #6b7280);
+}
+
+.mat-hist-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding: 9px 12px;
+    border-bottom: 1px solid var(--wps-card-border, #e5e7eb);
+    border-radius: 0;
+    background: transparent;
+    color: var(--wps-text, #1f2937);
+    font-size: 12.5px;
+    text-align: left;
+    cursor: pointer;
+}
+
+.mat-hist-row:last-child {
+    border-bottom: 0;
+}
+
+.mat-hist-row:hover {
+    background: var(--wps-accent-soft, rgba(37, 99, 235, 0.08));
+}
+
+.mat-hist-icon {
+    display: inline-flex;
+    flex: 0 0 auto;
+    color: var(--wps-accent, #2563eb);
+}
+
+.mat-hist-main {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.mat-hist-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.mat-hist-meta {
+    font-size: 11px;
+    color: var(--wps-text-muted, #6b7280);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.mat-hist-del {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: 0;
+    background: transparent;
+    color: var(--wps-text-muted, #6b7280);
+    cursor: pointer;
+}
+
+.mat-hist-del:hover {
+    border-color: var(--wps-card-border, #e5e7eb);
+    color: var(--wps-text, #1f2937);
+}
+
+.mat-import-hint {
+    max-width: 780px;
+    margin: 0 auto;
+    font-size: 11.5px;
+    line-height: 1.6;
+    color: var(--wps-text-muted, #6b7280);
+}
+
+/* ---------- 导入确认弹窗（直角） ---------- */
+.mat-modal {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    inset: 0;
+    z-index: 19600;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    background: rgba(15, 23, 42, 0.42);
+}
+
+.mat-modal-card {
+    width: 100%;
+    max-width: 460px;
+    border: 1px solid var(--wps-card-border, #e5e7eb);
+    border-radius: 0;
+    background: var(--wps-card-bg, #ffffff);
+    color: var(--wps-text, #1f2937);
+    box-shadow: 0 24px 60px rgba(15, 23, 42, 0.32);
+}
+
+.mat-modal-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 9px 12px 9px 14px;
+    border-bottom: 1px solid var(--wps-card-border, #e5e7eb);
+    background: var(--wps-card-head-bg, #f7f8fa);
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.mat-modal-body {
+    padding: 14px;
+    font-size: 12.5px;
+    line-height: 1.75;
+}
+
+.mat-modal-file {
+    margin-bottom: 10px;
+    color: var(--wps-text-muted, #6b7280);
+    word-break: break-all;
+}
+
+.mat-modal-opt {
+    margin: 0 0 8px;
+    padding-left: 10px;
+    border-left: 2px solid var(--wps-card-border, #e5e7eb);
+    color: var(--wps-text-muted, #6b7280);
+}
+
+.mat-modal-opt strong {
+    font-weight: 600;
+    color: var(--wps-text, #1f2937);
+}
+
+.mat-modal-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 10px;
+    margin-top: 14px;
+}

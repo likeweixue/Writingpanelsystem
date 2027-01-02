@@ -95,11 +95,14 @@ contextBridge.exposeInMainWorld('electron', {
         return ipcRenderer.invoke('show-alert', { message });
     },
 
-    // ===== 素材：读取任意绝对路径的二进制文件（.chm），返回 Base64 =====
+    // ===== 素材：读取任意绝对路径的二进制文件（.chm / .txt），返回 Base64 =====
     readBinaryFile: (filePath) => ipcRenderer.invoke('read-binary-file', { filePath }),
 
-    // ===== 素材：系统文件选择框挑 .chm，返回 { success, filePath, fileName, size } =====
-    openChmDialog: () => ipcRenderer.invoke('open-chm-dialog')
+    // ===== 素材：系统文件选择框挑 .chm / .txt，返回 { success, filePath, fileName, size } =====
+    openChmDialog: () => ipcRenderer.invoke('open-chm-dialog'),
+
+    // ===== 素材：把文件复制进软件数据目录（userData/materials），返回 { success, filePath, fileName, size, savedToApp, copied } =====
+    importMaterial: (srcPath) => ipcRenderer.invoke('import-material', { srcPath })
 });
 
 console.log('preload.js 已加载，electron API 已暴露');

@@ -411,6 +411,7 @@ function switchPage(pageId) {
     }
 
     if (pageId === 'settings') {
+        pageDiv.className = 'page page-big-panel';
         pageDiv.style.padding = '0';
         pageDiv.innerHTML = '<div id="settingsContainer" style="height:100%; overflow:auto;"></div>';
         pagesContainer.appendChild(pageDiv);
@@ -423,11 +424,13 @@ function switchPage(pageId) {
     }
 
     if (pageId === 'about') {
+        pageDiv.className = 'page page-big-panel';
         pageDiv.style.padding = '0';
         pageDiv.style.overflow = 'hidden';
         pageDiv.innerHTML = renderAboutPage();
         pagesContainer.appendChild(pageDiv);
         switchToTab(tabId);
+        bindBigPanelClose(pageDiv);
         setTimeout(function () { if (typeof initAboutPage === 'function') initAboutPage(); }, 50);
         return;
     }
@@ -606,18 +609,43 @@ function renderOutsidePage() {
     container.innerHTML = html;
 }
 
+// ========== 设置 / 关于：撑满窗口的大面板（对齐模板详情大面板） ==========
+
+// 大面板右上角关闭按钮（自绘 SVG ×，不用 Emoji）
+function wpsBigPanelCloseHtml() {
+    return '<button type="button" class="wps-big-panel-close" data-big-panel-close="1" title="关闭面板" aria-label="关闭面板">' +
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' +
+        '<path d="M6 6l12 12"/><path d="M18 6L6 18"/></svg></button>';
+}
+
+// 关闭按钮绑定：按钮所在的 .page 的 data-page 就是标签页 id，关掉即可切回上一个标签
+function bindBigPanelClose(root) {
+    if (!root || !root.querySelectorAll) return;
+    var btns = root.querySelectorAll('[data-big-panel-close]');
+    for (var i = 0; i < btns.length; i++) {
+        btns[i].onclick = function (e) {
+            e.stopPropagation();
+            var pageEl = this.closest ? this.closest('.page') : null;
+            var tabId = pageEl ? pageEl.getAttribute('data-page') : '';
+            if (tabId && typeof closeTab === 'function') closeTab(tabId);
+        };
+    }
+}
+
 function renderAboutPage() {
+    // 标签只保留文字（用户要求去掉三个图标），padding 保持一致
     var itemStyle = 'display:flex; align-items:center; gap:8px; padding:6px 14px; cursor:pointer;';
     return '<div style="display:flex; flex-direction:column; height:100%;">' +
         '<div class="settings-tabbar" style="display:flex; align-items:center; gap:4px; padding:4px 8px; border-bottom:1px solid var(--wps-card-border, rgba(0,0,0,0.06)); flex-shrink:0; overflow-x:auto;">' +
         '<div class="settings-menu-item active" data-about-tab="intro" style="' + itemStyle + '">' +
-        '<span style="font-size:14px;">📘</span><span style="font-size:13.5px; font-weight:500;">介绍</span></div>' +
+        '<span style="font-size:13.5px; font-weight:500;">介绍</span></div>' +
         '<div class="settings-menu-item" data-about-tab="message" style="' + itemStyle + '">' +
-        '<span style="font-size:14px;">💬</span><span style="font-size:13.5px; font-weight:500;">寄语</span></div>' +
+        '<span style="font-size:13.5px; font-weight:500;">寄语</span></div>' +
         '<div class="settings-menu-item" data-about-tab="thanks" style="' + itemStyle + '">' +
-        '<span style="font-size:14px;">❤️</span><span style="font-size:13.5px; font-weight:500;">感谢</span></div>' +
+        '<span style="font-size:13.5px; font-weight:500;">感谢</span></div>' +
         '<button type="button" id="aboutUpdateBtn" class="wps-tabbar-update" title="检查更新">' +
         '<span class="wps-dot"></span><span>检查更新</span></button>' +
+        wpsBigPanelCloseHtml() +
         '</div>' +
         '<div id="aboutContent" class="about-content" style="flex:1; min-height:0; overflow-y:auto;"></div>' +
         '</div>';
@@ -802,7 +830,7 @@ function compareVersion(a, b) {
 }
 
 function currentAppVersion() {
-    return (window.electron && window.electron.appVersion) || '1.20.0-beta3';
+    return (window.electron && window.electron.appVersion) || '1.20.0-beta4';
 }
 
 // 打开「检查更新」面板（类 Word 弹窗）

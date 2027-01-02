@@ -365,27 +365,18 @@ function renderSettingsPage() {
     var container = document.getElementById('settingsContainer');
     if (!container) return;
 
-    // ===== 设置父容器高度 =====
+    // ===== 父页面：设置页以撑满窗口的大面板呈现（定位交给 CSS 的 .page-big-panel） =====
     var parentPage = container.closest('.page');
     if (parentPage) {
-        parentPage.style.height = '100%';
-        parentPage.style.display = 'block';
-        parentPage.style.position = 'absolute';
-        parentPage.style.top = '0';
-        parentPage.style.left = '0';
-        parentPage.style.right = '0';
-        parentPage.style.bottom = '0';
-        parentPage.style.overflow = 'hidden';
-        parentPage.style.padding = '0';
+        parentPage.classList.add('page-big-panel');
     }
 
-    // 确保容器有高度
+    // 确保容器有高度（外层已是大面板，内部 tabbar 固定、内容区滚动）
     container.style.height = '100%';
-    container.style.minHeight = '400px';
     container.style.display = 'block';
     container.style.overflow = 'hidden';
     container.style.position = 'relative';
-    container.style.background = 'var(--panel-bg, rgba(255,255,255,0.95))';
+    container.style.background = 'var(--wps-card-bg, #ffffff)';
 
     // 加载设置数据
     loadAppSettings();
@@ -396,7 +387,7 @@ function renderSettingsPage() {
     try {
         var tabItem = 'display:flex; align-items:center; gap:8px; padding:6px 14px; cursor:pointer;';
         container.innerHTML =
-            '<div style="display:flex; flex-direction:column; height:100%; min-height:400px; width:100%;">' +
+            '<div style="display:flex; flex-direction:column; height:100%; width:100%;">' +
                 '<!-- 顶部横向菜单：灰底条，选中项白底（与 Wordpowered 后台一致） -->' +
                 '<div class="settings-tabbar" style="display:flex; align-items:center; gap:4px; padding:4px 8px; border-bottom:1px solid var(--wps-card-border, rgba(0,0,0,0.06)); flex-shrink:0; overflow-x:auto;">' +
                     '<div class="settings-menu-item active" data-tab="security" style="' + tabItem + '">' +
@@ -414,6 +405,7 @@ function renderSettingsPage() {
                     '<div class="settings-menu-item" data-tab="mail" style="' + tabItem + '">' +
                         '<img src="icons/mail.svg" width="18" height="18" style="flex-shrink:0;" alt="邮箱">' +
                         '<span style="font-size:13.5px; font-weight:500;">邮箱</span></div>' +
+                    (typeof wpsBigPanelCloseHtml === 'function' ? wpsBigPanelCloseHtml() : '') +
                 '</div>' +
                 '<!-- 下方内容区：由 JavaScript 渲染卡片 -->' +
                 '<div id="settingsContent" style="flex:1; min-height:0; overflow-y:auto;">' +
@@ -428,6 +420,9 @@ function renderSettingsPage() {
                 switchSettingsTab(this.getAttribute('data-tab'));
             };
         }
+
+        // 右上角关闭按钮：关掉「设置」标签页即可回到上一个页面
+        if (typeof bindBigPanelClose === 'function') bindBigPanelClose(container);
 
         settingsInitialized = true;
 

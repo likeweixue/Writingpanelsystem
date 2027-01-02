@@ -799,14 +799,16 @@ ipcMain.handle('read-binary-file', async (event, { filePath } = {}) => {
     }
 });
 
-// ===== 素材页：选择 .chm 文件（返回绝对路径，供「最近打开」持久化）=====
+// ===== 素材页：选择 .chm / .txt 文件（返回绝对路径，供「最近打开」持久化）=====
 ipcMain.handle('open-chm-dialog', async () => {
     try {
         const result = await dialog.showOpenDialog(mainWindow, {
-            title: '打开 CHM 素材',
+            title: '导入素材（.chm / .txt）',
             properties: ['openFile'],
             filters: [
-                { name: 'CHM 素材', extensions: ['chm'] },
+                { name: '素材文件', extensions: ['chm', 'txt'] },
+                { name: 'CHM 电子书', extensions: ['chm'] },
+                { name: 'TXT 文本', extensions: ['txt'] },
                 { name: '所有文件', extensions: ['*'] }
             ]
         });
@@ -819,6 +821,72 @@ ipcMain.handle('open-chm-dialog', async () => {
             filePath: filePath,
             fileName: path.basename(filePath),
             size: (() => { try { return fs.statSync(filePath).size; } catch (e) { return 0; } })()
+        };
+    } catch (err) {
+        return { success: false, error: err.message || String(err) };
+    }
+});
+
+// ===== 素材页：把导入的文件复制进软件数据目录（userData/materials）=====
+// 「保存到软件」用：复制后不再依赖原文件位置；已经是软件内副本的不重复复制
+ipcMain.handle('import-material', async (event, { srcPath } = {}) => {
+    try {
+        if (!srcPath || typeof srcPath !== 'string') return { success: false, error: '没有提供源文件路径' };
+        const stat = fs.statSync(srcPath);
+        if (!stat.isFile()) return { success: false, error: '不是一个文件：' + srcPath };
+
+        const materialsDir = path.join(app.getPath('userData'), 'materials');
+        if (!fs.existsSync(materialsDir)) fs.mkdirSync(materialsDir, { recursive: true });
+
+        const fileName = path.basename(srcPath);
+        // 已经在素材目录里：直接复用
+        if (path.resolve(path.dirname(srcPath)) === path.resolve(materialsDir)) {
+            return {
+                success: true,
+                filePath: srcPath,
+                fileName: fileName,
+                size: stat.size,
+                savedToApp: true,
+                copied: false,
+                materialsDir: materialsDir
+            };
+        }
+
+        const ext = path.extname(fileName);
+        const base = path.basename(fileName, ext);
+        let target = path.join(materialsDir, fileName);
+        let index = 2;
+        while (fs.existsSync(target)) {
+            // 同名同体积：视为之前已经复制过，直接复用（避免重复堆积副本）
+            let sameSize = 0;
+            try { sameSize = fs.statSync(target).size; } catch (e) { sameSize = -1; }
+            if (sameSize === stat.size) {
+                return {
+                    success: true,
+                    filePath: target,
+                    fileName: path.basename(target),
+                    size: sameSize,
+                    savedToApp: true,
+                    copied: false,
+                    materialsDir: materialsDir
+                };
+            }
+            if (index > 999) return { success: false, error: '素材目录里同名文件过多，请先清理' };
+            target = path.join(materialsDir, base + ' (' + index + ')' + ext);
+            index += 1;
+        }
+
+        fs.copyFileSync(srcPath, target);
+        let size = stat.size;
+        try { size = fs.statSync(target).size; } catch (e) { /* 用源文件体积兜底 */ }
+        return {
+            success: true,
+            filePath: target,
+            fileName: path.basename(target),
+            size: size,
+            savedToApp: true,
+            copied: true,
+            materialsDir: materialsDir
         };
     } catch (err) {
         return { success: false, error: err.message || String(err) };
