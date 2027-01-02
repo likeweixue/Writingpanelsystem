@@ -16,6 +16,13 @@ function getCharacterData() {
         try {
             var data = JSON.parse(saved);
             characterData.nodes = data.nodes || [];
+            // 老数据里节点名带了 ⭐ / 🌑 / 👥 之类的 Emoji 前缀，加载时统一清掉
+            for (var i = 0; i < characterData.nodes.length; i++) {
+                var node = characterData.nodes[i];
+                if (node && typeof node.name === 'string') {
+                    node.name = node.name.replace(/^(?:[\u2600-\u27BF\u2B00-\u2BFF\uFE0F]|[\uD800-\uDBFF][\uDC00-\uDFFF])+\s*/, '');
+                }
+            }
             characterData.selectedId = data.selectedId || null;
             characterData.nextId = data.nextId || 1;
             return;
@@ -26,9 +33,9 @@ function getCharacterData() {
 
 function setDefaultCharacterData() {
     characterData.nodes = [
-        { id: 'root_1', parentId: null, type: 'folder', name: '⭐ 主要角色', order: 0, content: '主角、女主角、重要配角' },
-        { id: 'root_2', parentId: null, type: 'folder', name: '🌑 次要角色', order: 1, content: '配角、龙套' },
-        { id: 'root_3', parentId: null, type: 'folder', name: '👥 势力人物', order: 2, content: '各门派、势力成员' },
+        { id: 'root_1', parentId: null, type: 'folder', name: '主要角色', order: 0, content: '主角、女主角、重要配角' },
+        { id: 'root_2', parentId: null, type: 'folder', name: '次要角色', order: 1, content: '配角、龙套' },
+        { id: 'root_3', parentId: null, type: 'folder', name: '势力人物', order: 2, content: '各门派、势力成员' },
         { id: 'char_1', parentId: 'root_1', type: 'character', name: '李三思', order: 0,
           content: '【姓名】李三思\n【性别】男\n【年龄】18岁\n【外貌】身穿白衣，青丝飘逸，脸上一直带着温和的笑容\n【性格】温和善良，乐于助人，对人心把握很强\n【背景】出生荒古世家李家，是支脉第二十八代的长子\n【势力】妙音派，蜀国七大派之一\n【等级】御剑境七品\n【功法】天音波，玄品功法，利用自身灵力操控声波进行攻击\n【其他】曾经误入山洞而得到奇珍"混铁炉"' },
         { id: 'char_2', parentId: 'root_1', type: 'character', name: '雪灵儿', order: 1,
@@ -544,7 +551,7 @@ function initCharacterEvents() {
             } else {
                 var roots = characterData.nodes.filter(function(n) { return n.parentId === null; });
                 var newNumber = roots.length + 1;
-                var defaultName = '📁 角色分类 ' + newNumber;
+                var defaultName = '角色分类 ' + newNumber;
                 var newNode = {
                     id: genCharacterId(),
                     parentId: null,
@@ -573,7 +580,7 @@ function initCharacterEvents() {
                 if (parent) {
                     var children = getCharacterChildren(characterData.selectedId);
                     var newNumber = children.length + 1;
-                    var defaultName = '📁 分类 ' + newNumber;
+                    var defaultName = '分类 ' + newNumber;
                     var newNode = {
                         id: genCharacterId(),
                         parentId: characterData.selectedId,
@@ -594,7 +601,7 @@ function initCharacterEvents() {
             } else {
                 var roots = characterData.nodes.filter(function(n) { return n.parentId === null; });
                 var newNumber = roots.length + 1;
-                var defaultName = '📁 分类 ' + newNumber;
+                var defaultName = '分类 ' + newNumber;
                 var newNode = {
                     id: genCharacterId(),
                     parentId: null,
@@ -747,7 +754,7 @@ function renderCompactCharacterPanel() {
     return `
         <div style="display:flex;flex-direction:column;height:100%;width:100%;">
             <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 14px;border-bottom:1px solid var(--border-color, rgba(0,0,0,0.08));flex-shrink:0;">
-                <span style="font-weight:600;font-size:14px;">👥 角色</span>
+                <span style="font-weight:600;font-size:14px;">角色</span>
                 <div style="display:flex;gap:4px;">
                     <button id="compactCharacterExpandBtn" title="新窗口打开" style="background:none;border:none;cursor:pointer;font-size:14px;padding:2px 8px;border-radius:4px;">⤢</button>
                     <button id="compactCharacterCloseBtn" title="关闭面板" style="background:none;border:none;cursor:pointer;font-size:14px;padding:2px 8px;border-radius:4px;">✕</button>
@@ -759,8 +766,8 @@ function renderCompactCharacterPanel() {
                         <input type="text" id="compactCharacterSearch" placeholder="搜索..." style="width:100%;padding:6px 10px 6px 32px;border:1px solid var(--border-color, #ddd);border-radius:6px;font-size:12px;background:var(--input-bg, #f8f8f8) url('icons/search.svg') no-repeat 8px center;background-size:16px 16px;color:var(--text-color, #333);">
                     </div>
                     <div style="display:flex;gap:6px;padding:4px 8px 6px 8px;flex-shrink:0;">
-                        <button id="compactCharacterAddBtn" title="新增角色" style="flex:1;background:#28a745;color:white;border:none;border-radius:4px;cursor:pointer;font-size:12px;padding:4px 0;font-weight:500;">➕ 角色</button>
-                        <button id="compactCharacterAddFolderBtn" title="新增分类" style="flex:1;background:#9b784e;color:white;border:none;border-radius:4px;cursor:pointer;font-size:12px;padding:4px 0;font-weight:500;">📁 分类</button>
+                        <button id="compactCharacterAddBtn" title="新增角色" style="flex:1;background:#28a745;color:white;border:none;border-radius:4px;cursor:pointer;font-size:12px;padding:4px 0;font-weight:500;">新角色</button>
+                        <button id="compactCharacterAddFolderBtn" title="新增分类" style="flex:1;background:#9b784e;color:white;border:none;border-radius:4px;cursor:pointer;font-size:12px;padding:4px 0;font-weight:500;">新分类</button>
                     </div>
                     <div id="compactCharacterTree" style="flex:1;overflow-y:auto;padding:4px 4px;"></div>
                     <div style="padding:3px 10px;border-top:1px solid var(--border-color, rgba(0,0,0,0.08));font-size:10px;color:#888;flex-shrink:0;display:flex;justify-content:space-between;">
@@ -984,7 +991,7 @@ function bindCompactCharacterEvents() {
             } else {
                 var roots = characterData.nodes.filter(function(n) { return n.parentId === null; });
                 var newNumber = roots.length + 1;
-                var defaultName = '📁 角色分类 ' + newNumber;
+                var defaultName = '角色分类 ' + newNumber;
                 var newNode = {
                     id: genCharacterId(),
                     parentId: null,
@@ -1013,7 +1020,7 @@ function bindCompactCharacterEvents() {
                 if (parent) {
                     var children = getCharacterChildren(characterData.selectedId);
                     var newNumber = children.length + 1;
-                    var defaultName = '📁 分类 ' + newNumber;
+                    var defaultName = '分类 ' + newNumber;
                     var newNode = {
                         id: genCharacterId(),
                         parentId: characterData.selectedId,
@@ -1034,7 +1041,7 @@ function bindCompactCharacterEvents() {
             } else {
                 var roots = characterData.nodes.filter(function(n) { return n.parentId === null; });
                 var newNumber = roots.length + 1;
-                var defaultName = '📁 分类 ' + newNumber;
+                var defaultName = '分类 ' + newNumber;
                 var newNode = {
                     id: genCharacterId(),
                     parentId: null,
@@ -1489,7 +1496,7 @@ document.getElementById('winAddCharacterBtn').onclick = function() {
     } else {
         var roots = characterData.nodes.filter(function(n) { return n.parentId === null; });
         var newNumber = roots.length + 1;
-        var defaultName = '📁 角色分类 ' + newNumber;
+        var defaultName = '角色分类 ' + newNumber;
         var newNode = {
             id: 'char_' + (characterData.nextId || 100),
             parentId: null,
@@ -1512,7 +1519,7 @@ document.getElementById('winAddFolderBtn').onclick = function() {
         if (node) {
             var children = getCharacterChildren(selectedId);
             var newNumber = children.length + 1;
-            var defaultName = '📁 分类 ' + newNumber;
+            var defaultName = '分类 ' + newNumber;
             var newNode = {
                 id: 'char_' + (characterData.nextId || 100),
                 parentId: selectedId,
@@ -1532,7 +1539,7 @@ document.getElementById('winAddFolderBtn').onclick = function() {
     } else {
         var roots = characterData.nodes.filter(function(n) { return n.parentId === null; });
         var newNumber = roots.length + 1;
-        var defaultName = '📁 分类 ' + newNumber;
+        var defaultName = '分类 ' + newNumber;
         var newNode = {
             id: 'char_' + (characterData.nextId || 100),
             parentId: null,
@@ -1705,8 +1712,8 @@ console.log('角色窗口已打开');
 </div>
 <div class="character-search"><input type="text" id="winSearch" placeholder="🔍 搜索角色..."></div>
 <div class="character-add-buttons">
-    <button class="add-character" id="winAddCharacterBtn">➕ 角色</button>
-    <button class="add-folder" id="winAddFolderBtn">📁 分类</button>
+    <button class="add-character" id="winAddCharacterBtn">新角色</button>
+    <button class="add-folder" id="winAddFolderBtn">新分类</button>
 </div>
 <div id="characterTree"></div>
 <div class="character-status"><span>角色: <span id="winNodeCount">0</span></span><span>💡 双击重命名 · 右键菜单</span></div>

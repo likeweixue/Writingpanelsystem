@@ -765,8 +765,8 @@ function renderCompactDictionaryPanel() {
                         <input type="text" id="compactDictSearch" placeholder="搜索..." style="width:100%;padding:6px 10px 6px 32px;border:1px solid var(--border-color, #ddd);border-radius:6px;font-size:12px;background:var(--input-bg, #f8f8f8) url('icons/search.svg') no-repeat 8px center;background-size:16px 16px;color:var(--text-color, #333);">
                     </div>
                     <div style="display:flex;gap:6px;padding:4px 8px 6px 8px;flex-shrink:0;">
-                        <button id="compactDictAddBtn" title="新增词条" style="flex:1;background:#28a745;color:white;border:none;border-radius:4px;cursor:pointer;font-size:12px;padding:4px 0;font-weight:500;">➕ 词条</button>
-                        <button id="compactDictAddCategoryBtn" title="新增分类" style="flex:1;background:#9b784e;color:white;border:none;border-radius:4px;cursor:pointer;font-size:12px;padding:4px 0;font-weight:500;">📁 分类</button>
+                        <button id="compactDictAddBtn" title="新增词条" style="flex:1;background:#28a745;color:white;border:none;border-radius:4px;cursor:pointer;font-size:12px;padding:4px 0;font-weight:500;">新词条</button>
+                        <button id="compactDictAddCategoryBtn" title="新增分类" style="flex:1;background:#9b784e;color:white;border:none;border-radius:4px;cursor:pointer;font-size:12px;padding:4px 0;font-weight:500;">新分类</button>
                     </div>
                     <div style="display:flex;gap:4px;padding:0 8px 6px 8px;flex-shrink:0;">
                         <button id="compactDictImportCsvBtn" title="导入CSV" style="flex:1;background:#17a2b8;color:white;border:none;border-radius:4px;cursor:pointer;font-size:10px;padding:3px 0;font-weight:500;">📥 导入CSV</button>
@@ -1542,8 +1542,8 @@ console.log('词典窗口已打开');
 </div>
 <div class="dictionary-search"><input type="text" id="winSearch" placeholder="🔍 搜索词条..."></div>
 <div class="dictionary-add-buttons">
-    <button class="add-entry" id="winAddEntryBtn">➕ 词条</button>
-    <button class="add-category" id="winAddCategoryBtn">📁 分类</button>
+    <button class="add-entry" id="winAddEntryBtn">新词条</button>
+    <button class="add-category" id="winAddCategoryBtn">新分类</button>
 </div>
 <div id="dictionaryTree"></div>
 <div class="dictionary-status"><span>词条: <span id="winNodeCount">0</span></span><span>💡 点击选择 · 双击编辑</span></div>

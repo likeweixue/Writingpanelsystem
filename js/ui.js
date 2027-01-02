@@ -541,6 +541,7 @@ var OUTSIDE_LINKS = [
         icon: 'keyboard',
         desc: '写小说顺手的中文输入法',
         items: [
+            { name: '人民的输入法', url: 'https://github.com/likeweixue/shurufa' },
             { name: '手心输入法', url: 'https://www.xinshuru.com' },
             { name: '微信输入法', url: 'https://z.weixin.qq.com' },
             { name: '豆包输入法', url: 'https://shurufa.doubao.com' },
@@ -612,8 +613,10 @@ function renderOutsidePage() {
 // ========== 设置 / 关于：撑满窗口的大面板（对齐模板详情大面板） ==========
 
 // 大面板右上角关闭按钮（自绘 SVG ×，不用 Emoji）
-function wpsBigPanelCloseHtml() {
-    return '<button type="button" class="wps-big-panel-close" data-big-panel-close="1" title="关闭面板" aria-label="关闭面板">' +
+// autoRight !== false 时用 margin-left:auto 顶到最右侧；放在右侧按钮组里时传 false
+function wpsBigPanelCloseHtml(autoRight) {
+    var style = autoRight === false ? '' : ' style="margin-left:auto;"';
+    return '<button type="button" class="wps-big-panel-close" data-big-panel-close="1" title="关闭面板" aria-label="关闭面板"' + style + '>' +
         '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' +
         '<path d="M6 6l12 12"/><path d="M18 6L6 18"/></svg></button>';
 }
@@ -643,9 +646,12 @@ function renderAboutPage() {
         '<span style="font-size:13.5px; font-weight:500;">寄语</span></div>' +
         '<div class="settings-menu-item" data-about-tab="thanks" style="' + itemStyle + '">' +
         '<span style="font-size:13.5px; font-weight:500;">感谢</span></div>' +
-        '<button type="button" id="aboutUpdateBtn" class="wps-tabbar-update" title="检查更新">' +
+        '<div style="margin-left:auto; display:flex; align-items:center; gap:4px; flex-shrink:0;">' +
+        '<button type="button" id="aboutLicenseBtn" class="wps-tabbar-update" title="许可证" style="margin-left:0;">许可证</button>' +
+        '<button type="button" id="aboutUpdateBtn" class="wps-tabbar-update" title="检查更新" style="margin-left:0;">' +
         '<span class="wps-dot"></span><span>检查更新</span></button>' +
-        wpsBigPanelCloseHtml() +
+        wpsBigPanelCloseHtml(false) +
+        '</div>' +
         '</div>' +
         '<div id="aboutContent" class="about-content" style="flex:1; min-height:0; overflow-y:auto;"></div>' +
         '</div>';
@@ -729,7 +735,69 @@ function initAboutPage() {
     }
     var updateBtn = document.getElementById('aboutUpdateBtn');
     if (updateBtn) updateBtn.onclick = openUpdatePanel;
+    var licenseBtn = document.getElementById('aboutLicenseBtn');
+    if (licenseBtn) licenseBtn.onclick = openLicensePanel;
     switchAboutTab('intro');
+}
+
+// ========== 许可证面板（MIT 原文 + 大白话说明） ==========
+var MIT_LICENSE_TEXT = [
+    'MIT License',
+    '',
+    'Copyright (c) 2026 麻昌生 / WritingPanelSystem',
+    '',
+    'Permission is hereby granted, free of charge, to any person obtaining a copy',
+    'of this software and associated documentation files (the "Software"), to deal',
+    'in the Software without restriction, including without limitation the rights',
+    'to use, copy, modify, merge, publish, distribute, sublicense, and/or sell',
+    'copies of the Software, and to permit persons to whom the Software is',
+    'furnished to do so, subject to the following conditions:',
+    '',
+    'The above copyright notice and this permission notice shall be included in all',
+    'copies or substantial portions of the Software.',
+    '',
+    'THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR',
+    'IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,',
+    'FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE',
+    'AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER',
+    'LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,',
+    'OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE',
+    'SOFTWARE.'
+].join('\n');
+
+function openLicensePanel() {
+    var old = document.getElementById('wpsLicensePanel');
+    if (old && old.parentNode) old.parentNode.removeChild(old);
+
+    var overlay = document.createElement('div');
+    overlay.id = 'wpsLicensePanel';
+    overlay.style.cssText = 'position:fixed;inset:12px;z-index:21000;border-radius:0;background:var(--wps-surface,#fff);display:flex;flex-direction:column;overflow:hidden;box-shadow:0 18px 48px rgba(0,0,0,0.18),0 4px 12px rgba(0,0,0,0.08);';
+    overlay.innerHTML =
+        '<div class="settings-tabbar" style="display:flex;align-items:center;gap:4px;padding:4px 8px;border-bottom:1px solid var(--wps-card-border, rgba(0,0,0,0.06));flex-shrink:0;">' +
+        '<span style="font-size:13.5px;font-weight:600;padding:6px 14px;">许可证</span>' +
+        wpsBigPanelCloseHtml() +
+        '</div>' +
+        '<div style="flex:1;min-height:0;overflow-y:auto;">' +
+        '<div class="wps-sheet wps-sheet-wide">' +
+        '<div class="wps-card">' +
+        '<div class="wps-card-head">这份许可证说了什么<span class="wps-card-head-note">大白话版</span></div>' +
+        '<p class="wps-paragraph">写作面板系统是免费的。你没有义务为它付一分钱，也没有藏着「高级版」等你掏钱。</p>' +
+        '<p class="wps-paragraph">软件里没有广告，不会把你的文章偷偷传到任何服务器，也不会拿你的文字去做别的事情。书稿只存在你自己的电脑上。</p>' +
+        '<p class="wps-paragraph">源代码是公开的，你可以随便看、随便改、随便分享给朋友；改完再发布也可以，只要保留原来的版权声明。</p>' +
+        '<p class="wps-paragraph">唯一的「免责」是：软件按现状提供。万一哪天出了问题把稿子弄坏了，作者没法赔偿你。所以重要的稿子，记得自己另外再备份一份。</p>' +
+        '<p class="wps-paragraph">一句话：放心免费用，专心写字就好。</p>' +
+        '</div>' +
+        '<div class="wps-card">' +
+        '<div class="wps-card-head">MIT 许可证原文<span class="wps-card-head-note">英文原文，以它为准</span></div>' +
+        '<pre style="margin:0;white-space:pre-wrap;word-break:break-word;font-size:12.5px;line-height:1.75;color:var(--wps-text-muted, #6b7280);font-family:ui-monospace,Menlo,Consolas,monospace;">' +
+        escapeHtml(MIT_LICENSE_TEXT) + '</pre>' +
+        '</div>' +
+        '</div>' +
+        '</div>';
+    document.body.appendChild(overlay);
+
+    var closeBtn = overlay.querySelector('.wps-big-panel-close');
+    if (closeBtn) closeBtn.onclick = function () { overlay.remove(); };
 }
 
 // ========== 紧凑面板拖拽（大纲 / 时间线 / 角色 / 设定 / 笔记 / 词典 / 关系图共用） ==========
@@ -830,7 +898,7 @@ function compareVersion(a, b) {
 }
 
 function currentAppVersion() {
-    return (window.electron && window.electron.appVersion) || '1.20.0-beta4';
+    return (window.electron && window.electron.appVersion) || '1.20.0-beta5';
 }
 
 // 打开「检查更新」面板（类 Word 弹窗）

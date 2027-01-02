@@ -1606,27 +1606,32 @@ function addResizeHandle() {
         // 左面板切换功能（收起/展开）- 使用内联样式
     var leftSidebar = document.getElementById('leftSidebar');
     var toggleLeftBtn = document.getElementById('toggleLeftSidebarBtn');
-    // 头部收起按钮已移除，章节栏默认保持展开
-    if (!toggleLeftBtn) localStorage.setItem('leftSidebar_collapsed', 'false');
-    if (leftSidebar && toggleLeftBtn) {
-        // 恢复保存的状态
-        var leftCollapsed = localStorage.getItem('leftSidebar_collapsed') === 'true';
+    // 章节栏默认收起，把正文区域让出来；用户手动展开后按保存的状态恢复
+    var leftCollapsed = localStorage.getItem('leftSidebar_collapsed');
+    if (leftCollapsed === null) leftCollapsed = 'true';
+    leftCollapsed = leftCollapsed === 'true';
+    if (leftSidebar) {
         if (leftCollapsed) {
             leftSidebar.style.setProperty('width', '0', 'important');
             leftSidebar.style.setProperty('min-width', '0', 'important');
             leftSidebar.style.setProperty('flex', '0 0 0', 'important');
             leftSidebar.style.overflow = 'hidden';
-            toggleLeftBtn.innerHTML = '▶';
-            toggleLeftBtn.title = '展开章节栏';
+            if (toggleLeftBtn) {
+                toggleLeftBtn.innerHTML = '▶';
+                toggleLeftBtn.title = '展开章节栏';
+            }
         } else {
             leftSidebar.style.setProperty('width', '280px', 'important');
             leftSidebar.style.setProperty('min-width', '280px', 'important');
             leftSidebar.style.setProperty('flex', '0 0 280px', 'important');
             leftSidebar.style.overflow = 'visible';
-            toggleLeftBtn.innerHTML = '◀';
-            toggleLeftBtn.title = '收起章节栏';
+            if (toggleLeftBtn) {
+                toggleLeftBtn.innerHTML = '◀';
+                toggleLeftBtn.title = '收起章节栏';
+            }
         }
-        
+    }
+    if (leftSidebar && toggleLeftBtn) {
         // 绑定点击事件
         toggleLeftBtn.onclick = function(e) {
             e.stopPropagation();
@@ -2022,7 +2027,21 @@ function renderVolumeList() {
                                 alert('每个分卷至少保留一个章节');
                                 return;
                             }
-                            moveChapterToTrash(volId, chId, chTitle, '');
+                            // 回收站里要能预览正文，这里把章节内容一起带过去
+                            var trashBook = getCurrentBook();
+                            var trashVol = null;
+                            if (trashBook && trashBook.volumes) {
+                                for (var tv = 0; tv < trashBook.volumes.length; tv++) {
+                                    if (trashBook.volumes[tv].id == volId) { trashVol = trashBook.volumes[tv]; break; }
+                                }
+                            }
+                            var trashCh = null;
+                            if (trashVol && trashVol.chapters) {
+                                for (var tc = 0; tc < trashVol.chapters.length; tc++) {
+                                    if (trashVol.chapters[tc].id == chId) { trashCh = trashVol.chapters[tc]; break; }
+                                }
+                            }
+                            moveChapterToTrash(volId, chId, chTitle, trashCh ? (trashCh.content || '') : '');
                             vol.chapters = vol.chapters.filter(function(c) { return c.id !== chId; });
                             if (currentChapterId === chId && currentVolumeId === volId) {
                                 currentChapterId = vol.chapters[0] ? vol.chapters[0].id : null;
@@ -2737,7 +2756,13 @@ function openTrashPanel() {
         }
         return;
     }
-    var html = '<div id="chapterTrashPanel" class="right-slide-panel"><div class="right-slide-panel-header"><h3>章节回收站</h3><button class="right-slide-panel-close" onclick="document.getElementById(\'chapterTrashPanel\').classList.remove(\'open\')">✕</button></div><div class="right-slide-panel-content" id="trashContentList"><div style="text-align:center; color:#888; padding:20px;">暂无删除的章节</div></div></div>';
+    // 左边预览正文、右边删除列表；面板加宽才能放下预览
+    var html = '<div id="chapterTrashPanel" class="right-slide-panel" style="width:640px;">' +
+        '<div class="right-slide-panel-header"><h3>章节回收站</h3><button class="right-slide-panel-close" onclick="document.getElementById(\'chapterTrashPanel\').classList.remove(\'open\')">✕</button></div>' +
+        '<div class="right-slide-panel-content" style="display:flex;gap:0;padding:0;overflow:hidden;">' +
+        '<div id="trashPreview" style="flex:1;min-width:0;overflow-y:auto;padding:16px 20px;"></div>' +
+        '<div id="trashContentList" style="width:280px;flex:0 0 280px;overflow-y:auto;border-left:1px solid var(--border-color, rgba(0,0,0,0.08));"><div style="text-align:center; color:#888; padding:20px;">暂无删除的章节</div></div>' +
+        '</div></div>';
     document.body.insertAdjacentHTML('beforeend', html);
     panel = document.getElementById('chapterTrashPanel');
     positionChapterTrashPanel(panel);
@@ -2761,19 +2786,62 @@ function positionChapterTrashPanel(panel) {
     panel.style.height = 'calc(100vh - ' + topPos + 'px)';
 }
 
+// 回收站左侧预览：点右侧列表任意一条，这里显示它的正文
+function renderTrashPreview(trashId) {
+    var box = document.getElementById('trashPreview');
+    if (!box) return;
+    var item = null;
+    for (var i = 0; i < chapterTrash.length; i++) {
+        if (chapterTrash[i].id === trashId) { item = chapterTrash[i]; break; }
+    }
+    if (!item) {
+        box.innerHTML = '<div style="height:100%;display:flex;align-items:center;justify-content:center;color:#999;font-size:13px;text-align:center;line-height:1.9;">点击右侧的章节<br>在这里预览内容</div>';
+        return;
+    }
+    var plain = String(item.content || '').replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ');
+    box.innerHTML = '<div style="font-size:16px;font-weight:600;margin-bottom:6px;">' + escapeHtml(item.title) + '</div>' +
+        '<div style="font-size:11.5px;color:#888;margin-bottom:16px;">删除于 ' + item.deletedTime + ' · ' + plain.replace(/\s/g, '').length + ' 字</div>' +
+        '<div style="font-size:14px;line-height:1.9;word-break:break-word;">' +
+        (item.content ? item.content : '<span style="color:#999;">（这一章没有内容）</span>') + '</div>';
+}
+
 function renderTrashPanel() {
     var container = document.getElementById('trashContentList');
     if (!container) return;
     if (chapterTrash.length === 0) {
         container.innerHTML = '<div style="text-align:center; color:#888; padding:20px;">暂无删除的章节</div>';
+        renderTrashPreview(null);
         return;
     }
     var html = '';
     for (var i = 0; i < chapterTrash.length; i++) {
         var item = chapterTrash[i];
-        html += '<div class="chapter-trash-item" data-id="' + item.id + '"><div><div class="chapter-trash-title">' + escapeHtml(item.title) + '</div><div class="chapter-trash-time">删除于: ' + item.deletedTime + '</div></div><div><button class="restore-chapter-btn" data-id="' + item.id + '">恢复</button><button class="delete-chapter-permanent-btn" data-id="' + item.id + '">永久删除</button></div></div>';
+        html += '<div class="chapter-trash-item" data-id="' + item.id + '" style="flex-direction:column;align-items:stretch;gap:6px;">' +
+            '<div><div class="chapter-trash-title">' + escapeHtml(item.title) + '</div><div class="chapter-trash-time">删除于: ' + item.deletedTime + '</div></div>' +
+            '<div style="display:flex;gap:6px;justify-content:flex-end;align-items:center;">' +
+            '<button class="restore-chapter-btn" data-id="' + item.id + '">恢复</button>' +
+            '<button class="delete-chapter-permanent-btn" data-id="' + item.id + '">永久删除</button></div>' +
+            '</div>';
     }
     container.innerHTML = html;
+
+    // 点某一条 → 高亮并在左侧预览
+    var rows = container.querySelectorAll('.chapter-trash-item');
+    for (var r = 0; r < rows.length; r++) {
+        rows[r].onclick = function() {
+            var id = parseInt(this.getAttribute('data-id'));
+            var all = container.querySelectorAll('.chapter-trash-item');
+            for (var j = 0; j < all.length; j++) {
+                all[j].classList.toggle('is-active', all[j] === this);
+            }
+            renderTrashPreview(id);
+        };
+    }
+    if (rows.length) {
+        rows[0].classList.add('is-active');
+        renderTrashPreview(chapterTrash[0].id);
+    }
+
     var restoreBtns = container.querySelectorAll('.restore-chapter-btn');
     for (var i = 0; i < restoreBtns.length; i++) {
         restoreBtns[i].onclick = function(e) {
@@ -3311,7 +3379,6 @@ function renderHistoryList() {
             'border-radius: 12px; ' +
             'cursor: pointer; ' +
             'transition: all 0.2s; ' +
-            'border-left: 3px solid ' + (isCurrent ? '#007aff' : 'transparent') + ';' +
             '">' +
             '<div style="display: flex; align-items: center; gap: 8px; margin-bottom: 4px;">' +
             '<span style="font-size: 16px;">' + icon + '</span>' +

@@ -497,7 +497,7 @@ function renderOutlinePage() {
         <div class="outline-container" style="display:flex;height:100%;width:100%;">
             <div class="outline-sidebar" style="width:280px;min-width:200px;max-width:400px;background:var(--panel-bg, rgba(255,255,255,0.95));backdrop-filter:blur(8px);border-right:1px solid var(--border-color, rgba(0,0,0,0.08));display:flex;flex-direction:column;flex-shrink:0;position:relative;overflow:visible;">
                 <div class="outline-sidebar-header" style="display:flex;justify-content:space-between;align-items:center;padding:12px 16px;background:rgba(0,0,0,0.03);border-bottom:1px solid var(--border-color, rgba(0,0,0,0.08));flex-shrink:0;">
-                    <span style="font-weight:600;">📋 大纲目录</span>
+                    <span style="font-weight:600;">大纲目录</span>
                     <div style="display:flex;gap:6px;">
                         <button id="outlineAddRootBtn" title="新增根节点" style="background:none;border:none;cursor:pointer;font-size:16px;">
                             <img src="icons/folder.svg" width="16" height="16" alt="新增根节点">
@@ -667,7 +667,7 @@ function initOutlineEvents() {
                 if (parent) {
                     var children = getOutlineChildren(outlineData.selectedId);
                     var newNumber = children.length + 1;
-                    var defaultName = '📁 分卷 ' + newNumber;
+                    var defaultName = '分卷 ' + newNumber;
                     var newNode = {
                         id: genOutlineId(),
                         parentId: outlineData.selectedId,
@@ -1191,7 +1191,7 @@ function renderCompactOutlinePanel() {
     return `
         <div style="display:flex;flex-direction:column;height:100%;width:100%;">
             <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 14px;border-bottom:1px solid var(--border-color, rgba(0,0,0,0.08));flex-shrink:0;">
-                <span style="font-weight:600;font-size:14px;">📋 大纲</span>
+                <span style="font-weight:600;font-size:14px;">大纲</span>
                 <div style="display:flex;gap:4px;">
                     <button id="compactOutlineExpandBtn" title="新窗口打开" style="background:none;border:none;cursor:pointer;font-size:14px;padding:2px 8px;border-radius:4px;">⤢</button>
                     <button id="compactOutlineCloseBtn" title="关闭面板" style="background:none;border:none;cursor:pointer;font-size:14px;padding:2px 8px;border-radius:4px;">✕</button>
@@ -1203,8 +1203,8 @@ function renderCompactOutlinePanel() {
                         <input type="text" id="outlineSearchInput" placeholder="搜索..." style="width:100%;padding:6px 10px 6px 32px;border:1px solid var(--border-color, #ddd);border-radius:6px;font-size:12px;background:var(--input-bg, #f8f8f8) url('icons/search.svg') no-repeat 8px center;background-size:16px 16px;color:var(--text-color, #333);">
                     </div>
                     <div style="display:flex;gap:6px;padding:4px 8px 6px 8px;flex-shrink:0;">
-                        <button id="compactOutlineAddBtn" title="新增章节" style="flex:1;background:#28a745;color:white;border:none;border-radius:4px;cursor:pointer;font-size:12px;padding:4px 0;font-weight:500;">➕ 章节</button>
-                        <button id="compactOutlineAddFolderBtn" title="新增文件夹" style="flex:1;background:#9b784e;color:white;border:none;border-radius:4px;cursor:pointer;font-size:12px;padding:4px 0;font-weight:500;">📁 分卷</button>
+                        <button id="compactOutlineAddBtn" title="新增章节" style="flex:1;background:#28a745;color:white;border:none;border-radius:4px;cursor:pointer;font-size:12px;padding:4px 0;font-weight:500;">新章节</button>
+                        <button id="compactOutlineAddFolderBtn" title="新增文件夹" style="flex:1;background:#9b784e;color:white;border:none;border-radius:4px;cursor:pointer;font-size:12px;padding:4px 0;font-weight:500;">新分卷</button>
                     </div>
                     <div id="compactOutlineTree" style="flex:1;overflow-y:auto;padding:4px 4px;"></div>
                     <div style="padding:3px 10px;border-top:1px solid var(--border-color, rgba(0,0,0,0.08));font-size:10px;color:#888;flex-shrink:0;display:flex;justify-content:space-between;">
@@ -1731,7 +1731,7 @@ function bindCompactOutlineEvents() {
                 if (parent) {
                     var children = getOutlineChildren(outlineData.selectedId);
                     var newNumber = children.length + 1;
-                    var defaultName = '📁 分卷 ' + newNumber;
+                    var defaultName = '分卷 ' + newNumber;
                     var newNode = {
                         id: genOutlineId(),
                         parentId: outlineData.selectedId,
@@ -2125,7 +2125,7 @@ function openOutlineInNewWindow() {
 <div class="outline-container">
 <div class="outline-sidebar">
 <div class="outline-sidebar-header">
-<span>📋 大纲目录</span>
+<span>大纲目录</span>
 <div>
 <button id="winAddRoot" title="新增根节点">📂</button>
 <button id="winRefresh" title="刷新">🔄</button>
@@ -2133,8 +2133,8 @@ function openOutlineInNewWindow() {
 </div>
 <div class="outline-search"><input type="text" id="winSearch" placeholder="🔍 搜索大纲..."></div>
 <div class="outline-add-buttons">
-    <button class="add-chapter" id="winAddChapterBtn">➕ 章节</button>
-    <button class="add-folder" id="winAddFolderBtn">📁 分卷</button>
+    <button class="add-chapter" id="winAddChapterBtn">新章节</button>
+    <button class="add-folder" id="winAddFolderBtn">新分卷</button>
 </div>
 <div id="outlineTree"></div>
 <div class="outline-status"><span>节点: <span id="winNodeCount">0</span></span><span>💡 双击重命名 · 右键菜单</span></div>
@@ -2489,7 +2489,7 @@ document.getElementById('winAddFolderBtn').onclick = function() {
         if (node) {
             var children = getOutlineChildren(selectedId);
             var newNumber = children.length + 1;
-            var defaultName = '📁 分卷 ' + newNumber;
+            var defaultName = '分卷 ' + newNumber;
             
             var newNode = {
                 id: 'node_' + (outlineData.nextId || 100),

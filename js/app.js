@@ -70,6 +70,8 @@ function loadAllData() {
 function restoreCustomBackground() {
     var image = localStorage.getItem('custom_bg_image');
     if (!image) return;
+    // 在主题面板里点了「隐藏」就不再显示，图片本身仍然留着
+    if (localStorage.getItem('custom_bg_hidden') === '1') return;
     var opacity = parseInt(localStorage.getItem('custom_bg_opacity') || '30', 10);
     if (isNaN(opacity)) opacity = 30;
     if (typeof applyCustomBackground === 'function') {

@@ -610,7 +610,7 @@ function initTimelineEvents() {
                 if (parent) {
                     var children = getTimelineChildren(timelineData.selectedId);
                     var newNumber = children.length + 1;
-                    var defaultName = '📁 分类 ' + newNumber;
+                    var defaultName = '分类 ' + newNumber;
                     var newNode = {
                         id: genTimelineId(),
                         parentId: timelineData.selectedId,
@@ -632,7 +632,7 @@ function initTimelineEvents() {
             } else {
                 var roots = timelineData.nodes.filter(function(n) { return n.parentId === null; });
                 var newNumber = roots.length + 1;
-                var defaultName = '📁 分类 ' + newNumber;
+                var defaultName = '分类 ' + newNumber;
                 var newNode = {
                     id: genTimelineId(),
                     parentId: null,
@@ -809,8 +809,8 @@ function renderCompactTimelinePanel() {
                         <input type="text" id="compactTimelineSearch" placeholder="搜索..." style="width:100%;padding:6px 10px 6px 32px;border:1px solid var(--border-color, #ddd);border-radius:6px;font-size:12px;background:var(--input-bg, #f8f8f8) url('icons/search.svg') no-repeat 8px center;background-size:16px 16px;color:var(--text-color, #333);">
                     </div>
                     <div style="display:flex;gap:6px;padding:4px 8px 6px 8px;flex-shrink:0;">
-                        <button id="compactTimelineAddBtn" title="新增事件" style="flex:1;background:#28a745;color:white;border:none;border-radius:4px;cursor:pointer;font-size:12px;padding:4px 0;font-weight:500;">➕ 事件</button>
-                        <button id="compactTimelineAddFolderBtn" title="新增分类" style="flex:1;background:#9b784e;color:white;border:none;border-radius:4px;cursor:pointer;font-size:12px;padding:4px 0;font-weight:500;">📁 分类</button>
+                        <button id="compactTimelineAddBtn" title="新增事件" style="flex:1;background:#28a745;color:white;border:none;border-radius:4px;cursor:pointer;font-size:12px;padding:4px 0;font-weight:500;">新事件</button>
+                        <button id="compactTimelineAddFolderBtn" title="新增分类" style="flex:1;background:#9b784e;color:white;border:none;border-radius:4px;cursor:pointer;font-size:12px;padding:4px 0;font-weight:500;">新分类</button>
                     </div>
                     <div id="compactTimelineTree" style="flex:1;overflow-y:auto;padding:4px 4px;"></div>
                     <div style="padding:3px 10px;border-top:1px solid var(--border-color, rgba(0,0,0,0.08));font-size:10px;color:#888;flex-shrink:0;display:flex;justify-content:space-between;">
@@ -1049,7 +1049,7 @@ function bindCompactTimelineEvents() {
                 if (parent) {
                     var children = getTimelineChildren(timelineData.selectedId);
                     var newNumber = children.length + 1;
-                    var defaultName = '📁 分类 ' + newNumber;
+                    var defaultName = '分类 ' + newNumber;
                     var newNode = {
                         id: genTimelineId(),
                         parentId: timelineData.selectedId,
@@ -1071,7 +1071,7 @@ function bindCompactTimelineEvents() {
             } else {
                 var roots = timelineData.nodes.filter(function(n) { return n.parentId === null; });
                 var newNumber = roots.length + 1;
-                var defaultName = '📁 分类 ' + newNumber;
+                var defaultName = '分类 ' + newNumber;
                 var newNode = {
                     id: genTimelineId(),
                     parentId: null,
@@ -1562,7 +1562,7 @@ document.getElementById('winAddFolderBtn').onclick = function() {
         if (node) {
             var children = getTimelineChildren(selectedId);
             var newNumber = children.length + 1;
-            var defaultName = '📁 分类 ' + newNumber;
+            var defaultName = '分类 ' + newNumber;
             var newNode = {
                 id: 'evt_' + (timelineData.nextId || 100),
                 parentId: selectedId,
@@ -1583,7 +1583,7 @@ document.getElementById('winAddFolderBtn').onclick = function() {
     } else {
         var roots = timelineData.nodes.filter(function(n) { return n.parentId === null; });
         var newNumber = roots.length + 1;
-        var defaultName = '📁 分类 ' + newNumber;
+        var defaultName = '分类 ' + newNumber;
         var newNode = {
             id: 'evt_' + (timelineData.nextId || 100),
             parentId: null,

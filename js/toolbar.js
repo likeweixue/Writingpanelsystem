@@ -721,12 +721,70 @@ function quickClean() {
     alert('清理完成：已删除多余空格和空行');
 }
 
-// ========== 常见错别字词库（保持原样，省略部分内容以节省篇幅，实际使用时保留完整） ==========
+// ========== 常见错别字词库 ==========
+// 只收录「一眼就能确定是错」的固定词/成语，避免把正确用法改坏；
+// 输入口误类（次饭 → 吃饭）也一起收，网文里最常见。
 var proofreadDictionary = {
-    '按步就班': '按部就班',
-    '迫不急待': '迫不及待',
-    '一股作气': '一鼓作气',
-    // ... 完整词库请保留原文件内容
+    // 口误 / 同音误打
+    '次饭': '吃饭', '在见': '再见', '因该': '应该', '以经': '已经',
+    '道底': '到底', '即然': '既然', '好象': '好像', '担误': '耽误',
+    '对像': '对象', '象样的': '像样的', '照样子': '照样子',
+    // 常见成语写错
+    '按步就班': '按部就班', '迫不急待': '迫不及待', '一股作气': '一鼓作气',
+    '不径而走': '不胫而走', '再接再励': '再接再厉', '一如继往': '一如既往',
+    '言简意骇': '言简意赅', '甘败下风': '甘拜下风', '自抱自弃': '自暴自弃',
+    '谈笑风声': '谈笑风生', '走头无路': '走投无路', '默守成规': '墨守成规',
+    '不知所错': '不知所措', '相形见拙': '相形见绌', '穿流不息': '川流不息',
+    '发人深醒': '发人深省', '兴高彩烈': '兴高采烈', '张灯结采': '张灯结彩',
+    '层峦叠障': '层峦叠嶂', '再所不惜': '在所不惜', '应接不遐': '应接不暇',
+    '鬼计多端': '诡计多端', '趋之若骛': '趋之若鹜', '一愁莫展': '一筹莫展',
+    '半途而费': '半途而废', '遍体粼伤': '遍体鳞伤', '不记其数': '不计其数',
+    '惨绝人环': '惨绝人寰', '草管人命': '草菅人命', '承前起后': '承前启后',
+    '出类拔粹': '出类拔萃', '大声急呼': '大声疾呼', '独档一面': '独当一面',
+    '断章取意': '断章取义', '飞扬拔扈': '飞扬跋扈', '分道扬镖': '分道扬镳',
+    '风糜一时': '风靡一时', '负偶顽抗': '负隅顽抗', '各行其事': '各行其是',
+    '鬼斧神功': '鬼斧神工', '和霭可亲': '和蔼可亲', '轰堂大笑': '哄堂大笑',
+    '黄梁美梦': '黄粱美梦', '混身是胆': '浑身是胆', '及及可危': '岌岌可危',
+    '坚如盘石': '坚如磐石', '娇揉造作': '矫揉造作', '揭杆而起': '揭竿而起',
+    '竭泽而鱼': '竭泽而渔', '金榜提名': '金榜题名', '鞠躬尽粹': '鞠躬尽瘁',
+    '举一返三': '举一反三', '开源截流': '开源节流', '滥芋充数': '滥竽充数',
+    '老态龙肿': '老态龙钟', '礼上往来': '礼尚往来', '厉精图治': '励精图治',
+    '良秀不齐': '良莠不齐', '廖廖无几': '寥寥无几', '淋漓尽至': '淋漓尽致',
+    '伶牙利齿': '伶牙俐齿', '另辟溪径': '另辟蹊径', '满腹经伦': '满腹经纶',
+    '毛骨耸然': '毛骨悚然', '美仑美奂': '美轮美奂', '迷天大谎': '弥天大谎',
+    '名列前矛': '名列前茅', '明火执杖': '明火执仗', '磨拳擦掌': '摩拳擦掌',
+    '莫明其妙': '莫名其妙', '披星带月': '披星戴月', '迫在眉捷': '迫在眉睫',
+    '千锤百练': '千锤百炼', '前扑后继': '前仆后继', '黔驴计穷': '黔驴技穷',
+    '轻歌慢舞': '轻歌曼舞', '人才倍出': '人才辈出', '如火如茶': '如火如荼',
+    '弱不经风': '弱不禁风', '三翻五次': '三番五次', '舍生取意': '舍生取义',
+    '世外桃园': '世外桃源', '势均力抵': '势均力敌', '手屈一指': '首屈一指',
+    '首当其充': '首当其冲', '水乳交溶': '水乳交融', '死心踏地': '死心塌地',
+    '随声附合': '随声附和', '天翻地复': '天翻地覆', '甜言密语': '甜言蜜语',
+    '同仇敌慨': '同仇敌忾', '偷机取巧': '投机取巧', '图穷匕现': '图穷匕见',
+    '完壁归赵': '完璧归赵', '万古常青': '万古长青', '妄费心机': '枉费心机',
+    '望而怯步': '望而却步', '萎糜不振': '萎靡不振', '无所是从': '无所适从',
+    '无原无故': '无缘无故', '五彩宾纷': '五彩缤纷', '喜笑眼开': '喜笑颜开',
+    '消声匿迹': '销声匿迹', '心无旁鹜': '心无旁骛', '信口开合': '信口开河',
+    '兴兴向荣': '欣欣向荣', '凶神恶刹': '凶神恶煞', '宣宾夺主': '喧宾夺主',
+    '寻人启示': '寻人启事', '掩旗息鼓': '偃旗息鼓', '一番风顺': '一帆风顺',
+    '一诺千斤': '一诺千金', '义不容词': '义不容辞', '优柔寡段': '优柔寡断',
+    '有持无恐': '有恃无恐', '有条不絮': '有条不紊', '与日具增': '与日俱增',
+    '原形必露': '原形毕露', '责无旁代': '责无旁贷', '沾轻怕重': '拈轻怕重',
+    '直接了当': '直截了当', '置若惘闻': '置若罔闻', '众口烁金': '众口铄金',
+    '专心至志': '专心致志', '卓而不群': '卓尔不群', '姿意妄为': '恣意妄为',
+    '坐无虚席': '座无虚席', '桀傲不驯': '桀骜不驯', '消极殆工': '消极怠工',
+    '按奈不住': '按捺不住', '心浮气燥': '心浮气躁', '不落巢臼': '不落窠臼',
+    '处心集虑': '处心积虑', '出乎意表': '出人意表', '别出新裁': '别出心裁',
+    '神彩奕奕': '神采奕奕', '无精打彩': '无精打采', '留恋忘返': '流连忘返',
+    // 常用词写错
+    '震憾': '震撼', '松驰': '松弛', '蜇伏': '蛰伏', '严竣': '严峻',
+    '峻工': '竣工', '精萃': '精粹', '精减': '精简', '烦燥': '烦躁',
+    '急燥': '急躁', '干躁': '干燥', '暴燥': '暴躁', '震奋': '振奋',
+    '冒然': '贸然', '凑和': '凑合', '马糊': '马虎', '报歉': '抱歉',
+    '名信片': '明信片', '关系融恰': '关系融洽', '恰如其份': '恰如其分',
+    '出奇不意': '出其不意', '分岐': '分歧', '复盖': '覆盖', '希奇': '稀奇',
+    '坐位': '座位', '眩耀': '炫耀', '慢长': '漫长', '另人': '令人',
+    '录相': '录像', '记帐': '记账', '另人发指': '令人发指'
 };
 
 function checkCharacterContext(text, position) {
@@ -901,12 +959,19 @@ function openThemePanel() {
         '<button data-grid="dotted" class="grid-style-btn">点线</button>' +
         '</div>' +
         '<div style="height:1px; background:var(--border-color, #eee); margin:16px 0;"></div>' +
-        '<h5 style="margin-bottom:12px;">🖼️ 自定义背景图片</h5>' +
+        '<h5 style="margin-bottom:12px;">自定义背景图片</h5>' +
         '<input type="file" id="customBgUpload" accept="image/*" class="cover-file-input">' +
-        '<label for="customBgUpload" class="cover-upload-box"><span class="cover-upload-plus">+</span><span class="cover-upload-text" id="customBgUploadLabel">上传背景图片</span></label>' +
-        '<div id="customBgPreview" style="width:100%; height:100px; background:#f0f0f0; border-radius:8px; background-size:cover; background-position:center; margin-bottom:12px; border:1px solid var(--border-color, #ddd);"></div>' +
+        '<div id="customBgPreview" class="custom-bg-preview">' +
+        '<span id="customBgPlus" class="custom-bg-plus">+</span>' +
+        '<button type="button" id="customBgMoreBtn" class="custom-bg-more" title="背景图片操作">⋯</button>' +
+        '<div id="customBgMenu" class="custom-bg-menu">' +
+        '<button type="button" data-bg-action="upload">上传</button>' +
+        '<button type="button" data-bg-action="link">链接</button>' +
+        '<button type="button" data-bg-action="hide">隐藏</button>' +
+        '<button type="button" data-bg-action="delete">删除</button>' +
+        '</div>' +
+        '</div>' +
         '<div style="margin-bottom:16px;"><label style="display:flex; justify-content:space-between; margin-bottom:8px;"><span>🔆 背景透明度</span><span id="opacityValueDisplay" style="color:var(--text-color, #666);">' + currentBgOpacity + '%</span></label><input type="range" id="customBgOpacity" min="0" max="100" value="' + currentBgOpacity + '" style="width:100%; cursor:pointer;"></div>' +
-        '<button id="clearCustomBgBtn" style="width:100%; padding:8px; background:#dc3545; color:white; border:none; border-radius:6px; cursor:pointer; margin-bottom:16px;">🗑️ 清除背景图片</button>' +
         '<div style="height:1px; background:var(--border-color, #eee); margin:16px 0;"></div>' +
         '<div style="display:flex; align-items:center; justify-content:space-between;">' +
         '<h5 style="margin:0;">全局文字颜色</h5>' +
@@ -954,49 +1019,118 @@ function openThemePanel() {
         localStorage.setItem('global_text_color', this.value);
     };
     
+    // ---------- 自定义背景：预览块 + 右上角「⋯」菜单（上传 / 链接 / 隐藏 / 删除） ----------
     var bgPreview = panelEl.querySelector('#customBgPreview');
-    var savedBg = localStorage.getItem('custom_bg_image');
-    if (savedBg) {
-        bgPreview.style.backgroundImage = 'url(' + savedBg + ')';
-        bgPreview.style.backgroundSize = 'cover';
-        bgPreview.style.backgroundPosition = 'center';
-        applyCustomBackground(savedBg, currentBgOpacity);
-    }
-    
-    panelEl.querySelector('#customBgUpload').onchange = function(e) {
-        var file = e.target.files[0];
-        var bgLabel = panelEl.querySelector('#customBgUploadLabel');
-        if (bgLabel) bgLabel.textContent = file ? file.name : '上传背景图片';
-        if (file) {
-            compressImageForBg(file, 1200, 800, 0.7, function(compressedDataUrl) {
-                bgPreview.style.backgroundImage = 'url(' + compressedDataUrl + ')';
-                bgPreview.style.backgroundSize = 'cover';
-                bgPreview.style.backgroundPosition = 'center';
-                localStorage.setItem('custom_bg_image', compressedDataUrl);
-                var opacity = panelEl.querySelector('#customBgOpacity').value;
-                applyCustomBackground(compressedDataUrl, opacity);
-            });
-        }
-    };
-    
+    var bgPlus = panelEl.querySelector('#customBgPlus');
+    var bgMoreBtn = panelEl.querySelector('#customBgMoreBtn');
+    var bgMenu = panelEl.querySelector('#customBgMenu');
+    var bgFileInput = panelEl.querySelector('#customBgUpload');
     var opacitySlider = panelEl.querySelector('#customBgOpacity');
     var opacityDisplay = panelEl.querySelector('#opacityValueDisplay');
+    var bgHidden = localStorage.getItem('custom_bg_hidden') === '1';
+
+    function getBgImage() { return localStorage.getItem('custom_bg_image') || ''; }
+
+    function refreshBgPreview() {
+        var image = getBgImage();
+        var has = !!image;
+        bgPreview.style.backgroundImage = has ? 'url(' + image + ')' : '';
+        bgPreview.classList.toggle('has-image', has);
+        bgPlus.style.display = has ? 'none' : 'block';
+        bgMoreBtn.style.display = has ? 'block' : 'none';
+        bgPreview.style.opacity = (has && bgHidden) ? '0.35' : '1';
+        var hideBtn = bgMenu.querySelector('[data-bg-action="hide"]');
+        var delBtn = bgMenu.querySelector('[data-bg-action="delete"]');
+        hideBtn.style.display = has ? 'block' : 'none';
+        hideBtn.textContent = bgHidden ? '显示' : '隐藏';
+        delBtn.style.display = has ? 'block' : 'none';
+    }
+
+    // 按当前「隐藏」标记把背景真正应用到界面上
+    function applyBg(image) {
+        var image2 = image === undefined ? getBgImage() : image;
+        var opacity = opacitySlider ? opacitySlider.value : currentBgOpacity;
+        if (image2 && !bgHidden) applyCustomBackground(image2, opacity);
+        else clearCustomBackground();
+    }
+
+    function setBgImage(image) {
+        bgHidden = false;
+        localStorage.setItem('custom_bg_hidden', '0');
+        localStorage.setItem('custom_bg_image', image);
+        refreshBgPreview();
+        applyBg(image);
+    }
+
+    function askBgLink() {
+        var run = function(url) {
+            url = String(url || '').replace(/^\s+|\s+$/g, '');
+            if (!/^https?:\/\//i.test(url)) { alert('请输入以 http:// 或 https:// 开头的图片链接'); return; }
+            setBgImage(url);
+        };
+        if (typeof askText === 'function') askText('背景图片链接', getBgImage(), run);
+        else { var v = window.prompt('背景图片链接', ''); if (v) run(v); }
+    }
+
+    function removeBg() {
+        clearCustomBackground();
+        localStorage.removeItem('custom_bg_image');
+        localStorage.setItem('custom_bg_hidden', '0');
+        bgHidden = false;
+        if (opacitySlider) opacitySlider.value = '30';
+        if (opacityDisplay) opacityDisplay.textContent = '30%';
+        localStorage.setItem('custom_bg_opacity', '30');
+        refreshBgPreview();
+    }
+
+    function closeBgMenu() { bgMenu.classList.remove('open'); }
+
+    bgPreview.onclick = function(e) {
+        if (e.target === bgMoreBtn) return;
+        bgMenu.classList.toggle('open');
+    };
+    bgMoreBtn.onclick = function(e) { e.stopPropagation(); bgMenu.classList.toggle('open'); };
+    panelEl.addEventListener('click', function(e) {
+        if (!bgPreview.contains(e.target)) closeBgMenu();
+    });
+
+    var bgMenuBtns = bgMenu.querySelectorAll('[data-bg-action]');
+    for (var b = 0; b < bgMenuBtns.length; b++) {
+        bgMenuBtns[b].onclick = function(e) {
+            e.stopPropagation();
+            var action = this.getAttribute('data-bg-action');
+            closeBgMenu();
+            if (action === 'upload') bgFileInput.click();
+            else if (action === 'link') askBgLink();
+            else if (action === 'hide') {
+                bgHidden = !bgHidden;
+                localStorage.setItem('custom_bg_hidden', bgHidden ? '1' : '0');
+                refreshBgPreview();
+                applyBg();
+            } else if (action === 'delete') removeBg();
+        };
+    }
+
+    bgFileInput.onchange = function() {
+        var file = this.files && this.files[0];
+        if (!file) return;
+        compressImageForBg(file, 1200, 800, 0.7, function(compressedDataUrl) {
+            setBgImage(compressedDataUrl);
+        });
+        bgFileInput.value = '';
+    };
+
     opacitySlider.oninput = function() {
         var val = this.value;
         opacityDisplay.textContent = val + '%';
         localStorage.setItem('custom_bg_opacity', val);
-        var savedImage = localStorage.getItem('custom_bg_image');
-        if (savedImage) applyCustomBackground(savedImage, val);
+        applyBg();
     };
-    
-    panelEl.querySelector('#clearCustomBgBtn').onclick = function() {
-        clearCustomBackground();
-        bgPreview.style.backgroundImage = '';
-        localStorage.removeItem('custom_bg_image');
-        localStorage.removeItem('custom_bg_opacity');
-        opacitySlider.value = '30';
-        opacityDisplay.textContent = '30%';
-    };
+
+    refreshBgPreview();
+    // 启动时恢复背景（已隐藏则保持不显示）
+    if (getBgImage() && !bgHidden) applyCustomBackground(getBgImage(), opacitySlider.value);
+    else if (bgHidden) clearCustomBackground();
 }
 
 function compressImageForBg(file, maxWidth, maxHeight, quality, callback) {
@@ -1238,20 +1372,20 @@ function openFontPanel() {
     var html = '<div id="fontSlidePanel" style="position: fixed; right: 0; top: ' + topPos + 'px; width: 340px; height: calc(100vh - ' + topPos + 'px); background: var(--panel-bg, rgba(255, 255, 255, 0.95)); backdrop-filter: blur(8px); border-radius: 0px; z-index: 1000; display: flex; flex-direction: column; animation: wpsSlideInRight 0.24s ease-out;">' +
         '<div class="right-slide-panel-header" style="padding: 16px; border-bottom: 1px solid var(--border-color, rgba(0,0,0,0.1)); display: flex; justify-content: space-between; align-items: center;"><h3 style="margin:0;">字体设置</h3><button class="right-slide-panel-close" style="background:none; border:none; font-size:20px; cursor:pointer; color: var(--text-color, #333);">✕</button></div>' +
         '<div class="right-slide-panel-content" style="flex:1; overflow-y:auto; padding: 20px;">' +
-        '<label style="display:block; margin-bottom:8px;">🔤 快速选择：</label>' +
+        '<label style="display:block; margin-bottom:8px;">快速选择：</label>' +
         '<select id="fontFamilySlide" style="width:100%; margin-bottom:16px; padding:8px; border-radius:6px; border:1px solid #ddd;">' +
         '<option value="system-ui">系统默认</option><option value="Georgia, serif">宋体风格</option>' +
         '<option value="PingFang SC, Microsoft YaHei">苹方/雅黑</option><option value="KaiTi, serif">楷体</option>' +
         '<option value="Courier New, monospace">等宽字体</option></select>' +
-        '<div style="margin-bottom:20px;"><label style="display:block; margin-bottom:8px;">💻 系统字体：</label><div id="systemFontList" style="border:1px solid var(--border-color, #ddd); border-radius:6px; max-height:150px; overflow-y:auto;"><div style="padding:8px; text-align:center; color:#888;">加载中...</div></div></div>' +
-        '<div style="margin-bottom:20px;"><label style="display:block; margin-bottom:8px;">📁 自定义字体</label><input type="file" id="customFontUpload" accept=".ttf,.otf,.woff,.woff2" class="cover-file-input"><label for="customFontUpload" class="cover-upload-box"><span class="cover-upload-plus">+</span><span class="cover-upload-text" id="customFontUploadLabel">上传自定义字体</span></label><div id="customFontList" style="margin-top:8px; font-size:12px; max-height:100px; overflow-y:auto;"></div></div>' +
-        '<label style="display:block; margin-bottom:8px;">📏 字号：</label><select id="fontSizeSlide" style="width:100%; margin-bottom:16px; padding:8px; border-radius:6px; border:1px solid #ddd;">' +
+        '<div style="margin-bottom:20px;"><label style="display:block; margin-bottom:8px;">系统字体：</label><div id="systemFontList" style="border:1px solid var(--border-color, #ddd); border-radius:6px; max-height:150px; overflow-y:auto;"><div style="padding:8px; text-align:center; color:#888;">加载中...</div></div></div>' +
+        '<div style="margin-bottom:20px;"><label style="display:block; margin-bottom:8px;">自定义字体</label><input type="file" id="customFontUpload" accept=".ttf,.otf,.woff,.woff2" class="cover-file-input"><label for="customFontUpload" class="cover-upload-box"><span class="cover-upload-plus">+</span><span class="cover-upload-text" id="customFontUploadLabel">上传自定义字体</span></label><div id="customFontList" style="margin-top:8px; font-size:12px; max-height:100px; overflow-y:auto;"></div></div>' +
+        '<label style="display:block; margin-bottom:8px;">字号：</label><select id="fontSizeSlide" style="width:100%; margin-bottom:16px; padding:8px; border-radius:6px; border:1px solid #ddd;">' +
         '<option value="12">12px</option><option value="14" selected>14px</option><option value="16">16px</option><option value="18">18px</option><option value="20">20px</option><option value="24">24px</option><option value="28">28px</option>' +
         '<option value="32">32px</option><option value="36">36px</option><option value="42">42px</option><option value="48">48px</option><option value="56">56px</option><option value="64">64px</option><option value="72">72px</option><option value="84">84px</option><option value="100">100px</option></select>' +
-        '<label style="display:block; margin-bottom:8px;">📐 行高：</label><select id="lineHeightSlide" style="width:100%; margin-bottom:20px; padding:8px; border-radius:6px; border:1px solid #ddd;">' +
+        '<label style="display:block; margin-bottom:8px;">行高：</label><select id="lineHeightSlide" style="width:100%; margin-bottom:20px; padding:8px; border-radius:6px; border:1px solid #ddd;">' +
         '<option value="1.2">1.2（紧凑）</option><option value="1.4">1.4</option><option value="1.6">1.6</option><option value="1.8" selected>1.8（舒适）</option>' +
         '<option value="2.0">2.0</option><option value="2.2">2.2</option><option value="2.5">2.5（宽松）</option></select>' +
-        '<div style="height:1px; background:var(--border-color, #eee); margin:20px 0;"></div><h4 style="margin-bottom:12px;">✍️ 排版设置</h4>' +
+        '<div style="height:1px; background:var(--border-color, #eee); margin:20px 0;"></div><h4 style="margin-bottom:12px;">排版设置</h4>' +
         '<div style="margin-bottom:16px;"><label style="display:block; margin-bottom:8px;">📝 首行缩进：</label><select id="indentSizeSlide" style="width:100%; padding:8px; border-radius:6px; border:1px solid #ddd;">' +
         '<option value="0" ' + (formatSettings.indentSize === 0 ? 'selected' : '') + '>不缩进</option><option value="1" ' + (formatSettings.indentSize === 1 ? 'selected' : '') + '>缩进1字符</option>' +
         '<option value="2" ' + (formatSettings.indentSize === 2 ? 'selected' : '') + '>缩进2字符（推荐）</option><option value="3" ' + (formatSettings.indentSize === 3 ? 'selected' : '') + '>缩进3字符</option>' +

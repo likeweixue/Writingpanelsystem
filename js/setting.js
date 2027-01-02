@@ -32,7 +32,7 @@ function setDefaultSettingData() {
         { id: 'root_4', parentId: null, type: 'folder', name: '📜 历史纪年', order: 3, icon: '📜', content: '大事记、文明更迭、神话传说' },
         { id: 'root_5', parentId: null, type: 'folder', name: '🔮 法宝道具', order: 4, icon: '🔮', content: '神器、法宝、灵植灵药' },
         { id: 'root_6', parentId: null, type: 'folder', name: '🐉 怪物异兽', order: 5, icon: '🐉', content: '妖兽、神兽、异族' },
-        { id: 'set_1', parentId: 'root_1', type: 'setting', name: '紫霄幻月指', order: 0, icon: '👆',
+        { id: 'set_1', parentId: 'root_1', type: 'setting', name: '紫霄幻月指', order: 0,
           content: '【品阶】玄阶上品\n【威力】练至大成者，可于指尖凝出幻月之力，击出之时，可使人陷入月下幻境，忘却战斗，丧失抵抗之力。\n【修炼条件】必须拥有聚灵之体，以及对月之力量有极高的亲和力。\n【修炼方法】习者需要在每月皓月之夜，吸纳月华之精，沐浴在紫霄神石之前，融月光于身，同时领悟天地之变化。' },
         { id: 'set_2', parentId: 'root_2', type: 'setting', name: '霜龙宫', order: 0, icon: '🏔️',
           content: '【类型】修仙宗门\n【地位】北域三大顶尖势力之一\n【特点】以冰系功法著称\n【势力范围】极北冰原' },
@@ -116,7 +116,7 @@ function createSettingNodeElement(node, depth) {
     var icon = document.createElement('span');
     icon.style.fontSize = '16px';
     icon.style.flexShrink = '0';
-    icon.textContent = node.icon || (node.type === 'folder' ? '📁' : '📄');
+    icon.textContent = node.type === 'folder' ? '📁' : '📄';
     header.appendChild(icon);
     var nameSpan = document.createElement('span');
     nameSpan.style.cssText = 'flex:1;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text-color, #333);';
@@ -605,7 +605,7 @@ function initSettingEvents() {
                 if (parent) {
                     var children = getSettingChildren(settingData.selectedId);
                     var newNumber = children.length + 1;
-                    var defaultName = '📁 分类 ' + newNumber;
+                    var defaultName = '分类 ' + newNumber;
                     var newNode = {
                         id: genSettingId(),
                         parentId: settingData.selectedId,
@@ -627,7 +627,7 @@ function initSettingEvents() {
             } else {
                 var roots = settingData.nodes.filter(function(n) { return n.parentId === null; });
                 var newNumber = roots.length + 1;
-                var defaultName = '📁 分类 ' + newNumber;
+                var defaultName = '分类 ' + newNumber;
                 var newNode = {
                     id: genSettingId(),
                     parentId: null,
@@ -793,8 +793,8 @@ function renderCompactSettingPanel() {
                         <input type="text" id="compactSettingSearch" placeholder="搜索..." style="width:100%;padding:6px 10px 6px 32px;border:1px solid var(--border-color, #ddd);border-radius:6px;font-size:12px;background:var(--input-bg, #f8f8f8) url('icons/search.svg') no-repeat 8px center;background-size:16px 16px;color:var(--text-color, #333);">
                     </div>
                     <div style="display:flex;gap:6px;padding:4px 8px 6px 8px;flex-shrink:0;">
-                        <button id="compactSettingAddBtn" title="新增设定" style="flex:1;background:#28a745;color:white;border:none;border-radius:4px;cursor:pointer;font-size:12px;padding:4px 0;font-weight:500;">➕ 设定</button>
-                        <button id="compactSettingAddFolderBtn" title="新增分类" style="flex:1;background:#9b784e;color:white;border:none;border-radius:4px;cursor:pointer;font-size:12px;padding:4px 0;font-weight:500;">📁 分类</button>
+                        <button id="compactSettingAddBtn" title="新增设定" style="flex:1;background:#28a745;color:white;border:none;border-radius:4px;cursor:pointer;font-size:12px;padding:4px 0;font-weight:500;">新设定</button>
+                        <button id="compactSettingAddFolderBtn" title="新增分类" style="flex:1;background:#9b784e;color:white;border:none;border-radius:4px;cursor:pointer;font-size:12px;padding:4px 0;font-weight:500;">新分类</button>
                     </div>
                     <div id="compactSettingTree" style="flex:1;overflow-y:auto;padding:4px 4px;"></div>
                     <div style="padding:3px 10px;border-top:1px solid var(--border-color, rgba(0,0,0,0.08));font-size:10px;color:#888;flex-shrink:0;display:flex;justify-content:space-between;">
@@ -869,7 +869,7 @@ function createCompactSettingNode(node, depth) {
     var icon = document.createElement('span');
     icon.style.fontSize = '12px';
     icon.style.flexShrink = '0';
-    icon.textContent = node.icon || (node.type === 'folder' ? '📁' : '📄');
+    icon.textContent = node.type === 'folder' ? '📁' : '📄';
     header.appendChild(icon);
     var nameSpan = document.createElement('span');
     nameSpan.style.cssText = 'flex:1;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text-color, #333);';
@@ -1053,7 +1053,7 @@ function bindCompactSettingEvents() {
                 if (parent) {
                     var children = getSettingChildren(settingData.selectedId);
                     var newNumber = children.length + 1;
-                    var defaultName = '📁 分类 ' + newNumber;
+                    var defaultName = '分类 ' + newNumber;
                     var newNode = {
                         id: genSettingId(),
                         parentId: settingData.selectedId,
@@ -1075,7 +1075,7 @@ function bindCompactSettingEvents() {
             } else {
                 var roots = settingData.nodes.filter(function(n) { return n.parentId === null; });
                 var newNumber = roots.length + 1;
-                var defaultName = '📁 分类 ' + newNumber;
+                var defaultName = '分类 ' + newNumber;
                 var newNode = {
                     id: genSettingId(),
                     parentId: null,
@@ -1322,7 +1322,7 @@ function createNodeElement(node, depth) {
     header.appendChild(toggle);
     var icon = document.createElement('span');
     icon.className = 'icon';
-    icon.textContent = node.icon || (node.type === 'folder' ? '📁' : '📄');
+    icon.textContent = node.type === 'folder' ? '📁' : '📄';
     header.appendChild(icon);
     var nameSpan = document.createElement('span');
     nameSpan.className = 'name';
@@ -1562,7 +1562,7 @@ document.getElementById('winAddFolderBtn').onclick = function() {
         if (node) {
             var children = getSettingChildren(selectedId);
             var newNumber = children.length + 1;
-            var defaultName = '📁 分类 ' + newNumber;
+            var defaultName = '分类 ' + newNumber;
             var newNode = {
                 id: 'set_' + (settingData.nextId || 100),
                 parentId: selectedId,
@@ -1583,7 +1583,7 @@ document.getElementById('winAddFolderBtn').onclick = function() {
     } else {
         var roots = settingData.nodes.filter(function(n) { return n.parentId === null; });
         var newNumber = roots.length + 1;
-        var defaultName = '📁 分类 ' + newNumber;
+        var defaultName = '分类 ' + newNumber;
         var newNode = {
             id: 'set_' + (settingData.nextId || 100),
             parentId: null,
@@ -1759,8 +1759,8 @@ console.log('设定窗口已打开');
 </div>
 <div class="setting-search"><input type="text" id="winSearch" placeholder="🔍 搜索设定..."></div>
 <div class="setting-add-buttons">
-    <button class="add-setting" id="winAddSettingBtn">➕ 设定</button>
-    <button class="add-folder" id="winAddFolderBtn">📁 分类</button>
+    <button class="add-setting" id="winAddSettingBtn">新设定</button>
+    <button class="add-folder" id="winAddFolderBtn">新分类</button>
 </div>
 <div id="settingTree"></div>
 <div class="setting-status"><span>条目: <span id="winNodeCount">0</span></span><span>💡 双击重命名 · 右键菜单</span></div>

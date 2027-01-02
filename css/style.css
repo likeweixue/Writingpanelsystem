@@ -576,19 +576,29 @@ body {
     color: #888;
 }
 .restore-chapter-btn, .delete-chapter-permanent-btn {
-    padding: 4px 10px;
     margin-left: 8px;
     border: none;
     border-radius: 4px;
     cursor: pointer;
+    white-space: nowrap;
 }
+/* 恢复：主要操作，按钮大一点；永久删除：次要且危险，做小一点，视觉上更轻 */
 .restore-chapter-btn {
+    padding: 5px 14px;
+    font-size: 13px;
+    font-weight: 500;
     background: #28a745;
     color: white;
 }
 .delete-chapter-permanent-btn {
+    padding: 2px 8px;
+    font-size: 11px;
     background: #dc3545;
     color: white;
+    opacity: 0.85;
+}
+.delete-chapter-permanent-btn:hover {
+    opacity: 1;
 }
 
 /* 统计页面 */

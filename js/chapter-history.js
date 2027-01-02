@@ -102,7 +102,7 @@ function chapterHistoryColumnsHtml(bookId, chapterId, currentHtml) {
 
     return '<div class="chv-wrap" style="display:flex;gap:0;height:100%;min-height:0;">' +
         '<div style="width:220px;flex:0 0 220px;border-right:1px solid var(--border-color, rgba(0,0,0,0.08));display:flex;flex-direction:column;min-height:0;">' +
-        '<div style="padding:12px 14px;font-weight:600;font-size:13px;border-bottom:1px solid var(--border-color, rgba(0,0,0,0.08));">🕘 修改记录（' + versions.length + '）</div>' +
+        '<div style="padding:12px 14px;font-weight:600;font-size:13px;border-bottom:1px solid var(--border-color, rgba(0,0,0,0.08));">修改记录（' + versions.length + '）</div>' +
         '<div class="chv-list" style="flex:1;overflow-y:auto;padding:8px;">' + listHtml + '</div></div>' +
         '<div style="flex:1;min-width:0;display:flex;flex-direction:column;border-right:1px solid var(--border-color, rgba(0,0,0,0.08));min-height:0;">' +
         '<div class="chv-old-head" style="padding:12px 14px;font-weight:600;font-size:13px;border-bottom:1px solid var(--border-color, rgba(0,0,0,0.08));">历史版本</div>' +
@@ -238,7 +238,7 @@ function openChapterHistoryTab() {
     }
     pageDiv.innerHTML = '<div style="height:100%;display:flex;flex-direction:column;padding:12px 16px;color:' + c.text + ';">' +
         '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;gap:8px;">' +
-        '<strong style="font-size:14px;">🕘 章节历史</strong>' +
+        '<strong style="font-size:14px;">章节历史</strong>' +
         '<div style="display:flex;gap:2px;">' +
         '<button id="chvTabCollapseBtn" class="wps-panel-btn" title="折叠为侧栏小窗">' + icon('panel-right', '▤') + '</button>' +
         '<button id="chvTabOpenPanel" class="wps-panel-btn" title="独立面板打开">' + icon('maximize-2', '⤢') + '</button>' +
@@ -301,7 +301,7 @@ function openChapterHistoryWindow() {
         '.body{flex:1;overflow-y:auto;padding:16px 18px;font-size:14px;line-height:1.8;white-space:pre-wrap;background:' + c.bg + ';}' +
         '::-webkit-scrollbar{width:8px;height:8px;}::-webkit-scrollbar-thumb{background:' + c.border + ';border-radius:4px;}' +
         '</style></head><body><div class="wrap">' +
-        '<div class="col list"><div class="head">🕘 修改记录（' + versions.length + '）</div><div class="items" id="items"></div></div>' +
+        '<div class="col list"><div class="head">修改记录（' + versions.length + '）</div><div class="items" id="items"></div></div>' +
         '<div class="col mid"><div class="head" id="midHead">历史版本</div><div class="body" id="midBody">左侧选一个版本</div></div>' +
         '<div class="col cur"><div class="head">当前内容（' + currentText.replace(/\s/g, '').length + ' 字）</div><div class="body">' + escapeHtml(currentText) + '</div></div>' +
         '</div><script>' +

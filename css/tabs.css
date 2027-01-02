@@ -4325,3 +4325,140 @@ body .sidebar-menu.nav-collapsed .nav-collapse-btn .nav-collapse-icon-expand {
     gap: 10px;
     margin-top: 14px;
 }
+
+/* ============================================================
+   自定义背景：预览块 + 点开的小面板（上传 / 链接 / 隐藏 / 删除）
+   圆角一律 0，纯文字不放图标，配色全走主题变量
+   ============================================================ */
+
+body .custom-bg-preview {
+    position: relative;
+    width: 100%;
+    height: 110px;
+    margin-bottom: 12px;
+    border: 1px solid var(--border-color, rgba(0, 0, 0, 0.12));
+    border-radius: 0;
+    background-color: rgba(0, 0, 0, 0.04);
+    background-size: cover;
+    background-position: center;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: border-color 0.12s;
+}
+
+body .custom-bg-preview:hover {
+    border-color: var(--wps-card-border-hover, rgba(0, 0, 0, 0.22));
+}
+
+body .custom-bg-plus {
+    font-size: 30px;
+    font-weight: 300;
+    line-height: 1;
+    color: var(--wps-text-muted, #9aa1ac);
+    user-select: none;
+}
+
+/* 有图时右上角的黑底圆点菜单入口 */
+body .custom-bg-more {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background: rgba(0, 0, 0, 0.55);
+    color: #fff;
+    font-size: 13px;
+    line-height: 20px;
+    text-align: center;
+    cursor: pointer;
+    display: none;
+}
+
+body .custom-bg-more:hover {
+    background: rgba(0, 0, 0, 0.72);
+}
+
+body .custom-bg-menu {
+    position: absolute;
+    top: 8px;
+    right: 32px;
+    z-index: 20;
+    display: none;
+    flex-direction: column;
+    min-width: 92px;
+    padding: 4px 0;
+    border: 1px solid var(--border-color, rgba(0, 0, 0, 0.12));
+    border-radius: 0;
+    background: var(--wps-surface, #fff);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.16);
+}
+
+body .custom-bg-menu.open {
+    display: flex;
+}
+
+body .custom-bg-menu button {
+    padding: 7px 14px;
+    border: none;
+    border-radius: 0;
+    background: transparent;
+    color: var(--wps-text, #1f2937);
+    font-size: 12.5px;
+    text-align: left;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+body .custom-bg-menu button:hover {
+    background: rgba(0, 0, 0, 0.06);
+}
+
+body.theme-dark .custom-bg-menu button:hover {
+    background: rgba(255, 255, 255, 0.1);
+}
+
+/* 对话面板的颜色选择器：去掉方框线，只留圆形色块 */
+body .dialogue-color-picker {
+    -webkit-appearance: none;
+    appearance: none;
+    border: 0 !important;
+    outline: none;
+    padding: 0 !important;
+    background: transparent !important;
+}
+
+body .dialogue-color-picker::-webkit-color-swatch-wrapper {
+    padding: 0;
+}
+
+body .dialogue-color-picker::-webkit-color-swatch {
+    border: none;
+    border-radius: 50%;
+}
+
+/* 章节回收站：列表项可点（左侧预览联动） */
+body .chapter-trash-item {
+    cursor: pointer;
+    transition: background 0.12s;
+}
+
+body .chapter-trash-item:hover {
+    background: rgba(0, 0, 0, 0.03);
+}
+
+body .chapter-trash-item.is-active {
+    background: rgba(0, 0, 0, 0.06);
+}
+
+body.theme-dark .chapter-trash-item:hover {
+    background: rgba(255, 255, 255, 0.05);
+}
+
+body.theme-dark .chapter-trash-item.is-active {
+    background: rgba(255, 255, 255, 0.09);
+}

@@ -411,7 +411,7 @@ function renderNotePage() {
         <div class="note-container" style="display:flex;height:100%;width:100%;">
             <div class="note-sidebar" style="width:280px;min-width:200px;max-width:400px;background:var(--panel-bg, rgba(255,255,255,0.95));backdrop-filter:blur(8px);border-right:1px solid var(--border-color, rgba(0,0,0,0.08));display:flex;flex-direction:column;flex-shrink:0;position:relative;overflow:visible;">
                 <div class="note-sidebar-header" style="display:flex;justify-content:space-between;align-items:center;padding:12px 16px;background:rgba(0,0,0,0.03);border-bottom:1px solid var(--border-color, rgba(0,0,0,0.08));flex-shrink:0;">
-                    <span style="font-weight:600;">📓 笔记目录</span>
+                    <span style="font-weight:600;">笔记目录</span>
                     <div style="display:flex;gap:6px;">
                         <button id="noteAddRootBtn" title="新增根节点" style="background:none;border:none;cursor:pointer;font-size:16px;">
                             <img src="icons/folder.svg" width="16" height="16" alt="新增根节点">
@@ -575,7 +575,7 @@ function initNoteEvents() {
                 if (parent) {
                     var children = getNoteChildren(noteData.selectedId);
                     var newNumber = children.length + 1;
-                    var defaultName = '📁 分类 ' + newNumber;
+                    var defaultName = '分类 ' + newNumber;
                     var newNode = {
                         id: genNoteId(),
                         parentId: noteData.selectedId,
@@ -596,7 +596,7 @@ function initNoteEvents() {
             } else {
                 var roots = noteData.nodes.filter(function(n) { return n.parentId === null; });
                 var newNumber = roots.length + 1;
-                var defaultName = '📁 分类 ' + newNumber;
+                var defaultName = '分类 ' + newNumber;
                 var newNode = {
                     id: genNoteId(),
                     parentId: null,
@@ -749,7 +749,7 @@ function renderCompactNotePanel() {
     return `
         <div style="display:flex;flex-direction:column;height:100%;width:100%;">
             <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 14px;border-bottom:1px solid var(--border-color, rgba(0,0,0,0.08));flex-shrink:0;">
-                <span style="font-weight:600;font-size:14px;">📓 笔记</span>
+                <span style="font-weight:600;font-size:14px;">笔记</span>
                 <div style="display:flex;gap:4px;">
                     <button id="compactNoteExpandBtn" title="新窗口打开" style="background:none;border:none;cursor:pointer;font-size:14px;padding:2px 8px;border-radius:4px;">⤢</button>
                     <button id="compactNoteCloseBtn" title="关闭面板" style="background:none;border:none;cursor:pointer;font-size:14px;padding:2px 8px;border-radius:4px;">✕</button>
@@ -761,8 +761,8 @@ function renderCompactNotePanel() {
                         <input type="text" id="compactNoteSearch" placeholder="搜索..." style="width:100%;padding:6px 10px 6px 32px;border:1px solid var(--border-color, #ddd);border-radius:6px;font-size:12px;background:var(--input-bg, #f8f8f8) url('icons/search.svg') no-repeat 8px center;background-size:16px 16px;color:var(--text-color, #333);">
                     </div>
                     <div style="display:flex;gap:6px;padding:4px 8px 6px 8px;flex-shrink:0;">
-                        <button id="compactNoteAddBtn" title="新增笔记" style="flex:1;background:#28a745;color:white;border:none;border-radius:4px;cursor:pointer;font-size:12px;padding:4px 0;font-weight:500;">➕ 笔记</button>
-                        <button id="compactNoteAddFolderBtn" title="新增分类" style="flex:1;background:#9b784e;color:white;border:none;border-radius:4px;cursor:pointer;font-size:12px;padding:4px 0;font-weight:500;">📁 分类</button>
+                        <button id="compactNoteAddBtn" title="新增笔记" style="flex:1;background:#28a745;color:white;border:none;border-radius:4px;cursor:pointer;font-size:12px;padding:4px 0;font-weight:500;">新笔记</button>
+                        <button id="compactNoteAddFolderBtn" title="新增分类" style="flex:1;background:#9b784e;color:white;border:none;border-radius:4px;cursor:pointer;font-size:12px;padding:4px 0;font-weight:500;">新分类</button>
                     </div>
                     <div id="compactNoteTree" style="flex:1;overflow-y:auto;padding:4px 4px;"></div>
                     <div style="padding:3px 10px;border-top:1px solid var(--border-color, rgba(0,0,0,0.08));font-size:10px;color:#888;flex-shrink:0;display:flex;justify-content:space-between;">
@@ -1015,7 +1015,7 @@ function bindCompactNoteEvents() {
                 if (parent) {
                     var children = getNoteChildren(noteData.selectedId);
                     var newNumber = children.length + 1;
-                    var defaultName = '📁 分类 ' + newNumber;
+                    var defaultName = '分类 ' + newNumber;
                     var newNode = {
                         id: genNoteId(),
                         parentId: noteData.selectedId,
@@ -1036,7 +1036,7 @@ function bindCompactNoteEvents() {
             } else {
                 var roots = noteData.nodes.filter(function(n) { return n.parentId === null; });
                 var newNumber = roots.length + 1;
-                var defaultName = '📁 分类 ' + newNumber;
+                var defaultName = '分类 ' + newNumber;
                 var newNode = {
                     id: genNoteId(),
                     parentId: null,
@@ -1474,7 +1474,7 @@ document.getElementById('winAddFolderBtn').onclick = function() {
         if (node) {
             var children = getNoteChildren(selectedId);
             var newNumber = children.length + 1;
-            var defaultName = '📁 分类 ' + newNumber;
+            var defaultName = '分类 ' + newNumber;
             var newNode = {
                 id: 'note_' + (noteData.nextId || 100),
                 parentId: selectedId,
@@ -1494,7 +1494,7 @@ document.getElementById('winAddFolderBtn').onclick = function() {
     } else {
         var roots = noteData.nodes.filter(function(n) { return n.parentId === null; });
         var newNumber = roots.length + 1;
-        var defaultName = '📁 分类 ' + newNumber;
+        var defaultName = '分类 ' + newNumber;
         var newNode = {
             id: 'note_' + (noteData.nextId || 100),
             parentId: null,
@@ -1659,7 +1659,7 @@ console.log('笔记窗口已打开');
 <div class="note-container">
 <div class="note-sidebar">
 <div class="note-sidebar-header">
-<span>📓 笔记目录</span>
+<span>笔记目录</span>
 <div>
 <button id="winAddRoot" title="新增分类">📂</button>
 <button id="winRefresh" title="刷新">🔄</button>
@@ -1667,8 +1667,8 @@ console.log('笔记窗口已打开');
 </div>
 <div class="note-search"><input type="text" id="winSearch" placeholder="🔍 搜索笔记..."></div>
 <div class="note-add-buttons">
-    <button class="add-note" id="winAddNoteBtn">➕ 笔记</button>
-    <button class="add-folder" id="winAddFolderBtn">📁 分类</button>
+    <button class="add-note" id="winAddNoteBtn">新笔记</button>
+    <button class="add-folder" id="winAddFolderBtn">新分类</button>
 </div>
 <div id="noteTree"></div>
 <div class="note-status"><span>笔记: <span id="winNodeCount">0</span></span><span>💡 双击重命名 · 右键菜单</span></div>
