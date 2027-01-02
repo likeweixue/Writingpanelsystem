@@ -416,7 +416,7 @@ function renderCharacterPage() {
         <div class="character-container" style="display:flex;height:100%;width:100%;">
             <div class="character-sidebar" style="width:280px;min-width:200px;max-width:400px;background:var(--panel-bg, rgba(255,255,255,0.95));backdrop-filter:blur(8px);border-right:1px solid var(--border-color, rgba(0,0,0,0.08));display:flex;flex-direction:column;flex-shrink:0;position:relative;overflow:visible;">
                 <div class="character-sidebar-header" style="display:flex;justify-content:space-between;align-items:center;padding:12px 16px;background:rgba(0,0,0,0.03);border-bottom:1px solid var(--border-color, rgba(0,0,0,0.08));flex-shrink:0;">
-                    <span style="font-weight:600;">👥 角色目录</span>
+                    <span style="font-weight:600;">角色目录</span>
                     <div style="display:flex;gap:6px;">
                         <button id="characterAddRootBtn" title="新增根节点" style="background:none;border:none;cursor:pointer;font-size:16px;">
                             <img src="icons/folder.svg" width="16" height="16" alt="新增根节点">
@@ -1704,7 +1704,7 @@ console.log('角色窗口已打开');
 <div class="character-container">
 <div class="character-sidebar">
 <div class="character-sidebar-header">
-<span>👥 角色目录</span>
+<span>角色目录</span>
 <div>
 <button id="winAddRoot" title="新增分类">📂</button>
 <button id="winRefresh" title="刷新">🔄</button>

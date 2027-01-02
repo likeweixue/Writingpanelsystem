@@ -89,6 +89,105 @@ var ChapterHistory = (function () {
     };
 })();
 
+// ---------- 逐句 / 逐字 diff（Git 风格：删除=删除线，新增=浅绿底） ----------
+function chvEscape(s) {
+    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+// 先按句子切段（句号 / 换行 / 分号），再对这些段做 LCS，速度够快也不会把段落搅乱
+function chvSplitSegments(text) {
+    var arr = [], buf = '';
+    for (var i = 0; i < text.length; i++) {
+        var ch = text.charAt(i);
+        buf += ch;
+        if ('。！？!?\n；;'.indexOf(ch) !== -1) { arr.push(buf); buf = ''; }
+    }
+    if (buf) arr.push(buf);
+    return arr;
+}
+
+function chvLcsOps(a, b) {
+    var n = a.length, m = b.length, i, j;
+    if (!n) return m ? [{ op: 'ins', text: b.join('') }] : [];
+    if (!m) return [{ op: 'del', text: a.join('') }];
+    // 极端情况下放弃精细对比，整段当作重写，避免卡死界面
+    if (n * m > 4000000) return [{ op: 'del', text: a.join('') }, { op: 'ins', text: b.join('') }];
+    var dp = [];
+    for (i = 0; i <= n; i++) dp.push(new Int32Array(m + 1));
+    for (i = n - 1; i >= 0; i--) {
+        for (j = m - 1; j >= 0; j--) {
+            dp[i][j] = a[i] === b[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+        }
+    }
+    var ops = [], x = 0, y = 0;
+    while (x < n && y < m) {
+        if (a[x] === b[y]) { ops.push({ op: 'eq', text: a[x] }); x++; y++; }
+        else if (dp[x + 1][y] >= dp[x][y + 1]) { ops.push({ op: 'del', text: a[x] }); x++; }
+        else { ops.push({ op: 'ins', text: b[y] }); y++; }
+    }
+    while (x < n) { ops.push({ op: 'del', text: a[x] }); x++; }
+    while (y < m) { ops.push({ op: 'ins', text: b[y] }); y++; }
+    return ops;
+}
+
+function chvMergeOps(ops) {
+    var out = [];
+    for (var i = 0; i < ops.length; i++) {
+        var last = out[out.length - 1];
+        if (last && last.op === ops[i].op) last.text += ops[i].text;
+        else out.push({ op: ops[i].op, text: ops[i].text });
+    }
+    return out;
+}
+
+function chvDiffOps(oldText, newText) {
+    var ops = chvMergeOps(chvLcsOps(chvSplitSegments(oldText), chvSplitSegments(newText)));
+    // 「删一段 + 增一段」视为改写，细化到字级，才看得出句子里到底改了哪几个字
+    var refined = [];
+    for (var i = 0; i < ops.length; i++) {
+        var cur = ops[i], next = ops[i + 1];
+        if (cur.op === 'del' && next && next.op === 'ins') {
+            var ca = cur.text.split(''), cb = next.text.split('');
+            if (ca.length * cb.length <= 200000) {
+                var sub = chvMergeOps(chvLcsOps(ca, cb));
+                for (var k = 0; k < sub.length; k++) refined.push(sub[k]);
+                i++;
+                continue;
+            }
+        }
+        refined.push(cur);
+    }
+    return refined;
+}
+
+// 直接写内联样式：主窗口、标签页、独立面板三种形态都能显示，不依赖外部 CSS
+var CHV_DEL_STYLE = 'text-decoration:line-through;background:rgba(220,53,69,0.14);border-radius:2px;';
+var CHV_INS_STYLE = 'background:rgba(40,167,69,0.20);border-radius:2px;';
+
+function chvRenderOld(ops) {
+    var html = '';
+    for (var i = 0; i < ops.length; i++) {
+        var o = ops[i];
+        if (o.op === 'ins') continue;
+        html += o.op === 'del'
+            ? '<span style="' + CHV_DEL_STYLE + '">' + chvEscape(o.text) + '</span>'
+            : chvEscape(o.text);
+    }
+    return html;
+}
+
+function chvRenderNew(ops) {
+    var html = '';
+    for (var i = 0; i < ops.length; i++) {
+        var o = ops[i];
+        if (o.op === 'del') continue;
+        html += o.op === 'ins'
+            ? '<span style="' + CHV_INS_STYLE + '">' + chvEscape(o.text) + '</span>'
+            : chvEscape(o.text);
+    }
+    return html;
+}
+
 // ---------- 三栏布局 ----------
 function chapterHistoryColumnsHtml(bookId, chapterId, currentHtml) {
     var versions = ChapterHistory.readList(bookId, chapterId).slice().reverse();
@@ -120,6 +219,9 @@ function bindChapterHistoryColumns(container, bookId, chapterId, currentHtml, al
     var items = container.querySelectorAll('.chv-item');
     var oldHead = container.querySelector('.chv-old-head');
     var oldBody = container.querySelector('.chv-old-body');
+    var curBody = container.querySelector('.chv-cur-body');
+    var curText = ChapterHistory.htmlToText(currentHtml);
+    var emptyCur = '<span style="opacity:.55;">当前章节还没有内容</span>';
 
     function select(index) {
         var v = versions[index];
@@ -134,7 +236,10 @@ function bindChapterHistoryColumns(container, bookId, chapterId, currentHtml, al
             oldHead.innerHTML = '历史版本 · ' + (v.time || '') + ' · ' + (v.words || 0) + ' 字' +
                 (allowRestore ? '<button class="chv-restore" style="float:right;padding:4px 10px;border:none;border-radius:4px;background:var(--wps-accent, #2a8de8);color:#fff;cursor:pointer;font-size:12px;">恢复此版本</button>' : '');
         }
-        oldBody.textContent = text || '（该版本内容为空）';
+        // Git 风格对比：历史版本里被删掉的文字加删除线，当前内容里新增的文字加浅绿底
+        var ops = chvDiffOps(text, curText);
+        oldBody.innerHTML = text ? (chvRenderOld(ops) || '（该版本内容为空）') : '（该版本内容为空）';
+        if (curBody) curBody.innerHTML = curText ? (chvRenderNew(ops) || emptyCur) : emptyCur;
         var restoreBtn = oldBody.parentNode.querySelector('.chv-restore');
         if (restoreBtn) {
             restoreBtn.onclick = function () {

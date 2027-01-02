@@ -16,6 +16,8 @@ function getOutlineData() {
         try {
             var data = JSON.parse(saved);
             outlineData.nodes = data.nodes || [];
+            // 老数据里的节点名可能带 📌 / 📚 之类的前缀，加载时统一清掉
+            outlineData.nodes.forEach(function (n) { if (n) n.name = stripOutlineEmoji(n.name); });
             outlineData.selectedId = data.selectedId || null;
             outlineData.nextId = data.nextId || 1;
             return;
@@ -24,10 +26,15 @@ function getOutlineData() {
     setDefaultOutlineData();
 }
 
+// 去掉节点名开头的 Emoji 前缀（项目规范：界面不用 Emoji 当图标）
+function stripOutlineEmoji(name) {
+    return String(name == null ? '' : name).replace(/^(?:[\u2600-\u27BF\u2B00-\u2BFF\uFE0F]|[\uD800-\uDBFF][\uDC00-\uDFFF])+\s*/, '');
+}
+
 function setDefaultOutlineData() {
     outlineData.nodes = [
-        { id: 'root_1', parentId: null, type: 'folder', name: '📌 总纲', order: 0, content: '小说总纲：世界观设定、主线脉络、人物图谱……' },
-        { id: 'root_2', parentId: null, type: 'folder', name: '📚 卷章集', order: 1, content: '各卷章目录' },
+        { id: 'root_1', parentId: null, type: 'folder', name: '总纲', order: 0, content: '小说总纲：世界观设定、主线脉络、人物图谱……' },
+        { id: 'root_2', parentId: null, type: 'folder', name: '卷章集', order: 1, content: '各卷章目录' },
         { id: 'ch_1', parentId: 'root_2', type: 'chapter', name: '第一卷·风云初动', order: 0, content: '第一卷大纲内容...' },
         { id: 'ch_2', parentId: 'ch_1', type: 'chapter', name: '第一章 启程', order: 0, content: '第一章具体大纲...' },
         { id: 'ch_3', parentId: 'ch_1', type: 'chapter', name: '第二章 暗流', order: 1, content: '第二章具体大纲...' },
@@ -263,7 +270,7 @@ function moveOutlineNode(sourceId, targetId) {
 }
 
 function addOutlineRoot() {
-    var name = prompt('请输入总纲名称：', '📌 总纲');
+    var name = prompt('请输入总纲名称：', '总纲');
     if (!name || !name.trim()) return;
     var roots = outlineData.nodes.filter(function(n) { return n.parentId === null; });
     var newNode = {
@@ -590,7 +597,7 @@ function initOutlineEvents() {
             } else {
                 var roots = outlineData.nodes.filter(function(n) { return n.parentId === null; });
                 var newNumber = roots.length + 1;
-                var defaultName = '📌 总纲 ' + newNumber;
+                var defaultName = '总纲 ' + newNumber;
                 var newNode = {
                     id: genOutlineId(),
                     parentId: null,
@@ -639,7 +646,7 @@ function initOutlineEvents() {
             } else {
                 var roots = outlineData.nodes.filter(function(n) { return n.parentId === null; });
                 var newNumber = roots.length + 1;
-                var defaultName = '📌 总纲 ' + newNumber;
+                var defaultName = '总纲 ' + newNumber;
                 var newNode = {
                     id: genOutlineId(),
                     parentId: null,
@@ -1703,7 +1710,7 @@ function bindCompactOutlineEvents() {
             } else {
                 var roots = outlineData.nodes.filter(function(n) { return n.parentId === null; });
                 var newNumber = roots.length + 1;
-                var defaultName = '📌 总纲 ' + newNumber;
+                var defaultName = '总纲 ' + newNumber;
                 var newNode = {
                     id: genOutlineId(),
                     parentId: null,
@@ -2465,7 +2472,7 @@ document.getElementById('winAddChapterBtn').onclick = function() {
     } else {
         var roots = outlineData.nodes.filter(function(n) { return n.parentId === null; });
         var newNumber = roots.length + 1;
-        var defaultName = '📌 总纲 ' + newNumber;
+        var defaultName = '总纲 ' + newNumber;
         var newNode = {
             id: 'node_' + (outlineData.nextId || 100),
             parentId: null,
@@ -2529,7 +2536,7 @@ document.getElementById('winAddFolderBtn').onclick = function() {
 };
 
 document.getElementById('winAddRoot').onclick = function() {
-    var name = prompt('请输入总纲名称：', '📌 总纲');
+    var name = prompt('请输入总纲名称：', '总纲');
     if (name && name.trim()) {
         var roots = outlineData.nodes.filter(function(n) { return n.parentId === null; });
         var newNode = { id: 'node_' + (outlineData.nextId || 100), parentId: null, type: 'folder', name: name.trim(), order: roots.length, content: '在此撰写总纲内容...' };

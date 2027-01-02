@@ -810,7 +810,7 @@ function renderCompactWhiteboardPanel() {
     return `
         <div style="display:flex;flex-direction:column;height:100%;width:100%;">
             <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 14px;border-bottom:1px solid var(--border-color, rgba(0,0,0,0.08));flex-shrink:0;">
-                <span style="font-weight:600;font-size:14px;">📝 无边记</span>
+                <span style="font-weight:600;font-size:14px;">无边记</span>
                 <div style="display:flex;gap:4px;">
                     <button id="compactWbExpandBtn" title="新窗口打开" style="background:none;border:none;cursor:pointer;font-size:14px;padding:2px 8px;border-radius:4px;">⤢</button>
                     <button id="compactWbCloseBtn" title="关闭面板" style="background:none;border:none;cursor:pointer;font-size:14px;padding:2px 8px;border-radius:4px;">✕</button>

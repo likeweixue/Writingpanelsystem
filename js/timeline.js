@@ -16,6 +16,8 @@ function getTimelineData() {
         try {
             var data = JSON.parse(saved);
             timelineData.nodes = data.nodes || [];
+            // 老数据里的节点名可能带 📜 / 🏛 之类的前缀，加载时统一清掉
+            timelineData.nodes.forEach(function (n) { if (n) n.name = stripTimelineEmoji(n.name); });
             timelineData.selectedId = data.selectedId || null;
             timelineData.nextId = data.nextId || 1;
             return;
@@ -24,11 +26,15 @@ function getTimelineData() {
     setDefaultTimelineData();
 }
 
+function stripTimelineEmoji(name) {
+    return String(name == null ? '' : name).replace(/^(?:[\u2600-\u27BF\u2B00-\u2BFF\uFE0F]|[\uD800-\uDBFF][\uDC00-\uDFFF])+\s*/, '');
+}
+
 function setDefaultTimelineData() {
     timelineData.nodes = [
-        { id: 'root_1', parentId: null, type: 'folder', name: '📜 上古纪元', order: 0, date: '10000年前', content: '远古神话时代' },
-        { id: 'root_2', parentId: null, type: 'folder', name: '🏛️ 中古王朝', order: 1, date: '3000年前', content: '王朝兴衰时代' },
-        { id: 'root_3', parentId: null, type: 'folder', name: '⚔️ 近世风云', order: 2, date: '100年前至今', content: '主角所在时代' },
+        { id: 'root_1', parentId: null, type: 'folder', name: '上古纪元', order: 0, date: '10000年前', content: '远古神话时代' },
+        { id: 'root_2', parentId: null, type: 'folder', name: '中古王朝', order: 1, date: '3000年前', content: '王朝兴衰时代' },
+        { id: 'root_3', parentId: null, type: 'folder', name: '近世风云', order: 2, date: '100年前至今', content: '主角所在时代' },
         { id: 'evt_1', parentId: 'root_1', type: 'event', name: '天地初开', order: 0, date: '混沌元年', content: '混沌神与深渊魔激战，星辰碎裂，人族诞生。' },
         { id: 'evt_2', parentId: 'root_1', type: 'event', name: '神魔大战', order: 1, date: '太古历1000年', content: '神魔两族全面开战，最终神族封印魔族于九幽之下。' },
         { id: 'evt_3', parentId: 'root_2', type: 'event', name: '九龙夺嫡', order: 0, date: '太初历210年', content: '九位皇子争夺帝位，天下大乱，最终明帝登基。' },

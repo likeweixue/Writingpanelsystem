@@ -16,6 +16,12 @@ function getSettingData() {
         try {
             var data = JSON.parse(saved);
             settingData.nodes = data.nodes || [];
+            // 老数据里的节点名带 ⚡ / 🏛 之类前缀、节点还存过自定义 Emoji 图标，统一清掉
+            settingData.nodes.forEach(function (n) {
+                if (!n) return;
+                n.name = stripSettingEmoji(n.name);
+                if (n.icon) delete n.icon;
+            });
             settingData.selectedId = data.selectedId || null;
             settingData.nextId = data.nextId || 1;
             return;
@@ -24,19 +30,23 @@ function getSettingData() {
     setDefaultSettingData();
 }
 
+function stripSettingEmoji(name) {
+    return String(name == null ? '' : name).replace(/^(?:[\u2600-\u27BF\u2B00-\u2BFF\uFE0F]|[\uD800-\uDBFF][\uDC00-\uDFFF])+\s*/, '');
+}
+
 function setDefaultSettingData() {
     settingData.nodes = [
-        { id: 'root_1', parentId: null, type: 'folder', name: '⚡ 修炼体系', order: 0, icon: '⚡', content: '修炼境界、功法等级、特殊能力等' },
-        { id: 'root_2', parentId: null, type: 'folder', name: '🏛️ 门派势力', order: 1, icon: '🏛️', content: '各大宗门、家族、势力组织' },
-        { id: 'root_3', parentId: null, type: 'folder', name: '🗺️ 地理志', order: 2, icon: '🗺️', content: '大陆版块、秘境、地形地貌' },
-        { id: 'root_4', parentId: null, type: 'folder', name: '📜 历史纪年', order: 3, icon: '📜', content: '大事记、文明更迭、神话传说' },
-        { id: 'root_5', parentId: null, type: 'folder', name: '🔮 法宝道具', order: 4, icon: '🔮', content: '神器、法宝、灵植灵药' },
-        { id: 'root_6', parentId: null, type: 'folder', name: '🐉 怪物异兽', order: 5, icon: '🐉', content: '妖兽、神兽、异族' },
+        { id: 'root_1', parentId: null, type: 'folder', name: '修炼体系', order: 0, content: '修炼境界、功法等级、特殊能力等' },
+        { id: 'root_2', parentId: null, type: 'folder', name: '门派势力', order: 1, content: '各大宗门、家族、势力组织' },
+        { id: 'root_3', parentId: null, type: 'folder', name: '地理志', order: 2, content: '大陆版块、秘境、地形地貌' },
+        { id: 'root_4', parentId: null, type: 'folder', name: '历史纪年', order: 3, content: '大事记、文明更迭、神话传说' },
+        { id: 'root_5', parentId: null, type: 'folder', name: '法宝道具', order: 4, content: '神器、法宝、灵植灵药' },
+        { id: 'root_6', parentId: null, type: 'folder', name: '怪物异兽', order: 5, content: '妖兽、神兽、异族' },
         { id: 'set_1', parentId: 'root_1', type: 'setting', name: '紫霄幻月指', order: 0,
           content: '【品阶】玄阶上品\n【威力】练至大成者，可于指尖凝出幻月之力，击出之时，可使人陷入月下幻境，忘却战斗，丧失抵抗之力。\n【修炼条件】必须拥有聚灵之体，以及对月之力量有极高的亲和力。\n【修炼方法】习者需要在每月皓月之夜，吸纳月华之精，沐浴在紫霄神石之前，融月光于身，同时领悟天地之变化。' },
-        { id: 'set_2', parentId: 'root_2', type: 'setting', name: '霜龙宫', order: 0, icon: '🏔️',
+        { id: 'set_2', parentId: 'root_2', type: 'setting', name: '霜龙宫', order: 0,
           content: '【类型】修仙宗门\n【地位】北域三大顶尖势力之一\n【特点】以冰系功法著称\n【势力范围】极北冰原' },
-        { id: 'set_3', parentId: 'root_5', type: 'setting', name: '霜华玲珑塔', order: 0, icon: '🗼',
+        { id: 'set_3', parentId: 'root_5', type: 'setting', name: '霜华玲珑塔', order: 0,
           content: '【品阶】天阶下品\n【功效】可镇封邪魔，净化灵气\n【来历】上古时期霜龙宫镇宫之宝' },
         { id: 'set_4', parentId: 'root_6', type: 'setting', name: '幽瞳影蛇', order: 0, icon: '🐍',
           content: '【类型】妖兽\n【等级】三阶\n【特点】速度极快，双目可释放幻术\n【栖息地】南疆十万大山' },
@@ -356,7 +366,7 @@ function updateSettingEditor() {
         contentArea.value = node.content || '';
         wordCount.textContent = (node.content || '').length + ' 字';
         statusEl.textContent = '已选择：' + node.name;
-        if (iconDisplay) iconDisplay.textContent = node.icon || '📄';
+        if (iconDisplay) iconDisplay.textContent = node.type === 'folder' ? '📁' : '📄';
         var deleteBtn = document.getElementById('settingDeleteBtn');
         if (deleteBtn) deleteBtn.style.display = 'inline-block';
     } else {
@@ -967,7 +977,7 @@ function updateCompactSettingEditor() {
         if (contentArea) contentArea.value = node.content || '';
         if (wordCount) wordCount.textContent = (node.content || '').length + ' 字';
         if (statusEl) statusEl.textContent = '已选择：' + node.name;
-        if (iconDisplay) iconDisplay.textContent = node.icon || '📄';
+        if (iconDisplay) iconDisplay.textContent = node.type === 'folder' ? '📁' : '📄';
         // 打开某条数据时，保存状态回到「已保存」
         setCompactSettingSaveState(true);
     } else {
@@ -1462,7 +1472,7 @@ function updateEditor() {
         contentArea.value = node.content || '';
         wordCount.textContent = (node.content || '').length + ' 字';
         statusEl.textContent = '已选择：' + node.name;
-        if (iconDisplay) iconDisplay.textContent = node.icon || '📄';
+        if (iconDisplay) iconDisplay.textContent = node.type === 'folder' ? '📁' : '📄';
     } else {
         titleInput.value = '';
         contentArea.value = '';
@@ -1767,7 +1777,7 @@ console.log('设定窗口已打开');
 </div>
 <div class="setting-editor">
 <div class="setting-editor-header">
-<span class="icon-display" id="winIconDisplay">📄</span>
+<span class="icon-display" id="winIconDisplay" style="display:none"></span>
 <input type="text" id="winTitle" placeholder="设定名称">
 </div>
 <textarea id="winContent" class="setting-editor-content" placeholder="在此撰写设定详情..."></textarea>

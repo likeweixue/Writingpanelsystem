@@ -90,12 +90,12 @@ function renderCompactPainterPanel() {
                 </div>
             </div>
             <div style="display:flex;gap:6px;padding:8px 12px 0 12px;flex-shrink:0;">
-                <button id="painterModeImage" style="flex:1;padding:5px 0;border:none;border-radius:4px;cursor:pointer;font-size:12px;background:#9b784e;color:#fff;">文生图</button>
-                <button id="painterModeDesc" style="flex:1;padding:5px 0;border:none;border-radius:4px;cursor:pointer;font-size:12px;background:rgba(0,0,0,0.06);color:var(--text-color, #333);">外貌描写</button>
+                <button id="painterModeImage" style="flex:1 1 auto;min-width:max-content;white-space:nowrap;padding:5px 10px;border:none;border-radius:4px;cursor:pointer;font-size:12px;background:#9b784e;color:#fff;">文生图</button>
+                <button id="painterModeDesc" style="flex:1 1 auto;min-width:max-content;white-space:nowrap;padding:5px 10px;border:none;border-radius:4px;cursor:pointer;font-size:12px;background:rgba(0,0,0,0.06);color:var(--text-color, #333);">外貌描写</button>
             </div>
             <div style="padding:8px 12px;flex-shrink:0;">
                 <textarea id="painterPrompt" placeholder="例如：古风少女，白衣长剑，眉眼清冷，背景是落雪的山门……" style="width:100%;height:64px;resize:vertical;padding:6px 8px;border:1px solid var(--border-color, #ddd);border-radius:4px;font-size:12px;line-height:1.6;background:transparent;color:var(--text-color, #333);font-family:inherit;outline:none;"></textarea>
-                <button id="painterGenerateBtn" style="margin-top:6px;width:100%;padding:7px 0;background:#9b784e;color:#fff;border:none;border-radius:4px;cursor:pointer;font-size:12px;font-weight:600;">生成</button>
+                <button id="painterGenerateBtn" style="margin-top:6px;width:100%;min-width:max-content;display:block;white-space:nowrap;padding:7px 0;background:#9b784e;color:#fff;border:none;border-radius:4px;cursor:pointer;font-size:12px;font-weight:600;">生成</button>
             </div>
             <div id="painterResult" style="flex:1;overflow-y:auto;padding:4px 12px 12px 12px;font-size:12px;line-height:1.7;color:var(--text-color, #333);">
                 <span style="color:#888;">填写 API 设置后输入描述，点击「生成」。</span>
@@ -265,8 +265,10 @@ button { padding: 7px 0; border: none; border-radius: 4px; background: #9b784e; 
 .wps-panel-btn:hover { background: rgba(0,0,0,0.06); }
 .wps-panel-btn[aria-expanded="true"] { background: rgba(155,120,78,0.14); color: #9b784e; }
 .tabs { display: flex; gap: 8px; margin-bottom: 8px; }
-.tabs button { background: rgba(0,0,0,0.06); color: #333; font-weight: 400; }
+.tabs { display: flex; gap: 8px; margin-bottom: 8px; align-items: stretch; }
+.tabs button { background: rgba(0,0,0,0.06); color: #333; font-weight: 400; flex: 1 1 auto; min-width: max-content; padding: 7px 10px; white-space: nowrap; }
 .tabs button.active { background: #9b784e; color: #fff; font-weight: 600; }
+#generate { width: 100%; min-width: max-content; white-space: nowrap; padding: 7px 10px; }
 #result { margin-top: 12px; font-size: 12px; line-height: 1.7; min-height: 60px; }
 #result img { max-width: 100%; border-radius: 6px; }
 </style>
